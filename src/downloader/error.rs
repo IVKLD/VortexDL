@@ -16,13 +16,13 @@ pub enum DownloadError {
     #[error("I/O error: {0}")]
     Io(#[from] io::Error),
 
+    #[error("This URL is already being processed")]
+    AlreadyProcessing,
+
     #[error(
         "Cannot download local track '{name}' (id: {id}): track is already local or has no remote provider"
     )]
     LocalTrack { name: String, id: i64 },
-
-    #[error(transparent)]
-    Other(#[from] anyhow::Error),
 }
 
 impl IntoResponse for DownloadError {

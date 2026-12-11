@@ -1,8 +1,7 @@
-use anyhow::Result;
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::devices::adb;
+use crate::devices::{adb, error::DeviceError};
 
 #[derive(Serialize, Debug, Clone, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -19,7 +18,7 @@ pub struct StorageInfo {
     pub storage_type: StorageType,
 }
 
-pub async fn get_device_storages(device: &str) -> Result<Vec<StorageInfo>> {
+pub async fn get_device_storages(device: &str) -> Result<Vec<StorageInfo>, DeviceError> {
     let mut storages = Vec::new();
 
     let probe_script = r#"

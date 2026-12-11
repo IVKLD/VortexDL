@@ -31,17 +31,29 @@ pub enum ProviderError {
     #[error("HTTP error: {0}")]
     Http(#[from] axum::http::Error),
 
-    #[error("{0}")]
-    InvalidStream(String),
+    #[error("HLS playlist contains no media segments")]
+    EmptyHlsPlaylist,
+
+    #[error("HLS stream expired")]
+    HlsStreamExpired,
+
+    #[error("No fallback proxies configured")]
+    NoFallbackProxies,
+
+    #[error("All fallback proxies failed")]
+    AllProxiesFailed,
+
+    #[error("Proxy concurrency limiter closed: {0}")]
+    ProxyLimiterClosed(#[from] tokio::sync::AcquireError),
+
+    #[error("Proxy task failed: {0}")]
+    ProxyTask(#[from] tokio::task::JoinError),
 
     #[error(transparent)]
     AudioVerify(#[from] AudioVerifyError),
 
     #[error(transparent)]
     Settings(#[from] SettingsError),
-
-    #[error(transparent)]
-    Other(#[from] anyhow::Error),
 }
 
 impl ProviderError {

@@ -1,9 +1,8 @@
-use anyhow::Result;
 use url::Url;
 
-use crate::app::AppState;
+use crate::{app::AppState, cli::CliError};
 
-pub async fn run_download(state: &AppState, url: &Url, proxies: &[String]) -> Result<()> {
+pub async fn run_download(state: &AppState, url: &Url, proxies: &[String]) -> Result<(), CliError> {
     let service = state.download_service();
 
     if !proxies.is_empty() {

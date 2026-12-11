@@ -3,7 +3,7 @@ use std::io;
 use axum::response::{IntoResponse, Response};
 use thiserror::Error;
 
-use crate::api::errors::ApiError;
+use crate::{api::errors::ApiError, infra::DbError};
 
 #[derive(Debug, Error)]
 pub enum BackupError {
@@ -25,11 +25,17 @@ pub enum BackupError {
     #[error("Serialization error: {0}")]
     Serialization(#[from] serde_json::Error),
 
-    #[error("Database error: {0}")]
-    Database(#[from] anyhow::Error),
+    #[error(transparent)]
+    Database(#[from] DbError),
 
-    #[error("Operation not supported: {0}")]
-    OperationNotSupported(String),
+    #[error("Backup file must have a .json extension")]
+    InvalidExtension,
+
+    #[error("Path traversal is not permitted")]
+    PathTraversal,
+
+    #[error("This backup backend does not support upload")]
+    UploadNotSupported,
 }
 
 impl IntoResponse for BackupError {

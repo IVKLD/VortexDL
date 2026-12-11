@@ -1,6 +1,5 @@
 use std::{fs, path::Path, sync::Arc, time::Duration};
 
-use anyhow::Result;
 use notify::{
     Config as WatcherConfig, Event, RecommendedWatcher, RecursiveMode, Result as NotifyResult,
     Watcher,
@@ -8,6 +7,7 @@ use notify::{
 use tokio::sync::mpsc;
 
 use crate::{
+    app::AppError,
     devices::DeviceService,
     domain::AudioFormat,
     downloader::{DownloadQueue, MessageLevel, ServerEvent},
@@ -25,7 +25,7 @@ pub async fn start_library_watcher(
     settings: SettingsManager,
     queue: Arc<DownloadQueue>,
     events: EventBus,
-) -> Result<()> {
+) -> Result<(), AppError> {
     let (tx, mut rx) = mpsc::unbounded_channel();
 
     let mut watcher = RecommendedWatcher::new(

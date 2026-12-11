@@ -10,7 +10,7 @@ mod sync;
 mod time;
 
 pub use audio_verify::verify_audio_file;
-pub use error::AudioVerifyError;
+pub use error::{AudioVerifyError, DbError, DbInitError};
 pub use events::EventBus;
 pub use fs::FileService;
 pub use logging::init_logging;

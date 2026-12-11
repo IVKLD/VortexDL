@@ -1,6 +1,5 @@
 use std::{convert::Infallible, fmt, io};
 
-use anyhow::Error as AnyhowError;
 use axum::{
     Json,
     http::{Error as HttpError, StatusCode},
@@ -13,8 +12,9 @@ use soundcloud_rs::Error as SoundCloudError;
 use yt_audio_downloader::YoutubeAudioError;
 
 use crate::{
-    backup::BackupError, devices::DeviceError, downloader::DownloadError, library::LibraryError,
-    providers::ProviderError, search::SearchError, settings::SettingsError, stream::StreamError,
+    backup::BackupError, devices::DeviceError, downloader::DownloadError, infra::DbError,
+    library::LibraryError, providers::ProviderError, search::SearchError, settings::SettingsError,
+    stream::StreamError,
 };
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -97,9 +97,16 @@ impl IntoResponse for ApiError {
     }
 }
 
-impl From<AnyhowError> for ApiError {
-    fn from(err: AnyhowError) -> Self {
-        Self::internal(format!("{err:#}"))
+impl From<DbError> for ApiError {
+    fn from(err: DbError) -> Self {
+        match err {
+            DbError::Database(e) => Self::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ErrorCode::DatabaseError,
+                e.to_string(),
+            ),
+            DbError::Serialization(e) => Self::bad_request(e.to_string()),
+        }
     }
 }
 
@@ -168,9 +175,16 @@ impl From<ProviderError> for ApiError {
             ProviderError::UnsupportedPlatform(url) => Self::bad_request(format!(
                 "Unsupported music URL: '{url}'. Supported platforms: SoundCloud and YouTube."
             )),
-            ProviderError::InvalidStream(msg) => {
-                Self::new(StatusCode::BAD_GATEWAY, ErrorCode::NetworkError, msg)
-            }
+            ProviderError::EmptyHlsPlaylist
+            | ProviderError::HlsStreamExpired
+            | ProviderError::NoFallbackProxies
+            | ProviderError::AllProxiesFailed
+            | ProviderError::ProxyLimiterClosed(_)
+            | ProviderError::ProxyTask(_) => Self::new(
+                StatusCode::BAD_GATEWAY,
+                ErrorCode::NetworkError,
+                err.to_string(),
+            ),
             ProviderError::AudioVerify(e) => Self::new(
                 StatusCode::BAD_GATEWAY,
                 ErrorCode::NetworkError,
@@ -178,7 +192,6 @@ impl From<ProviderError> for ApiError {
             ),
             ProviderError::Http(e) => e.into(),
             ProviderError::Settings(e) => e.into(),
-            ProviderError::Other(e) => e.into(),
         }
     }
 }
@@ -189,8 +202,10 @@ impl From<DownloadError> for ApiError {
             DownloadError::Provider(e) => e.into(),
             DownloadError::Library(e) => e.into(),
             DownloadError::Io(e) => e.into(),
+            DownloadError::AlreadyProcessing => {
+                Self::conflict(err.to_string()).with_code(ErrorCode::AlreadyProcessing)
+            }
             DownloadError::LocalTrack { .. } => Self::bad_request(err.to_string()),
-            DownloadError::Other(e) => e.into(),
         }
     }
 }
@@ -208,10 +223,22 @@ impl From<DeviceError> for ApiError {
                 ErrorCode::DeviceError,
                 "ADB binary not found in PATH",
             ),
-            DeviceError::Other(e) => Self::new(
+            DeviceError::AdbDisabled | DeviceError::NotConfigured => {
+                Self::bad_request(err.to_string())
+            }
+            DeviceError::AdbSpawn { .. }
+            | DeviceError::AdbCommandFailed { .. }
+            | DeviceError::AdbConnect { .. }
+            | DeviceError::AdbIo { .. }
+            | DeviceError::AdbServerFail(_)
+            | DeviceError::AdbUnexpectedStatus(_)
+            | DeviceError::AdbInvalidUtf8(_)
+            | DeviceError::AdbInvalidLength { .. }
+            | DeviceError::FinalizeFailed { .. }
+            | DeviceError::PushFailed { .. } => Self::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorCode::DeviceError,
-                format!("{e:#}"),
+                err.to_string(),
             ),
         }
     }
@@ -231,15 +258,16 @@ impl From<BackupError> for ApiError {
             }
             BackupError::Network(e) => e.into(),
             BackupError::FileSystem(e) => e.into(),
-            BackupError::Database(e) => Self::new(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                ErrorCode::DatabaseError,
-                e.to_string(),
-            ),
+            BackupError::Database(e) => e.into(),
             BackupError::Serialization(e) => Self::bad_request(e.to_string()),
-            BackupError::OperationNotSupported(msg) => {
-                Self::new(StatusCode::METHOD_NOT_ALLOWED, ErrorCode::BadRequest, msg)
+            BackupError::InvalidExtension | BackupError::PathTraversal => {
+                Self::bad_request(err.to_string())
             }
+            BackupError::UploadNotSupported => Self::new(
+                StatusCode::METHOD_NOT_ALLOWED,
+                ErrorCode::BadRequest,
+                err.to_string(),
+            ),
         }
     }
 }
@@ -276,16 +304,11 @@ impl From<LibraryError> for ApiError {
             LibraryError::Io(e) => e.into(),
             LibraryError::Metadata(e) => Self::internal(e.to_string()),
             LibraryError::Id3(e) => Self::internal(e.to_string()),
-            LibraryError::Database(e) => Self::new(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                ErrorCode::DatabaseError,
-                e.to_string(),
-            ),
+            LibraryError::Database(e) => e.into(),
             LibraryError::TaskJoin(e) => Self::internal(e.to_string()),
             LibraryError::TrackNotFound(id) => {
                 Self::not_found(format!("Track {id} not found")).with_code(ErrorCode::TrackNotFound)
             }
-            LibraryError::Other(e) => Self::internal(format!("{e:#}")),
         }
     }
 }
@@ -294,12 +317,7 @@ impl From<SettingsError> for ApiError {
     fn from(err: SettingsError) -> Self {
         match err {
             SettingsError::Serialization(e) => Self::bad_request(e.to_string()),
-            SettingsError::Database(e) => Self::new(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                ErrorCode::DatabaseError,
-                e.to_string(),
-            ),
-            SettingsError::Other(e) => Self::internal(format!("{e:#}")),
+            SettingsError::Database(e) => e.into(),
         }
     }
 }

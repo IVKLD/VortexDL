@@ -6,12 +6,9 @@ use axum::{
 };
 
 use crate::{
-    api::{
-        errors::ApiError,
-        types::{DownloadRequest, DownloadStartResponse},
-    },
+    api::types::{DownloadRequest, DownloadStartResponse},
     app::AppState,
-    downloader::DownloadItem,
+    downloader::{DownloadError, DownloadItem},
 };
 
 #[utoipa::path(
@@ -25,7 +22,7 @@ use crate::{
 pub async fn start_download(
     State(state): State<AppState>,
     Json(body): Json<DownloadRequest>,
-) -> Result<impl IntoResponse, ApiError> {
+) -> Result<impl IntoResponse, DownloadError> {
     let status = state.download_service().enqueue(body.url).await?;
     Ok((StatusCode::ACCEPTED, Json(status)))
 }

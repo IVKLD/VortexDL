@@ -56,7 +56,6 @@ impl YouTubeProvider {
             },
         )
         .await
-        .map_err(ProviderError::from)
     }
 
     async fn discover_with_client(

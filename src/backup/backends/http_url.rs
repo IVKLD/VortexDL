@@ -22,9 +22,7 @@ impl HttpUrlBackend {
 
 impl BackupBackend for HttpUrlBackend {
     async fn upload(&self, _src: &Path) -> Result<(), BackupError> {
-        Err(BackupError::OperationNotSupported(
-            "HttpUrlBackend does not support upload".to_string(),
-        ))
+        Err(BackupError::UploadNotSupported)
     }
 
     async fn download(&self, dest: &Path) -> Result<(), BackupError> {

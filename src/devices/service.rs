@@ -94,9 +94,7 @@ impl DeviceService {
     pub async fn sync_configured_players(&self) -> Result<(), DeviceError> {
         let settings = self.settings.read().await;
         if !settings.adb.enabled {
-            return Err(DeviceError::Other(anyhow::anyhow!(
-                "ADB is disabled in settings. Please enable it in settings to sync."
-            )));
+            return Err(DeviceError::AdbDisabled);
         }
 
         let devices = self.list_devices().await?;

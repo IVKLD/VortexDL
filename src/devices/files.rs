@@ -43,10 +43,10 @@ pub async fn push_atomic(device: &str, local: &str, remote: &str) -> Result<(), 
     let out = adb::exec_shell(device, &cmd).await?;
     if !out.trim_end().ends_with("OK") {
         let _ = delete_file(device, &tmp).await;
-        return Err(DeviceError::Other(anyhow::anyhow!(
-            "Failed to finalize {remote}: {}",
-            out.trim()
-        )));
+        return Err(DeviceError::FinalizeFailed {
+            remote: remote.to_string(),
+            output: out.trim().to_string(),
+        });
     }
     Ok(())
 }

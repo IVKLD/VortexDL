@@ -4,7 +4,7 @@ use axum::{
     response::IntoResponse,
 };
 
-use crate::{api::errors::ApiError, app::AppState};
+use crate::{app::AppState, devices::DeviceError};
 
 #[utoipa::path(
     method(post),
@@ -19,7 +19,7 @@ use crate::{api::errors::ApiError, app::AppState};
 pub async fn sync_adb_device(
     Path(device_id): Path<String>,
     State(state): State<AppState>,
-) -> Result<impl IntoResponse, ApiError> {
+) -> Result<impl IntoResponse, DeviceError> {
     let settings = state.settings.read().await;
     let device_cfg = settings
         .adb
@@ -29,11 +29,7 @@ pub async fn sync_adb_device(
 
     let remote_music_dir = match device_cfg {
         Some(cfg) if !cfg.remote_music_dir.is_empty() => cfg.remote_music_dir.clone(),
-        _ => {
-            return Err(ApiError::bad_request(
-                "Device configuration or remote music directory is not set",
-            ));
-        }
+        _ => return Err(DeviceError::NotConfigured),
     };
 
     state

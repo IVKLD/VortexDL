@@ -1,9 +1,11 @@
-use anyhow::Result;
 use redb::TableDefinition;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::infra::db::{read_value, write_value};
+use crate::infra::{
+    DbError,
+    db::{read_value, write_value},
+};
 
 const STATS_TABLE: TableDefinition<u64, &str> = TableDefinition::new("persistent_stats");
 
@@ -30,22 +32,22 @@ pub struct PersistentStats {
 pub struct StatsRepo;
 
 impl StatsRepo {
-    pub fn get() -> Result<PersistentStats> {
+    pub fn get() -> Result<PersistentStats, DbError> {
         Ok(read_value(STATS_TABLE)?.unwrap_or_default())
     }
 
-    pub fn save(stats: &PersistentStats) -> Result<()> {
+    pub fn save(stats: &PersistentStats) -> Result<(), DbError> {
         write_value(STATS_TABLE, stats)
     }
 
-    pub fn record_download(size: u64) -> Result<()> {
+    pub fn record_download(size: u64) -> Result<(), DbError> {
         let mut stats = Self::get().unwrap_or_default();
         stats.total_downloaded += 1;
         stats.total_downloaded_bytes += size;
         Self::save(&stats)
     }
 
-    pub fn record_deleted_tracks(tracks: &[DeletedTrackRecord]) -> Result<()> {
+    pub fn record_deleted_tracks(tracks: &[DeletedTrackRecord]) -> Result<(), DbError> {
         if tracks.is_empty() {
             return Ok(());
         }
@@ -61,7 +63,7 @@ impl StatsRepo {
         Self::save(&stats)
     }
 
-    pub fn clear_deleted_history() -> Result<()> {
+    pub fn clear_deleted_history() -> Result<(), DbError> {
         let mut stats = Self::get().unwrap_or_default();
         stats.deleted_history.clear();
         Self::save(&stats)

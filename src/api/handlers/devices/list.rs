@@ -3,7 +3,10 @@ use axum::{
     extract::{Path, State},
 };
 
-use crate::{api::errors::ApiError, app::AppState, devices::StorageInfo};
+use crate::{
+    app::AppState,
+    devices::{DeviceError, StorageInfo},
+};
 
 #[utoipa::path(
     method(get),
@@ -14,7 +17,7 @@ use crate::{api::errors::ApiError, app::AppState, devices::StorageInfo};
 )]
 pub async fn list_adb_devices(
     State(state): State<AppState>,
-) -> Result<Json<Vec<String>>, ApiError> {
+) -> Result<Json<Vec<String>>, DeviceError> {
     let devices = state.device_service().list_devices().await?;
     let mut list: Vec<String> = devices.into_iter().collect();
     list.sort();
@@ -34,7 +37,7 @@ pub async fn list_adb_devices(
 pub async fn get_device_storage_info(
     State(state): State<AppState>,
     Path(device_id): Path<String>,
-) -> Result<Json<Vec<StorageInfo>>, ApiError> {
+) -> Result<Json<Vec<StorageInfo>>, DeviceError> {
     let storages = state
         .device_service()
         .get_device_storages(&device_id)

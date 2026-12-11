@@ -1,10 +1,12 @@
 use std::collections::{HashMap, HashSet};
 
-use anyhow::Result;
 use redb::{ReadableDatabase, ReadableTable, TableDefinition};
 use serde::{Deserialize, Serialize};
 
-use crate::{domain::TrackMetadata, infra::db::get_db};
+use crate::{
+    domain::TrackMetadata,
+    infra::{DbError, db::get_db},
+};
 
 const CACHE_TABLE: TableDefinition<&str, &str> = TableDefinition::new("track_cache");
 
@@ -20,7 +22,7 @@ pub struct CachedTrack {
 pub struct TrackCacheRepo;
 
 impl TrackCacheRepo {
-    pub fn get_all() -> Result<HashMap<String, CachedTrack>> {
+    pub fn get_all() -> Result<HashMap<String, CachedTrack>, DbError> {
         let db = get_db();
         let read_txn = db.begin_read()?;
 
@@ -42,7 +44,7 @@ impl TrackCacheRepo {
     pub fn update_batch(
         to_update: &HashMap<String, CachedTrack>,
         to_remove: &HashSet<String>,
-    ) -> Result<()> {
+    ) -> Result<(), DbError> {
         if to_update.is_empty() && to_remove.is_empty() {
             return Ok(());
         }
@@ -62,7 +64,7 @@ impl TrackCacheRepo {
         Ok(())
     }
 
-    pub fn remove(path: &str) -> Result<()> {
+    pub fn remove(path: &str) -> Result<(), DbError> {
         let mut to_remove = HashSet::with_capacity(1);
         to_remove.insert(path.to_string());
         Self::update_batch(&HashMap::new(), &to_remove)

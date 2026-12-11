@@ -17,18 +17,14 @@ impl LocalBackend {
 
     fn validate_path(&self) -> Result<(), BackupError> {
         if self.remote_path.extension().and_then(|s| s.to_str()) != Some("json") {
-            return Err(BackupError::OperationNotSupported(
-                "Backup file must have a .json extension".to_string(),
-            ));
+            return Err(BackupError::InvalidExtension);
         }
         if self
             .remote_path
             .components()
             .any(|c| matches!(c, std::path::Component::ParentDir))
         {
-            return Err(BackupError::OperationNotSupported(
-                "Path traversal is not permitted".to_string(),
-            ));
+            return Err(BackupError::PathTraversal);
         }
         Ok(())
     }

@@ -4,7 +4,6 @@ use std::{
     sync::{LazyLock, OnceLock},
 };
 
-use anyhow::{Error, anyhow};
 use redb::{Database, ReadableDatabase};
 
 pub mod cache;
@@ -15,7 +14,7 @@ pub use cache::{CachedTrack, TrackCacheRepo};
 pub use settings::SettingsRepo;
 pub use stats::{DeletedTrackRecord, PersistentStats, StatsRepo};
 
-use crate::infra::{APP_DIR, DB_NAME};
+use crate::infra::{APP_DIR, DB_NAME, DbError, DbInitError};
 
 static DB_FILE_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
     dirs::config_dir()
@@ -31,21 +30,20 @@ pub fn get_db() -> &'static Database {
         .expect("Database not initialized. Call db::init() first.")
 }
 
-pub fn init() -> Result<(), Error> {
+pub fn init() -> Result<(), DbInitError> {
     if let Some(parent) = DB_FILE_PATH.parent() {
         fs::create_dir_all(parent)?;
     }
 
     let db = Database::create(&*DB_FILE_PATH)?;
-    DB.set(db)
-        .map_err(|_| anyhow!("Database already initialized"))?;
+    DB.set(db).map_err(|_| DbInitError::AlreadyInitialized)?;
 
     Ok(())
 }
 
 pub fn read_value<T: serde::de::DeserializeOwned>(
     table_def: redb::TableDefinition<u64, &str>,
-) -> Result<Option<T>, Error> {
+) -> Result<Option<T>, DbError> {
     let db = get_db();
     let read_txn = db.begin_read()?;
     let table = match read_txn.open_table(table_def) {
@@ -61,7 +59,7 @@ pub fn read_value<T: serde::de::DeserializeOwned>(
 pub fn write_value<T: serde::Serialize>(
     table_def: redb::TableDefinition<u64, &str>,
     value: &T,
-) -> Result<(), Error> {
+) -> Result<(), DbError> {
     let db = get_db();
     let write_txn = db.begin_write()?;
     {

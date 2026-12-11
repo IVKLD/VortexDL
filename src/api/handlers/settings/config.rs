@@ -1,6 +1,9 @@
 use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 
-use crate::{api::errors::ApiError, app::AppState, settings::UserSettings};
+use crate::{
+    app::AppState,
+    settings::{SettingsError, UserSettings},
+};
 
 #[utoipa::path(
     method(get),
@@ -25,7 +28,7 @@ pub async fn get_settings(State(state): State<AppState>) -> impl IntoResponse {
 pub async fn update_settings(
     State(state): State<AppState>,
     Json(payload): Json<UserSettings>,
-) -> Result<impl IntoResponse, ApiError> {
+) -> Result<impl IntoResponse, SettingsError> {
     state.settings.update(payload).await?;
     Ok(StatusCode::OK)
 }

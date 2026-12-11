@@ -1,6 +1,6 @@
 use axum::{extract::State, http::StatusCode, response::IntoResponse};
 
-use crate::{api::errors::ApiError, app::AppState};
+use crate::app::AppState;
 
 #[utoipa::path(
     method(post),
@@ -9,7 +9,7 @@ use crate::{api::errors::ApiError, app::AppState};
         (status = 200, description = "Reindexing triggered successfully")
     )
 )]
-pub async fn reindex_library(State(state): State<AppState>) -> Result<impl IntoResponse, ApiError> {
+pub async fn reindex_library(State(state): State<AppState>) -> impl IntoResponse {
     state.library_service().reindex().await;
-    Ok(StatusCode::OK)
+    StatusCode::OK
 }

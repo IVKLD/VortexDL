@@ -12,7 +12,7 @@ use url::Url;
 use utoipa::ToSchema;
 
 pub use crate::infra::net::ProxyHealthResult as ProxyTestResult;
-use crate::{api::errors::ApiError, app::AppState, infra::net};
+use crate::{app::AppState, infra::net, providers::ProviderError};
 
 #[derive(Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -32,7 +32,7 @@ pub struct TestSoundCloudRequest {
 pub async fn test_soundcloud(
     State(state): State<AppState>,
     Json(payload): Json<TestSoundCloudRequest>,
-) -> Result<impl IntoResponse, ApiError> {
+) -> Result<impl IntoResponse, ProviderError> {
     state.soundcloud.resolve_url(&payload.url).await?;
     Ok((
         StatusCode::OK,

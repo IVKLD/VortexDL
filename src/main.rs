@@ -1,8 +1,7 @@
-use anyhow::Result;
 use clap::Parser;
 use mimalloc::MiMalloc;
 
-use crate::cli::Args;
+use crate::{app::AppError, cli::Args};
 
 pub mod api;
 pub mod app;
@@ -23,7 +22,7 @@ pub mod terminal;
 static ALLOC: MiMalloc = MiMalloc;
 
 #[tokio::main]
-async fn main() -> Result<()> {
+async fn main() -> Result<(), AppError> {
     infra::init_logging();
     let args = Args::parse();
     app::run(args).await

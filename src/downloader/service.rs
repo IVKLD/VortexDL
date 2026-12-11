@@ -8,10 +8,7 @@ use futures::stream::{self, StreamExt};
 use url::Url;
 
 use crate::{
-    api::{
-        errors::{ApiError, ErrorCode},
-        types::{ApiStatus, DownloadStartResponse},
-    },
+    api::types::{ApiStatus, DownloadStartResponse},
     devices::DeviceService,
     domain::DiscoveredTrack,
     downloader::{
@@ -49,10 +46,9 @@ impl DownloadService {
         }
     }
 
-    pub async fn enqueue(&self, url: Url) -> Result<DownloadStartResponse, ApiError> {
+    pub async fn enqueue(&self, url: Url) -> Result<DownloadStartResponse, DownloadError> {
         if !self.queue.reserve_url(&url) {
-            return Err(ApiError::conflict("This URL is already being processed")
-                .with_code(ErrorCode::AlreadyProcessing));
+            return Err(DownloadError::AlreadyProcessing);
         }
 
         self.queue.publish(ServerEvent::SyncStarted {
@@ -239,6 +235,7 @@ impl DownloadService {
 
     fn record_failure(&self, task: &DownloadTask, err: &DownloadError) {
         let short_err = err.user_message();
+        tracing::error!("Failed to download {}: {short_err}", task.display_name());
         self.queue.update_failed(task.track.id, &short_err);
     }
 

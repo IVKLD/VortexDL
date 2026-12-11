@@ -1,6 +1,5 @@
 use std::{collections::HashSet, env, str};
 
-use anyhow::anyhow;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
@@ -21,10 +20,10 @@ pub async fn ensure_adb_server_running() -> Result<(), DeviceError> {
     let output = client::raw(&["start-server"]).await?;
 
     if !output.status.success() {
-        return Err(DeviceError::Other(anyhow!(
-            "adb start-server failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )));
+        return Err(DeviceError::AdbCommandFailed {
+            command: "start-server".to_string(),
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        });
     }
     Ok(())
 }
@@ -35,11 +34,9 @@ pub async fn connect_to_adb() -> Result<TcpStream, DeviceError> {
         Ok(s) => Ok(s),
         Err(_) => {
             ensure_adb_server_running().await?;
-            TcpStream::connect(&addr).await.map_err(|e| {
-                DeviceError::Other(anyhow!(
-                    "Failed to connect to ADB server at {addr} after start-server: {e}"
-                ))
-            })
+            TcpStream::connect(&addr)
+                .await
+                .map_err(|source| DeviceError::AdbConnect { addr, source })
         }
     }
 }
@@ -49,27 +46,29 @@ pub async fn send_adb_cmd(stream: &mut TcpStream, cmd: &str) -> Result<(), Devic
     stream
         .write_all(payload.as_bytes())
         .await
-        .map_err(|e| DeviceError::Other(anyhow!("Failed to write ADB command: {e}")))?;
+        .map_err(|source| DeviceError::AdbIo {
+            operation: "write command",
+            source,
+        })?;
 
     let mut status = [0u8; 4];
     stream
         .read_exact(&mut status)
         .await
-        .map_err(|e| DeviceError::Other(anyhow!("Failed to read ADB status: {e}")))?;
+        .map_err(|source| DeviceError::AdbIo {
+            operation: "read status",
+            source,
+        })?;
 
-    if &status == b"OKAY" {
-        Ok(())
-    } else if &status == b"FAIL" {
-        let payload = read_adb_hex_packet(stream).await?;
-        let err_msg = String::from_utf8_lossy(&payload).into_owned();
-        Err(DeviceError::Other(anyhow!(
-            "ADB server returned FAIL: {err_msg}"
-        )))
-    } else {
-        Err(DeviceError::Other(anyhow!(
-            "ADB server returned unexpected status: {:?}",
-            status
-        )))
+    match &status {
+        b"OKAY" => Ok(()),
+        b"FAIL" => {
+            let payload = read_adb_hex_packet(stream).await?;
+            Err(DeviceError::AdbServerFail(
+                String::from_utf8_lossy(&payload).into_owned(),
+            ))
+        }
+        _ => Err(DeviceError::AdbUnexpectedStatus(status)),
     }
 }
 
@@ -78,17 +77,25 @@ pub async fn read_adb_hex_packet(stream: &mut TcpStream) -> Result<Vec<u8>, Devi
     stream
         .read_exact(&mut len_buf)
         .await
-        .map_err(|e| DeviceError::Other(anyhow!("Failed to read packet length: {e}")))?;
-    let len_str = str::from_utf8(&len_buf)
-        .map_err(|e| DeviceError::Other(anyhow!("Length not valid UTF-8: {e}")))?;
-    let len = usize::from_str_radix(len_str, 16)
-        .map_err(|e| DeviceError::Other(anyhow!("Length not valid hex '{len_str}': {e}")))?;
+        .map_err(|source| DeviceError::AdbIo {
+            operation: "read packet length",
+            source,
+        })?;
+    let len_str = str::from_utf8(&len_buf)?;
+    let len =
+        usize::from_str_radix(len_str, 16).map_err(|source| DeviceError::AdbInvalidLength {
+            raw: len_str.to_string(),
+            source,
+        })?;
 
     let mut payload = vec![0u8; len];
     stream
         .read_exact(&mut payload)
         .await
-        .map_err(|e| DeviceError::Other(anyhow!("Failed to read packet payload: {e}")))?;
+        .map_err(|source| DeviceError::AdbIo {
+            operation: "read packet payload",
+            source,
+        })?;
     Ok(payload)
 }
 
@@ -110,7 +117,10 @@ pub async fn exec_shell(device: &str, cmd: &str) -> Result<String, DeviceError> 
     stream
         .read_to_end(&mut response)
         .await
-        .map_err(|e| DeviceError::Other(anyhow!("Failed reading ADB shell output: {e}")))?;
+        .map_err(|source| DeviceError::AdbIo {
+            operation: "read shell output",
+            source,
+        })?;
 
     Ok(String::from_utf8_lossy(&response).into_owned())
 }
@@ -141,8 +151,7 @@ pub async fn read_device_list_update(
     stream: &mut TcpStream,
 ) -> Result<HashSet<String>, DeviceError> {
     let payload = read_adb_hex_packet(stream).await?;
-    let payload_str = String::from_utf8(payload)
-        .map_err(|e| DeviceError::Other(anyhow!("Payload not valid UTF-8: {e}")))?;
+    let payload_str = str::from_utf8(&payload)?;
 
-    Ok(client::parse_device_list(&payload_str))
+    Ok(client::parse_device_list(payload_str))
 }

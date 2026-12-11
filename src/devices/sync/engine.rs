@@ -1,6 +1,5 @@
 use std::{collections::HashSet, path::PathBuf, time::Duration};
 
-use anyhow::Result;
 use tracing::{error, info, warn};
 
 use crate::{
@@ -162,9 +161,7 @@ async fn push_tracks(
 
     if failed > 0 {
         warn!("Track push completed with failures (pushed: {pushed}, failed: {failed})");
-        return Err(DeviceError::Other(anyhow::anyhow!(
-            "Failed to push {failed} track(s) to the device"
-        )));
+        return Err(DeviceError::PushFailed { failed });
     } else {
         info!("Track push completed successfully ({pushed} tracks)");
     }

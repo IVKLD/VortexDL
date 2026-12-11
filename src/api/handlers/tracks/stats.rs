@@ -1,6 +1,9 @@
 use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 
-use crate::{api::errors::ApiError, app::AppState, library::LibraryStats};
+use crate::{
+    app::AppState,
+    library::{LibraryError, LibraryStats},
+};
 
 pub type LibraryStatsResponse = LibraryStats;
 
@@ -11,11 +14,9 @@ pub type LibraryStatsResponse = LibraryStats;
         (status = 200, description = "Get library and download statistics", body = LibraryStatsResponse)
     )
 )]
-pub async fn get_library_stats(
-    State(state): State<AppState>,
-) -> Result<impl IntoResponse, ApiError> {
+pub async fn get_library_stats(State(state): State<AppState>) -> impl IntoResponse {
     let stats = state.library_service().get_stats().await;
-    Ok(Json(stats))
+    Json(stats)
 }
 
 #[utoipa::path(
@@ -27,7 +28,7 @@ pub async fn get_library_stats(
 )]
 pub async fn clear_deleted_stats(
     State(state): State<AppState>,
-) -> Result<impl IntoResponse, ApiError> {
+) -> Result<impl IntoResponse, LibraryError> {
     state.library_service().clear_deleted_stats().await?;
     Ok(StatusCode::OK)
 }

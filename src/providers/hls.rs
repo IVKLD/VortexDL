@@ -113,9 +113,7 @@ impl HlsPlaylist {
         }
 
         if raw_urls.is_empty() {
-            return Err(ProviderError::InvalidStream(
-                "HLS playlist contains no media segments".to_string(),
-            ));
+            return Err(ProviderError::EmptyHlsPlaylist);
         }
 
         let raw_ranges: Vec<Option<(u64, u64)>> = raw_urls

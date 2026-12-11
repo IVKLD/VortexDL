@@ -3,9 +3,8 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
-    api::errors::ApiError,
     app::AppState,
-    backup::{BackupAction, BackupService, BackupTarget},
+    backup::{BackupAction, BackupError, BackupService, BackupTarget},
 };
 
 #[derive(Deserialize, ToSchema)]
@@ -28,7 +27,7 @@ pub struct SnapshotResponse {
         (status = 200, description = "Get snapshot metadata", body = SnapshotResponse)
     )
 )]
-pub async fn get_snapshot_handler() -> Result<impl IntoResponse, ApiError> {
+pub async fn get_snapshot_handler() -> Result<impl IntoResponse, BackupError> {
     let snapshot = BackupService::create_snapshot()?;
     let response = SnapshotResponse {
         sync_records_count: snapshot.synced_ids.len(),
@@ -47,7 +46,7 @@ pub async fn get_snapshot_handler() -> Result<impl IntoResponse, ApiError> {
 pub async fn sync_handler(
     State(_state): State<AppState>,
     Json(payload): Json<SyncRequest>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<StatusCode, BackupError> {
     BackupService::execute_target(&payload.provider, payload.action).await?;
     Ok(StatusCode::OK)
 }

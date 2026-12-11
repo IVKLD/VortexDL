@@ -6,10 +6,7 @@ use axum::{
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use crate::{
-    api::{errors::ApiError, types::TrackRecord},
-    app::AppState,
-};
+use crate::{api::types::TrackRecord, app::AppState};
 
 #[derive(Deserialize, IntoParams)]
 pub struct TracksQuery {
@@ -31,7 +28,7 @@ pub struct TracksQuery {
 pub async fn get_tracks(
     State(state): State<AppState>,
     Query(query): Query<TracksQuery>,
-) -> Result<impl IntoResponse, ApiError> {
+) -> impl IntoResponse {
     let tracks = state
         .library_service()
         .list_tracks(query.sort.as_deref(), query.order.as_deref(), query.limit)
@@ -42,5 +39,5 @@ pub async fn get_tracks(
         .map(|(id, data)| TrackRecord::from_track(id, &data))
         .collect();
 
-    Ok(Json(records))
+    Json(records)
 }

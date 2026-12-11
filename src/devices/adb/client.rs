@@ -1,6 +1,5 @@
 use std::{collections::HashSet, env, fs, io::ErrorKind, process::Output, sync::OnceLock};
 
-use anyhow::{Result, anyhow};
 use tokio::process::Command;
 
 use crate::devices::error::DeviceError;
@@ -22,14 +21,14 @@ pub async fn raw(args: &[&str]) -> Result<Output, DeviceError> {
     ensure_android_dir();
 
     let mut cmd = Command::new("adb");
-    cmd.args(args).output().await.map_err(|e| {
-        if e.kind() == ErrorKind::NotFound {
+    cmd.args(args).output().await.map_err(|source| {
+        if source.kind() == ErrorKind::NotFound {
             DeviceError::NotAvailable
         } else {
-            DeviceError::Other(anyhow!(
-                "Failed to run adb {}: {e}",
-                args.first().unwrap_or(&"")
-            ))
+            DeviceError::AdbSpawn {
+                command: args.first().copied().unwrap_or_default().to_string(),
+                source,
+            }
         }
     })
 }
@@ -41,10 +40,10 @@ pub async fn exec(device: &str, args: &[&str]) -> Result<String, DeviceError> {
     let output = raw(&final_args).await?;
 
     if !output.status.success() {
-        return Err(DeviceError::Other(anyhow!(
-            "{}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )));
+        return Err(DeviceError::AdbCommandFailed {
+            command: args.first().copied().unwrap_or_default().to_string(),
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        });
     }
 
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())

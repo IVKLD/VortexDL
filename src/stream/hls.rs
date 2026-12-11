@@ -105,9 +105,7 @@ impl HlsStreamer {
                 if e.status()
                     .is_some_and(|s| s.as_u16() == 403 || s.as_u16() == 401) =>
             {
-                return Err(ProviderError::InvalidStream(
-                    "HLS stream expired".to_string(),
-                ));
+                return Err(ProviderError::HlsStreamExpired);
             }
             Err(e) => return Err(e.into()),
         };

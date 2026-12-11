@@ -1,6 +1,6 @@
 use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 
-use crate::{api::errors::ApiError, app::AppState};
+use crate::{app::AppState, library::LibraryError};
 
 #[utoipa::path(
     method(delete),
@@ -13,7 +13,7 @@ use crate::{api::errors::ApiError, app::AppState};
 pub async fn remove_tracks(
     State(state): State<AppState>,
     Json(ids): Json<Vec<i64>>,
-) -> Result<impl IntoResponse, ApiError> {
+) -> Result<impl IntoResponse, LibraryError> {
     state.library_service().remove_tracks(ids).await?;
     Ok(StatusCode::OK)
 }

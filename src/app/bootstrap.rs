@@ -1,11 +1,10 @@
 use std::sync::Arc;
 
-use anyhow::Result;
 use tokio::sync::RwLock;
 
 use crate::{
     api,
-    app::{background, state::AppState},
+    app::{AppError, background, state::AppState},
     cli::{self, Args},
     infra,
     library::{Library, LibraryService},
@@ -17,7 +16,7 @@ use crate::{
     terminal,
 };
 
-pub async fn run(args: Args) -> Result<()> {
+pub async fn run(args: Args) -> Result<(), AppError> {
     let state = init_app(&args).await?;
 
     if args.scan_player {
@@ -37,18 +36,20 @@ pub async fn run(args: Args) -> Result<()> {
 
         state.device_service().init_tracker();
 
-        api::run_server(state, &args).await
+        api::run_server(state, &args).await?;
+        Ok(())
     } else if args.sync_player {
         state.device_service().sync_configured_players().await?;
         Ok(())
     } else if let Some(ref url) = args.url {
-        cli::run_download(&state, url, &args.proxies).await
+        cli::run_download(&state, url, &args.proxies).await?;
+        Ok(())
     } else {
         Ok(())
     }
 }
 
-pub async fn init_app(args: &Args) -> Result<AppState> {
+pub async fn init_app(args: &Args) -> Result<AppState, AppError> {
     infra::db::init()?;
     let mut settings = infra::db::SettingsRepo::get()?;
     let output_dir = args.resolve_output_dir(&settings);

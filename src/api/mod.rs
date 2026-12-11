@@ -3,9 +3,8 @@ pub mod handlers;
 pub mod static_files;
 pub mod types;
 
-use std::net::SocketAddr;
+use std::{io, net::SocketAddr};
 
-use anyhow::Result;
 use axum::{
     Router,
     routing::{delete, get, post},
@@ -130,7 +129,7 @@ use crate::{
 )]
 struct ApiDoc;
 
-pub async fn run_server(state: AppState, args: &Args) -> Result<()> {
+pub async fn run_server(state: AppState, args: &Args) -> io::Result<()> {
     let router = build_router(state, args.serve);
     let addr = SocketAddr::new(args.host, args.port);
     let listener = TcpListener::bind(addr).await?;

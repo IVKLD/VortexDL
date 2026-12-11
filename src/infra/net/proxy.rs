@@ -1,21 +1,26 @@
 use std::{future::Future, sync::Arc};
 
-use anyhow::{Result, anyhow, bail};
 use soundcloud_rs::ClientBuilder;
 use tokio::{sync::Semaphore, task::JoinSet};
+
+use crate::providers::ProviderError;
 
 /// What: Concurrently tests an async operation across multiple fallback proxies and returns the first success.
 /// Flow: Used during stream resolution and metadata retrieval when direct connections fail.
 /// Why:  Instead of waiting sequentially for slow or dead proxies to timeout, this races them concurrently
 ///       using a JoinSet with a concurrency Semaphore, aborting all remaining tasks as soon as one succeeds.
-pub async fn race_proxies<T, F, Fut>(proxies: &[String], max_concurrent: usize, op: F) -> Result<T>
+pub async fn race_proxies<T, F, Fut>(
+    proxies: &[String],
+    max_concurrent: usize,
+    op: F,
+) -> Result<T, ProviderError>
 where
     T: Send + 'static,
     F: Fn(String) -> Fut + Send + Sync + 'static,
-    Fut: Future<Output = Result<T>> + Send + 'static,
+    Fut: Future<Output = Result<T, ProviderError>> + Send + 'static,
 {
     if proxies.is_empty() {
-        bail!("No fallback proxies configured");
+        return Err(ProviderError::NoFallbackProxies);
     }
 
     let max_concurrent = max_concurrent.max(1);
@@ -29,10 +34,7 @@ where
         let permit = semaphore.clone();
         let fut = op(proxy.clone());
         tasks.spawn(async move {
-            let _permit = permit
-                .acquire()
-                .await
-                .map_err(|_| anyhow!("Semaphore closed"))?;
+            let _permit = permit.acquire().await?;
             fut.await
         });
     }
@@ -49,12 +51,12 @@ where
                 last_err = Some(e);
             }
             Err(e) => {
-                last_err = Some(anyhow!("Task join error: {e}"));
+                last_err = Some(ProviderError::from(e));
             }
         }
     }
 
-    Err(last_err.unwrap_or_else(|| anyhow!("All proxies failed")))
+    Err(last_err.unwrap_or(ProviderError::AllProxiesFailed))
 }
 
 #[derive(serde::Serialize, utoipa::ToSchema, Clone, Debug)]

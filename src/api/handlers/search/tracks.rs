@@ -5,9 +5,8 @@ use axum::{
 };
 
 use crate::{
-    api::errors::ApiError,
     app::AppState,
-    search::{SearchDurationFilter, SearchProviderParam, SearchQuery, SearchResponse},
+    search::{SearchDurationFilter, SearchError, SearchProviderParam, SearchQuery, SearchResponse},
 };
 
 #[utoipa::path(
@@ -27,7 +26,7 @@ use crate::{
 pub async fn search_tracks(
     State(state): State<AppState>,
     Query(params): Query<SearchQuery>,
-) -> Result<impl IntoResponse, ApiError> {
+) -> Result<impl IntoResponse, SearchError> {
     let response = state.search_service().search(params).await?;
     Ok(Json(response))
 }
