@@ -58,7 +58,50 @@ impl HlsStreamer {
             playlist = HlsPlaylist::parse(&nested_manifest, &nested_url)?;
         }
 
+        if playlist.total_size.is_none() {
+            Self::resolve_segment_metadata(client, &mut playlist).await?;
+        }
+
         Ok(playlist)
+    }
+
+    async fn resolve_segment_metadata(
+        client: &Client,
+        playlist: &mut HlsPlaylist,
+    ) -> Result<(), ProviderError> {
+        let targets: Vec<(usize, String)> = playlist
+            .segments
+            .iter()
+            .enumerate()
+            .map(|(idx, seg)| (idx, seg.url.clone()))
+            .collect();
+
+        let mut results: Vec<(usize, Option<u64>, Option<String>)> = futures::stream::iter(targets)
+            .map(|(idx, url)| {
+                let client = client.clone();
+                async move {
+                    let (len, ct) = fetch_segment_head(&client, &url).await?;
+                    Ok::<_, ProviderError>((idx, len, ct))
+                }
+            })
+            .buffer_unordered(16)
+            .collect::<Vec<_>>()
+            .await
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()?;
+
+        results.sort_unstable_by_key(|(idx, _, _)| *idx);
+
+        if let Some((_, _, first_ct)) = results.first() {
+            playlist.content_type = first_ct.clone();
+        }
+
+        let sizes: Option<Vec<u64>> = results.into_iter().map(|(_, len, _)| len).collect();
+        if let Some(sizes) = sizes {
+            playlist.apply_segment_sizes(&sizes);
+        }
+
+        Ok(())
     }
 
     pub async fn stream(
@@ -110,17 +153,30 @@ impl HlsStreamer {
             Err(e) => return Err(e.into()),
         };
 
-        let content_type = if first_chunk.get(4..8) == Some(b"ftyp") {
-            "audio/mp4"
+        let content_type = self
+            .playlist
+            .content_type
+            .as_deref()
+            .unwrap_or_else(|| {
+                if first_chunk.get(4..8) == Some(b"ftyp") {
+                    "audio/mp4"
+                } else {
+                    "audio/mpeg"
+                }
+            })
+            .to_string();
+
+        let accept_ranges = if self.playlist.total_size.is_some() {
+            "bytes"
         } else {
-            "audio/mpeg"
+            "none"
         };
 
         let stream = state.into_response_stream(first_chunk);
         let mut builder = Response::builder()
             .status(status)
             .header(CONTENT_TYPE, content_type)
-            .header(ACCEPT_RANGES, "bytes");
+            .header(ACCEPT_RANGES, accept_ranges);
 
         if let Some((start, end)) = req_range {
             let chunk_len = end - start + 1;
@@ -159,6 +215,9 @@ impl HlsStreamState {
             (self, initial),
             |(mut state, mut buffered)| async move {
                 loop {
+                    if state.is_past_range() {
+                        return None;
+                    }
                     if let Some(buf) = buffered.take()
                         && let Some(chunk) = state.slice_chunk(buf)
                     {
@@ -171,6 +230,7 @@ impl HlsStreamState {
                                 if let Some(chunk) = state.slice_chunk(bytes) {
                                     return Some((Ok(chunk), (state, None)));
                                 }
+                                continue;
                             }
                             Some(Err(e)) => return Some((Err(e), (state, None))),
                             None => {
@@ -188,6 +248,11 @@ impl HlsStreamState {
                 }
             },
         ))
+    }
+
+    fn is_past_range(&self) -> bool {
+        self.req_range
+            .is_some_and(|(_, req_end)| self.current_offset > req_end)
     }
 
     fn slice_chunk(&mut self, chunk: Bytes) -> Option<Bytes> {
@@ -211,12 +276,43 @@ impl HlsStreamState {
     }
 }
 
+async fn fetch_segment_head(
+    client: &Client,
+    url: &str,
+) -> Result<(Option<u64>, Option<String>), ProviderError> {
+    let res = client
+        .head(url)
+        .header(USER_AGENT, DEFAULT_USER_AGENT)
+        .send()
+        .await?;
+    let status = res.status();
+    if matches!(status.as_u16(), 401 | 403) {
+        return Err(ProviderError::HlsStreamExpired);
+    }
+    if !status.is_success() {
+        return Ok((None, None));
+    }
+    let len = res
+        .headers()
+        .get(CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.parse::<u64>().ok())
+        .filter(|&n| n > 0);
+    let ct = res
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .filter(|s| s.starts_with("audio/"))
+        .map(str::to_string);
+    Ok((len, ct))
+}
+
 async fn fetch_segment_stream(
     client: &Client,
     seg: &HlsSegment,
 ) -> Result<SegmentByteStream, reqwest::Error> {
-    let mut req = client.get(&seg.url);
-    if let Some((start, end)) = seg.byte_range {
+    let mut req = client.get(&seg.url).header(USER_AGENT, DEFAULT_USER_AGENT);
+    if let Some((start, end)) = seg.upstream_range {
         req = req.header("Range", format!("bytes={start}-{end}"));
     }
 

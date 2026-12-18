@@ -53,8 +53,10 @@ export class PlayerDialComponent implements OnInit, OnDestroy {
     );
 
     private updateUI(): void {
-        const duration = this.player.duration() || 0;
-        const progress = this.isDragging ? this.dragProgress : this.player.audio.currentTime;
+        const rawDuration = this.player.duration();
+        const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 0;
+        const rawProgress = this.isDragging ? this.dragProgress : this.player.audio.currentTime;
+        const progress = Number.isFinite(rawProgress) && rawProgress >= 0 ? rawProgress : 0;
 
         const ratio = duration > 0 ? Math.max(0, Math.min(1, progress / duration)) : 0;
         const offset = 276.46 * (1 - ratio);
@@ -70,8 +72,13 @@ export class PlayerDialComponent implements OnInit, OnDestroy {
         }
     }
 
-    private startDrag(clientX: number, clientY: number): void {
+    private startDrag(clientX: number, clientY: number): boolean {
         this.cleanupDrag();
+        const duration = this.player.duration();
+        if (!Number.isFinite(duration) || duration <= 0) {
+            return false;
+        }
+
         this.isDragging = true;
         
         const rect = this.elementRef.nativeElement.getBoundingClientRect();
@@ -79,11 +86,12 @@ export class PlayerDialComponent implements OnInit, OnDestroy {
         this.cachedCenterY = rect.top + rect.height / 2;
 
         this.updateDragProgress(clientX, clientY);
+        return true;
     }
 
     private updateDragProgress(clientX: number, clientY: number): void {
         const duration = this.player.duration();
-        if (!duration) return;
+        if (!Number.isFinite(duration) || duration <= 0) return;
 
         const dx = clientX - this.cachedCenterX;
         const dy = clientY - this.cachedCenterY;
@@ -126,7 +134,7 @@ export class PlayerDialComponent implements OnInit, OnDestroy {
     }
 
     protected onMouseDown(event: MouseEvent): void {
-        this.startDrag(event.clientX, event.clientY);
+        if (!this.startDrag(event.clientX, event.clientY)) return;
 
         this.dragMoveListener = this.renderer.listen('document', 'mousemove', (moveEvent: MouseEvent) => {
             this.updateDragProgress(moveEvent.clientX, moveEvent.clientY);
@@ -139,10 +147,8 @@ export class PlayerDialComponent implements OnInit, OnDestroy {
 
     protected onTouchStart(event: TouchEvent): void {
         const touch = event.touches[0];
-        if (!touch) return;
+        if (!touch || !this.startDrag(touch.clientX, touch.clientY)) return;
         
-        this.startDrag(touch.clientX, touch.clientY);
-
         this.dragMoveListener = this.renderer.listen('document', 'touchmove', (moveEvent: TouchEvent) => {
             const moveTouch = moveEvent.touches[0];
             if (moveTouch) {

@@ -7,12 +7,14 @@ use crate::providers::error::ProviderError;
 pub struct HlsSegment {
     pub url: String,
     pub byte_range: Option<(u64, u64)>,
+    pub upstream_range: Option<(u64, u64)>,
 }
 
 #[derive(Clone, Debug)]
 pub struct HlsPlaylist {
     pub segments: Vec<HlsSegment>,
     pub total_size: Option<u64>,
+    pub content_type: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -130,6 +132,7 @@ impl HlsPlaylist {
                 .map(|url| HlsSegment {
                     url,
                     byte_range: None,
+                    upstream_range: None,
                 })
                 .collect();
             (segs, None)
@@ -138,7 +141,20 @@ impl HlsPlaylist {
         Ok(Self {
             segments,
             total_size,
+            content_type: None,
         })
+    }
+
+    pub fn apply_segment_sizes(&mut self, sizes: &[u64]) {
+        if sizes.is_empty() || sizes.len() != self.segments.len() || sizes.contains(&0) {
+            return;
+        }
+        let mut offset = 0u64;
+        for (seg, &size) in self.segments.iter_mut().zip(sizes) {
+            seg.byte_range = Some((offset, offset + size - 1));
+            offset += size;
+        }
+        self.total_size = Some(offset);
     }
 
     pub fn single_nested_playlist_url(&self) -> Option<&str> {
@@ -183,6 +199,7 @@ impl HlsPlaylist {
                 .map(|(url, (start, end))| HlsSegment {
                     url,
                     byte_range: Some((start, end)),
+                    upstream_range: Some((start, end)),
                 })
                 .collect();
             (segs, total)
@@ -195,6 +212,7 @@ impl HlsPlaylist {
                 .map(|(url, (start, end))| HlsSegment {
                     url,
                     byte_range: Some((start, end - 1)),
+                    upstream_range: Some((start, end - 1)),
                 })
                 .collect();
             (segs, total)
@@ -210,6 +228,7 @@ impl HlsPlaylist {
             .map(|url| HlsSegment {
                 url,
                 byte_range: None,
+                upstream_range: None,
             })
             .collect();
         (segs, None)

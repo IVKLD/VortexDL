@@ -23,6 +23,7 @@ export interface PlayableTrack {
     format?: AudioFormat;
     createdAt?: number;
     size?: number;
+    duration?: number | null;
 }
 
 export interface MusicTrack extends PlayableTrack {

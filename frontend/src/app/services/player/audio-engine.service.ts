@@ -29,15 +29,20 @@ export class AudioEngineService {
         });
     }
 
+    private syncDuration(): void {
+        const raw = this._audio.duration;
+        this.duration.set(Number.isFinite(raw) && raw > 0 ? raw : 0);
+    }
+
     private listenToAudioEvents(): void {
         this.zone.runOutsideAngular(() => {
             this._audio.addEventListener('timeupdate', () => {
-                this.progress.set(this._audio.currentTime);
+                const currentTime = this._audio.currentTime;
+                this.progress.set(Number.isFinite(currentTime) && currentTime >= 0 ? currentTime : 0);
             });
 
-            this._audio.addEventListener('loadedmetadata', () => {
-                this.duration.set(this._audio.duration);
-            });
+            this._audio.addEventListener('loadedmetadata', () => this.syncDuration());
+            this._audio.addEventListener('durationchange', () => this.syncDuration());
 
             this._audio.addEventListener('play', () => {
                 this.isPlaying.set(true);
@@ -69,7 +74,11 @@ export class AudioEngineService {
     }
 
     public seek(time: number): void {
-        this._audio.currentTime = time;
+        if (!Number.isFinite(time) || time < 0) {
+            return;
+        }
+        const max = this._audio.duration;
+        this._audio.currentTime = Number.isFinite(max) && max > 0 ? Math.min(time, max) : time;
     }
 
     public pause(): void {
@@ -81,9 +90,13 @@ export class AudioEngineService {
         this._audio.removeAttribute('src');
         this._audio.load();
         this.isPlaying.set(false);
+        this.progress.set(0);
+        this.duration.set(0);
     }
 
     public async playSource(src: string): Promise<void> {
+        this.progress.set(0);
+        this.duration.set(0);
         this._audio.src = src;
         this._audio.load();
         await this._audio.play();

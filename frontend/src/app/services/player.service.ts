@@ -1,4 +1,4 @@
-import { effect, inject, Injectable, NgZone, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, NgZone, signal } from '@angular/core';
 import { PlayableTrack } from '@shared/models/music-track.model';
 import { NotificationService } from './notification.service';
 import { AudioEngineService } from './player/audio-engine.service';
@@ -25,7 +25,17 @@ export class PlayerService {
 
     public readonly isPlaying = this.audioEngine.isPlaying;
     public readonly progress = this.audioEngine.progress;
-    public readonly duration = this.audioEngine.duration;
+    public readonly duration = computed(() => {
+        const audioDuration = this.audioEngine.duration();
+        if (Number.isFinite(audioDuration) && audioDuration > 0) {
+            return audioDuration;
+        }
+        const trackDurationMs = this.currentTrack()?.duration;
+        if (trackDurationMs != null && Number.isFinite(trackDurationMs) && trackDurationMs > 0) {
+            return trackDurationMs / 1000;
+        }
+        return 0;
+    });
     public readonly volume = this.audioEngine.volume;
 
     constructor() {
