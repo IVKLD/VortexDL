@@ -12,7 +12,7 @@ export const formatDurationSeconds = (totalSeconds: number): string => {
 @Pipe({ name: 'duration', standalone: true })
 export class DurationPipe implements PipeTransform {
     transform(ms: number | null): string {
-        if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return '—';
+        if (ms === null || ms === undefined) return '—';
         return formatDurationSeconds(Math.floor(ms / 1000));
     }
 }

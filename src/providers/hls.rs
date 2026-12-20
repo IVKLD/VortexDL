@@ -15,6 +15,7 @@ pub struct HlsPlaylist {
     pub segments: Vec<HlsSegment>,
     pub total_size: Option<u64>,
     pub content_type: Option<String>,
+    pub duration_seconds: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,10 +97,22 @@ impl HlsPlaylist {
 
     pub fn parse(manifest_text: &str, base_url: &str) -> Result<Self, ProviderError> {
         let mut raw_urls = Vec::new();
+        let mut duration_sum = 0.0f64;
 
         for line in manifest_text.lines() {
             let trimmed = line.trim();
             if trimmed.is_empty() {
+                continue;
+            }
+            if let Some(rest) = trimmed.strip_prefix("#EXTINF:") {
+                if let Some(sec) = rest
+                    .split(',')
+                    .next()
+                    .and_then(|s| s.trim().parse::<f64>().ok())
+                    .filter(|s| s.is_finite() && *s > 0.0)
+                {
+                    duration_sum += sec;
+                }
                 continue;
             }
             if let Some(rest) = trimmed.strip_prefix("#EXT-X-MAP:") {
@@ -138,10 +151,13 @@ impl HlsPlaylist {
             (segs, None)
         };
 
+        let duration_seconds = (duration_sum > 0.0).then_some(duration_sum);
+
         Ok(Self {
             segments,
             total_size,
             content_type: None,
+            duration_seconds,
         })
     }
 

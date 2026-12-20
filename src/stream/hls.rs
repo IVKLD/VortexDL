@@ -153,6 +153,11 @@ impl HlsStreamer {
             Err(e) => return Err(e.into()),
         };
 
+        let first_chunk = match (initial_offset == 0, self.playlist.duration_seconds) {
+            (true, Some(dur)) => patch_fmp4_duration(first_chunk, dur),
+            _ => first_chunk,
+        };
+
         let content_type = self
             .playlist
             .content_type
@@ -318,4 +323,99 @@ async fn fetch_segment_stream(
 
     let res = req.send().await?.error_for_status()?;
     Ok(Box::pin(res.bytes_stream()))
+}
+
+fn patch_fmp4_duration(chunk: Bytes, duration_seconds: f64) -> Bytes {
+    if chunk.get(4..8) != Some(b"ftyp") || !duration_seconds.is_finite() || duration_seconds <= 0.0
+    {
+        return chunk;
+    }
+
+    let mut data = chunk.to_vec();
+    let end = data.len();
+    patch_mp4_boxes(&mut data, 0, end, duration_seconds, None);
+    Bytes::from(data)
+}
+
+fn patch_mp4_boxes(
+    data: &mut [u8],
+    start: usize,
+    end: usize,
+    duration_seconds: f64,
+    movie_timescale: Option<u32>,
+) {
+    let mut i = start;
+    let mut mvhd_ts = movie_timescale;
+
+    while i + 8 <= end {
+        let size = u32::from_be_bytes([data[i], data[i + 1], data[i + 2], data[i + 3]]) as usize;
+        if size < 8 || i + size > end {
+            break;
+        }
+        let btype = [data[i + 4], data[i + 5], data[i + 6], data[i + 7]];
+        match &btype {
+            b"mvhd" | b"mdhd" => {
+                if let Some(ts) = patch_timed_box(&mut data[i..i + size], duration_seconds)
+                    && &btype == b"mvhd"
+                {
+                    mvhd_ts = Some(ts);
+                }
+            }
+            b"tkhd" => {
+                if let Some(ts) = mvhd_ts {
+                    patch_tkhd_box(&mut data[i..i + size], duration_seconds, ts);
+                }
+            }
+            b"moov" | b"trak" | b"mdia" => {
+                patch_mp4_boxes(data, i + 8, i + size, duration_seconds, mvhd_ts);
+            }
+            _ => {}
+        }
+        i += size;
+    }
+}
+
+fn patch_timed_box(box_data: &mut [u8], duration_seconds: f64) -> Option<u32> {
+    let version = *box_data.get(8)?;
+    if version == 0 {
+        let ts = u32::from_be_bytes(box_data.get(20..24)?.try_into().ok()?);
+        let dur = u32::from_be_bytes(box_data.get(24..28)?.try_into().ok()?);
+        if dur == 0 && ts > 0 {
+            let new_dur = (duration_seconds * f64::from(ts)).round() as u32;
+            box_data[24..28].copy_from_slice(&new_dur.to_be_bytes());
+        }
+        Some(ts)
+    } else {
+        let ts = u32::from_be_bytes(box_data.get(28..32)?.try_into().ok()?);
+        let dur = u64::from_be_bytes(box_data.get(32..40)?.try_into().ok()?);
+        if dur == 0 && ts > 0 {
+            let new_dur = (duration_seconds * f64::from(ts)).round() as u64;
+            box_data[32..40].copy_from_slice(&new_dur.to_be_bytes());
+        }
+        Some(ts)
+    }
+}
+
+fn patch_tkhd_box(box_data: &mut [u8], duration_seconds: f64, movie_timescale: u32) {
+    let Some(&version) = box_data.get(8) else {
+        return;
+    };
+    if movie_timescale == 0 {
+        return;
+    }
+    if version == 0 {
+        if let Some(slice) = box_data.get_mut(28..32)
+            && u32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]]) == 0
+        {
+            let new_dur = (duration_seconds * f64::from(movie_timescale)).round() as u32;
+            slice.copy_from_slice(&new_dur.to_be_bytes());
+        }
+    } else if let Some(slice) = box_data.get_mut(36..44)
+        && u64::from_be_bytes([
+            slice[0], slice[1], slice[2], slice[3], slice[4], slice[5], slice[6], slice[7],
+        ]) == 0
+    {
+        let new_dur = (duration_seconds * f64::from(movie_timescale)).round() as u64;
+        slice.copy_from_slice(&new_dur.to_be_bytes());
+    }
 }

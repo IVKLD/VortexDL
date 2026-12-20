@@ -1,5 +1,6 @@
 import { computed, effect, inject, Injectable, NgZone, signal } from '@angular/core';
 import { PlayableTrack } from '@shared/models/music-track.model';
+import { parseErrorMessage } from '@shared/error-utils';
 import { NotificationService } from './notification.service';
 import { AudioEngineService } from './player/audio-engine.service';
 import { PlayerQueueService } from './player/player-queue.service';
@@ -26,15 +27,11 @@ export class PlayerService {
     public readonly isPlaying = this.audioEngine.isPlaying;
     public readonly progress = this.audioEngine.progress;
     public readonly duration = computed(() => {
-        const audioDuration = this.audioEngine.duration();
-        if (Number.isFinite(audioDuration) && audioDuration > 0) {
-            return audioDuration;
-        }
         const trackDurationMs = this.currentTrack()?.duration;
-        if (trackDurationMs != null && Number.isFinite(trackDurationMs) && trackDurationMs > 0) {
+        if (trackDurationMs && trackDurationMs > 0) {
             return trackDurationMs / 1000;
         }
-        return 0;
+        return this.audioEngine.duration();
     });
     public readonly volume = this.audioEngine.volume;
 
@@ -56,10 +53,10 @@ export class PlayerService {
 
     private setupAudioEngineCallbacks(): void {
         this.audioEngine.onEnded = () => this.next();
-        this.audioEngine.onError = () => {
+        this.audioEngine.onError = (err) => {
             const current = this.currentTrack();
             if (current) {
-                this.handlePlaybackError(current, 'Audio playback failed');
+                this.handlePlaybackError(current, err, 'Audio playback failed');
             }
         };
     }
@@ -92,12 +89,14 @@ export class PlayerService {
         });
     }
 
-    private handlePlaybackError(track: PlayableTrack, message: string): void {
+    private handlePlaybackError(track: PlayableTrack, error: unknown, prefix: string): void {
         if (this.currentTrack()?.id === track.id) {
+            const detail = parseErrorMessage(error, 'Unknown error');
+            console.error(`${prefix} for "${track.artist} - ${track.title}" (id=${track.id}):`, error);
             this.audioEngine.stop();
             this.currentTrack.set(null);
             this.loadingTrackId.set(null);
-            this._notification.error(message);
+            this._notification.error(`${prefix}: ${detail}`);
         }
     }
 
@@ -118,7 +117,7 @@ export class PlayerService {
                 if (this.currentTrack()?.id === track.id) {
                     this.loadingTrackId.set(null);
                     if (err?.name !== 'AbortError') {
-                        this.handlePlaybackError(track, 'Playback failed');
+                        this.handlePlaybackError(track, err, 'Playback failed');
                     }
                 }
             });

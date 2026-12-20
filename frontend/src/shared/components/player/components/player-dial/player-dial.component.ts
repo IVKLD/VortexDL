@@ -53,10 +53,8 @@ export class PlayerDialComponent implements OnInit, OnDestroy {
     );
 
     private updateUI(): void {
-        const rawDuration = this.player.duration();
-        const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 0;
-        const rawProgress = this.isDragging ? this.dragProgress : this.player.audio.currentTime;
-        const progress = Number.isFinite(rawProgress) && rawProgress >= 0 ? rawProgress : 0;
+        const duration = this.player.duration();
+        const progress = this.isDragging ? this.dragProgress : this.player.audio.currentTime;
 
         const ratio = duration > 0 ? Math.max(0, Math.min(1, progress / duration)) : 0;
         const offset = 276.46 * (1 - ratio);
@@ -74,8 +72,7 @@ export class PlayerDialComponent implements OnInit, OnDestroy {
 
     private startDrag(clientX: number, clientY: number): boolean {
         this.cleanupDrag();
-        const duration = this.player.duration();
-        if (!Number.isFinite(duration) || duration <= 0) {
+        if (this.player.duration() <= 0) {
             return false;
         }
 
@@ -91,7 +88,7 @@ export class PlayerDialComponent implements OnInit, OnDestroy {
 
     private updateDragProgress(clientX: number, clientY: number): void {
         const duration = this.player.duration();
-        if (!Number.isFinite(duration) || duration <= 0) return;
+        if (duration <= 0) return;
 
         const dx = clientX - this.cachedCenterX;
         const dy = clientY - this.cachedCenterY;

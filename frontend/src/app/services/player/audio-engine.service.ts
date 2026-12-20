@@ -17,7 +17,7 @@ export class AudioEngineService {
     public readonly volume = this._volume.asReadonly();
 
     public onEnded?: () => void;
-    public onError?: (err: unknown) => void;
+    public onError?: (err: MediaError | null) => void;
 
     constructor() {
         this.listenToAudioEvents();
@@ -37,8 +37,7 @@ export class AudioEngineService {
     private listenToAudioEvents(): void {
         this.zone.runOutsideAngular(() => {
             this._audio.addEventListener('timeupdate', () => {
-                const currentTime = this._audio.currentTime;
-                this.progress.set(Number.isFinite(currentTime) && currentTime >= 0 ? currentTime : 0);
+                this.progress.set(this._audio.currentTime);
             });
 
             this._audio.addEventListener('loadedmetadata', () => this.syncDuration());
@@ -53,7 +52,10 @@ export class AudioEngineService {
             });
 
             this._audio.addEventListener('ended', () => this.zone.run(() => this.onEnded?.()));
-            this._audio.addEventListener('error', err => this.zone.run(() => this.onError?.(err)));
+            this._audio.addEventListener('error', () => {
+                const mediaError = this._audio.error;
+                this.zone.run(() => this.onError?.(mediaError));
+            });
         });
     }
 

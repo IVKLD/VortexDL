@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { NotificationService } from '@app/services/notification.service';
+import { parseErrorMessage } from '@shared/error-utils';
 import { DownloadTrackingService } from '@app/services/download-tracking.service';
 import { SearchTrackItemRdo } from './models/search-view.model';
 import { PlayerService } from '@app/services/player.service';
@@ -85,14 +86,14 @@ export class SearchView {
 
         this._tracksService.download(track.permalinkUrl).subscribe({
             next: () => this._notification.success(`"${track.artist} – ${track.title}" queued`),
-            error: (err) => this._notification.error(err?.error?.message || 'Download failed'),
+            error: (err) => this._notification.error(parseErrorMessage(err, 'Download failed')),
         });
     }
 
     protected deleteTrack(track: SearchTrackItemRdo) {
         this._tracksService.delete([track.id]).subscribe({
             next: () => this._tracksState.removeTracks([track.id]),
-            error: () => this._notification.error('Failed to delete track'),
+            error: (err) => this._notification.error(parseErrorMessage(err, 'Failed to delete track')),
         });
     }
 }

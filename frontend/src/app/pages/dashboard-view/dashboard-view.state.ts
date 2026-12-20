@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { MusicTracksViewState } from '@app/pages/music-tracks-view/music-tracks-view.state';
 import { DownloadTrackingService } from '@app/services/download-tracking.service';
 import { NotificationService } from '@app/services/notification.service';
+import { parseErrorMessage } from '@shared/error-utils';
 import { LoadingService } from '@app/services/loading.service';
 import { AudioFormat } from '@shared/models/music-track.model';
 import { FileSizePipe } from '@shared/pipes/file-size.pipe';
@@ -123,7 +124,7 @@ export class DashboardViewState {
     public loadStats() {
         this._api.getStats().subscribe({
             next: this.serverStats.set,
-            error: () => this._notification.error('Failed to load dashboard statistics'),
+            error: (err) => this._notification.error(parseErrorMessage(err, 'Failed to load dashboard statistics')),
         });
     }
 
@@ -133,7 +134,7 @@ export class DashboardViewState {
                 this.loadStats();
                 this._notification.success('Deleted tracks history cleared');
             },
-            error: () => this._notification.error('Failed to clear deleted tracks history'),
+            error: (err) => this._notification.error(parseErrorMessage(err, 'Failed to clear deleted tracks history')),
         });
     }
 }

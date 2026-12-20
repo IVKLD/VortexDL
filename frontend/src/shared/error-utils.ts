@@ -38,6 +38,37 @@ const cleanTechnicalBoilerplate = (message: string): string => {
     return clean.trim();
 };
 
+const MEDIA_ERROR_CODES: Record<number, { code: string; description: string }> = {
+    1: { code: 'MEDIA_ERR_ABORTED', description: 'Playback was aborted' },
+    2: { code: 'MEDIA_ERR_NETWORK', description: 'Network error while loading audio' },
+    3: { code: 'MEDIA_ERR_DECODE', description: 'Audio decoding failed (corrupted or incompatible stream)' },
+    4: { code: 'MEDIA_ERR_SRC_NOT_SUPPORTED', description: 'Audio source unavailable or format not supported' },
+};
+
+const isMediaError = (error: unknown): error is MediaError =>
+    typeof error === 'object'
+    && error !== null
+    && 'code' in error
+    && typeof (error as { code: unknown }).code === 'number'
+    && (error as { code: number }).code in MEDIA_ERROR_CODES
+    && !(error instanceof HttpErrorResponse);
+
+export const formatMediaError = (error: MediaError | null): string => {
+    if (!error) {
+        return 'Unknown media error [MEDIA_ERR_UNKNOWN]';
+    }
+    const info = MEDIA_ERROR_CODES[error.code];
+    if (!info) {
+        return error.message
+            ? `${error.message} [MEDIA_ERR_${error.code}]`
+            : `Unknown media error [MEDIA_ERR_${error.code}]`;
+    }
+    const detail = error.message?.trim();
+    return detail
+        ? `${info.description}: ${detail} [${info.code}]`
+        : `${info.description} [${info.code}]`;
+};
+
 export const parseErrorMessage = (error: unknown, fallback = 'Operation failed'): string => {
     if (!error) {
         return fallback;
@@ -47,6 +78,8 @@ export const parseErrorMessage = (error: unknown, fallback = 'Operation failed')
 
     if (typeof error === 'string') {
         rawMessage = error;
+    } else if (isMediaError(error)) {
+        rawMessage = formatMediaError(error);
     } else if (error instanceof HttpErrorResponse) {
         const errObj = error.error;
         if (typeof errObj === 'string' && errObj.trim().length > 0) {
@@ -68,7 +101,9 @@ export const parseErrorMessage = (error: unknown, fallback = 'Operation failed')
             rawMessage = error.message || (error.status ? `HTTP ${error.status} ${error.statusText}` : fallback);
         }
     } else if (error instanceof Error) {
-        rawMessage = error.message;
+        rawMessage = error.name && error.name !== 'Error'
+            ? `${error.message || fallback} [${error.name}]`
+            : error.message;
     } else if (typeof error === 'object' && error !== null) {
         if ('message' in error && typeof (error as { message: unknown }).message === 'string') {
             rawMessage = (error as { message: string }).message;

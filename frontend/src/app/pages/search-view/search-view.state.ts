@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { NotificationService } from '@app/services/notification.service';
+import { parseErrorMessage } from '@shared/error-utils';
 import { LoadingService } from '@app/services/loading.service';
 import { SettingsState } from '@app/pages/settings-view/settings.state';
 import {
@@ -104,7 +105,7 @@ export class SearchViewState {
                 this.rawTracks.set(res.tracks);
                 this.hasMore.set(res.hasMore);
             },
-            error: () => this._notification.error('Search failed. Try again.'),
+            error: (err) => this._notification.error(parseErrorMessage(err, 'Search failed')),
         });
     }
 
