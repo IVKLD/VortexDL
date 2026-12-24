@@ -1,8 +1,8 @@
 [submodule "libs/soundcloud-rs"]
 	path = libs/soundcloud-rs
-	url = git@github.com:IVKLD/soundcloud-rs.git
+	url = ../soundcloud-rs.git
 	branch = master
 [submodule "libs/yt-audio-downloader-rs"]
 	path = libs/yt-audio-downloader-rs
-	url = git@github.com:IVKLD/yt-audio-downloader-rs.git
+	url = ../yt-audio-downloader-rs.git
 	branch = main
