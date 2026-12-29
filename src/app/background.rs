@@ -10,7 +10,7 @@ use crate::{
     app::AppError,
     devices::{DeviceService, is_pulling},
     domain::AudioFormat,
-    downloader::{DownloadQueue, MessageLevel, ServerEvent},
+    downloader::{DownloadQueue, MessageLevel, OperationProgress, ServerEvent},
     infra::EventBus,
     library::LibraryService,
     settings::SettingsManager,
@@ -95,8 +95,30 @@ pub async fn start_library_watcher(
                         message: "Library changes detected, reindexing...".to_string(),
                         level: MessageLevel::Info,
                     });
+                    events.publish(ServerEvent::OperationProgress {
+                        operation: OperationProgress {
+                            id: "library-reindex".to_string(),
+                            label: "Reindexing library".to_string(),
+                            phase: "Scanning music directory...".to_string(),
+                            current: 0,
+                            total: None,
+                            done: false,
+                            error: None,
+                        },
+                    });
 
-                    library.reindex().await;
+                    let count = library.reindex().await;
+                    events.publish(ServerEvent::OperationProgress {
+                        operation: OperationProgress {
+                            id: "library-reindex".to_string(),
+                            label: "Reindexing library".to_string(),
+                            phase: format!("Indexed {count} tracks"),
+                            current: count as u64,
+                            total: Some(count as u64),
+                            done: true,
+                            error: None,
+                        },
+                    });
                     if !is_pulling() {
                         devices.sync_connected().await;
                     } else {

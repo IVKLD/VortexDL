@@ -4,6 +4,7 @@ import {MatSidenav, MatSidenavContainer, MatSidenavContent} from '@angular/mater
 import {RouterLink, RouterLinkActive} from '@angular/router';
 import {LogoComponent} from '../../logo/logo';
 import {ActiveDownloadsComponent} from '../../active-downloads/active-downloads';
+import {ActiveOperationsComponent} from '../../active-operations/active-operations';
 import {MatIcon} from '@angular/material/icon';
 import {Header} from "@shared/components/bricks/header/header";
 import {PlayerComponent} from '@shared/components/player/player';
@@ -57,6 +58,7 @@ const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
         RouterLink,
         LogoComponent,
         ActiveDownloadsComponent,
+        ActiveOperationsComponent,
         MatIcon,
         MatButton,
         MatSidenavContainer,

@@ -64,7 +64,11 @@ impl AppState {
     }
 
     pub fn device_service(&self) -> DeviceService {
-        DeviceService::new(self.library.clone(), self.settings.clone())
+        DeviceService::new(
+            self.library.clone(),
+            self.settings.clone(),
+            self.events.clone(),
+        )
     }
 
     pub fn library_service(&self) -> LibraryService {

@@ -100,6 +100,24 @@
             }
           </mat-select>
         </mat-form-field>
+
+        @if (getDeviceOperation(device.deviceId); as op) {
+          <div class="device-progress" [class.error]="!!op.error" [class.done]="op.done && !op.error">
+            <div class="progress-meta">
+              <span class="truncate">{{ op.phase }}</span>
+              @if (op.total !== null && op.total > 0) {
+                <small>{{ op.current }} / {{ op.total }}</small>
+              }
+            </div>
+            @if (op.total !== null && op.total > 0) {
+              <mat-progress-bar mode="determinate" [value]="operationPercent(op)" />
+            } @else if (!op.done) {
+              <mat-progress-bar mode="indeterminate" />
+            } @else if (!op.error) {
+              <mat-progress-bar mode="determinate" [value]="100" />
+            }
+          </div>
+        }
       </div>
     }
   </div>

@@ -4,29 +4,28 @@ use tokio::task::JoinHandle;
 
 use crate::{
     devices::{adb, error::DeviceError, registry, sync::engine},
+    infra::EventBus,
     library::LibraryService,
     settings::SettingsManager,
 };
 
-pub fn init_device_tracker(library: LibraryService, settings: SettingsManager) {
+pub fn init_device_tracker(library: LibraryService, settings: SettingsManager, events: EventBus) {
     tokio::spawn(async move {
         let mut tracker_task: Option<JoinHandle<Result<(), DeviceError>>> = None;
         let mut adb_available = true;
         let mut settings_rx = settings.subscribe_changes();
 
         loop {
-            let adb_enabled = settings.read().await.adb.enabled;
-
-            if adb_enabled && adb_available {
+            if adb_available {
                 if tracker_task.is_none() {
                     let lib = library.clone();
                     let cfg = settings.clone();
-                    tracker_task = Some(tokio::spawn(
-                        async move { run_device_tracker(lib, cfg).await },
-                    ));
+                    let ev = events.clone();
+                    tracker_task = Some(tokio::spawn(async move {
+                        run_device_tracker(lib, cfg, ev).await
+                    }));
                 }
             } else if let Some(handle) = tracker_task.take() {
-                tracing::info!("ADB disabled, stopping tracker task");
                 handle.abort();
                 registry::clear_connected_devices();
             }
@@ -76,6 +75,7 @@ pub fn init_device_tracker(library: LibraryService, settings: SettingsManager) {
 async fn run_device_tracker(
     library: LibraryService,
     settings: SettingsManager,
+    events: EventBus,
 ) -> Result<(), DeviceError> {
     let mut stream = adb::subscribe_track_devices().await?;
     tracing::info!("Successfully connected to ADB server and subscribed to device tracking");
@@ -95,7 +95,12 @@ async fn run_device_tracker(
             if adb_settings.auto_sync
                 && let Some(cfg) = adb_settings.find_enabled_device(&id)
             {
-                spawn_sync(id, cfg.remote_music_dir.clone(), library.clone());
+                spawn_sync(
+                    id,
+                    cfg.remote_music_dir.clone(),
+                    library.clone(),
+                    events.clone(),
+                );
             }
         }
 
@@ -105,9 +110,9 @@ async fn run_device_tracker(
     }
 }
 
-pub async fn sync_connected(library: LibraryService, settings: SettingsManager) {
+pub async fn sync_connected(library: LibraryService, settings: SettingsManager, events: EventBus) {
     let s = settings.read().await;
-    if !s.adb.enabled || !s.adb.auto_sync {
+    if !s.adb.auto_sync {
         return;
     }
     let adb_settings = s.adb.clone();
@@ -120,14 +125,22 @@ pub async fn sync_connected(library: LibraryService, settings: SettingsManager) 
                 id.to_string(),
                 cfg.remote_music_dir.clone(),
                 library.clone(),
+                events.clone(),
             );
         }
     }
 }
 
-fn spawn_sync(device_id: String, remote_music_dir: String, library: LibraryService) {
+fn spawn_sync(
+    device_id: String,
+    remote_music_dir: String,
+    library: LibraryService,
+    events: EventBus,
+) {
     tokio::spawn(async move {
-        if let Err(e) = engine::sync_device(&device_id, &remote_music_dir, library, false).await {
+        if let Err(e) =
+            engine::sync_device(&device_id, &remote_music_dir, library, false, &events).await
+        {
             tracing::error!("ADB device {device_id} sync failed: {e}");
         }
     });

@@ -11,11 +11,16 @@ import { MatIconButton } from "@angular/material/button";
 import { MatSlideToggle } from "@angular/material/slide-toggle";
 import { MatFormField, MatLabel } from "@angular/material/form-field";
 import { MatOption, MatSelect } from "@angular/material/select";
+import { MatProgressBar } from "@angular/material/progress-bar";
 import { FieldTree, FormField, submit } from "@angular/forms/signals";
 import { AdbDeviceSettings } from "@app/pages/settings-view/models/settings-form.model";
 import { StorageInfo } from "@app/pages/settings-view/models/adb-storage.model";
 import { SettingsService } from "@app/pages/settings-view/settings.service";
 import { NotificationService } from "@app/services/notification.service";
+import {
+  DownloadTrackingService,
+  OperationProgress,
+} from "@app/services/download-tracking.service";
 import { MusicTracksViewState } from "@app/pages/music-tracks-view/music-tracks-view.state";
 import { AsyncPipe } from "@angular/common";
 import { finalize, Observable, shareReplay, switchMap } from "rxjs";
@@ -34,6 +39,7 @@ import { EmptyPaneComponent } from "@shared/components/empty-pane/empty-pane";
     FormField,
     MatSelect,
     MatOption,
+    MatProgressBar,
     AsyncPipe,
     StatusBadgeComponent,
     EmptyPaneComponent,
@@ -47,6 +53,7 @@ export class AdbDeviceListComponent {
   private readonly settingsService = inject(SettingsService);
   private readonly notification = inject(NotificationService);
   private readonly tracksState = inject(MusicTracksViewState);
+  private readonly tracking = inject(DownloadTrackingService);
   public readonly form = input.required<FieldTree<AdbDeviceSettings[]>>();
   public readonly connectedDevices = input<string[]>([]);
   private readonly _storagesCache = new Map<
@@ -85,7 +92,23 @@ export class AdbDeviceListComponent {
   }
 
   protected isSyncing(deviceId: string): boolean {
-    return this.syncingDevices().has(deviceId);
+    return (
+      this.syncingDevices().has(deviceId) ||
+      this.getDeviceOperation(deviceId)?.done === false
+    );
+  }
+
+  protected getDeviceOperation(deviceId: string): OperationProgress | undefined {
+    const pullOp = this.tracking.getOperation(`adb-pull:${deviceId}`);
+    if (pullOp && !pullOp.done) return pullOp;
+    const syncOp = this.tracking.getOperation(`adb-sync:${deviceId}`);
+    if (syncOp && !syncOp.done) return syncOp;
+    return pullOp ?? syncOp;
+  }
+
+  protected operationPercent(op: OperationProgress): number {
+    if (!op.total || op.total <= 0) return 0;
+    return Math.min(100, Math.round((op.current / op.total) * 100));
   }
 
   protected syncDevice(deviceId: string) {

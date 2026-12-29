@@ -5,6 +5,7 @@ use utoipa::ToSchema;
 use crate::{
     app::AppState,
     backup::{BackupAction, BackupError, BackupService, BackupTarget},
+    downloader::{OperationProgress, ServerEvent},
 };
 
 #[derive(Deserialize, ToSchema)]
@@ -49,6 +50,60 @@ pub async fn sync_handler(
     State(state): State<AppState>,
     Json(payload): Json<SyncRequest>,
 ) -> Result<StatusCode, BackupError> {
-    BackupService::execute_target(&state.settings, &payload.provider, payload.action).await?;
-    Ok(StatusCode::OK)
+    let (id, label, phase) = match payload.action {
+        BackupAction::Export => (
+            "backup-export",
+            "Exporting configuration",
+            "Uploading configuration snapshot...",
+        ),
+        BackupAction::Import => (
+            "backup-import",
+            "Importing configuration",
+            "Downloading configuration snapshot...",
+        ),
+    };
+
+    state.events.publish(ServerEvent::OperationProgress {
+        operation: OperationProgress {
+            id: id.to_string(),
+            label: label.to_string(),
+            phase: phase.to_string(),
+            current: 0,
+            total: None,
+            done: false,
+            error: None,
+        },
+    });
+
+    match BackupService::execute_target(&state.settings, &payload.provider, payload.action).await {
+        Ok(()) => {
+            state.events.publish(ServerEvent::OperationProgress {
+                operation: OperationProgress {
+                    id: id.to_string(),
+                    label: label.to_string(),
+                    phase: "Completed".to_string(),
+                    current: 1,
+                    total: Some(1),
+                    done: true,
+                    error: None,
+                },
+            });
+            Ok(StatusCode::OK)
+        }
+        Err(e) => {
+            let msg = e.to_string();
+            state.events.publish(ServerEvent::OperationProgress {
+                operation: OperationProgress {
+                    id: id.to_string(),
+                    label: label.to_string(),
+                    phase: msg.clone(),
+                    current: 0,
+                    total: None,
+                    done: true,
+                    error: Some(msg),
+                },
+            });
+            Err(e)
+        }
+    }
 }

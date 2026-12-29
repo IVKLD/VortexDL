@@ -8,6 +8,7 @@ use crate::{
         storage::{StorageInfo, StorageType, get_device_storages},
         sync::{self, PullSyncResult},
     },
+    infra::EventBus,
     library::LibraryService,
     settings::SettingsManager,
 };
@@ -16,11 +17,16 @@ use crate::{
 pub struct DeviceService {
     library: LibraryService,
     settings: SettingsManager,
+    events: EventBus,
 }
 
 impl DeviceService {
-    pub fn new(library: LibraryService, settings: SettingsManager) -> Self {
-        Self { library, settings }
+    pub fn new(library: LibraryService, settings: SettingsManager, events: EventBus) -> Self {
+        Self {
+            library,
+            settings,
+            events,
+        }
     }
 
     pub async fn list_devices(&self) -> Result<HashSet<String>, DeviceError> {
@@ -68,7 +74,14 @@ impl DeviceService {
         remote_dir: &str,
         force: bool,
     ) -> Result<(), DeviceError> {
-        sync::sync_device(device, remote_dir, self.library.clone(), force).await
+        sync::sync_device(
+            device,
+            remote_dir,
+            self.library.clone(),
+            force,
+            &self.events,
+        )
+        .await
     }
 
     pub async fn pull_from_device(
@@ -83,6 +96,7 @@ impl DeviceService {
             self.library.clone(),
             self.settings.clone(),
             mirror,
+            &self.events,
         )
         .await
     }
@@ -109,9 +123,6 @@ impl DeviceService {
 
     pub async fn sync_configured_players(&self) -> Result<(), DeviceError> {
         let settings = self.settings.read().await;
-        if !settings.adb.enabled {
-            return Err(DeviceError::AdbDisabled);
-        }
 
         let devices = self.list_devices().await?;
         if devices.is_empty() {
@@ -141,10 +152,19 @@ impl DeviceService {
     }
 
     pub async fn sync_connected(&self) {
-        sync::sync_connected(self.library.clone(), self.settings.clone()).await;
+        sync::sync_connected(
+            self.library.clone(),
+            self.settings.clone(),
+            self.events.clone(),
+        )
+        .await;
     }
 
     pub fn init_tracker(&self) {
-        sync::init_device_tracker(self.library.clone(), self.settings.clone());
+        sync::init_device_tracker(
+            self.library.clone(),
+            self.settings.clone(),
+            self.events.clone(),
+        );
     }
 }

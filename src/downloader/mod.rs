@@ -10,4 +10,6 @@ pub use error::DownloadError;
 pub use queue::DownloadQueue;
 pub use service::DownloadService;
 pub use track::{DownloadedTrackInfo, TrackDownloader};
-pub use types::{DownloadItem, DownloadStatus, DownloadTask, MessageLevel, ServerEvent};
+pub use types::{
+    DownloadItem, DownloadStatus, DownloadTask, MessageLevel, OperationProgress, ServerEvent,
+};

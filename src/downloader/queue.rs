@@ -43,6 +43,10 @@ impl DownloadQueue {
         self.events.publish(event);
     }
 
+    pub fn events(&self) -> &EventBus {
+        &self.events
+    }
+
     pub fn reserve_url(&self, url: &Url) -> bool {
         self.state
             .lock_unpoisoned()

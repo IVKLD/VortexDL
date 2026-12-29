@@ -19,10 +19,21 @@ export interface DownloadItem extends MusicTrack {
     progress?: number;
 }
 
+export interface OperationProgress {
+    id: string;
+    label: string;
+    phase: string;
+    current: number;
+    total: number | null;
+    done: boolean;
+    error: string | null;
+}
+
 export enum ServerEventType {
     TrackUpdate = 'trackupdate',
     SyncStarted = 'syncstarted',
     SyncFinished = 'syncfinished',
+    OperationProgress = 'operationprogress',
     Error = 'error',
     Message = 'message',
 }
@@ -31,6 +42,7 @@ export type ServerEvent =
     | { type: ServerEventType.TrackUpdate; item: DownloadItem }
     | { type: ServerEventType.SyncStarted; url: string }
     | { type: ServerEventType.SyncFinished; url: string | null }
+    | { type: ServerEventType.OperationProgress; operation: OperationProgress }
     | { type: ServerEventType.Error; message: string }
     | { type: ServerEventType.Message; message: string; level: string };
 
@@ -43,8 +55,10 @@ export class DownloadTrackingService {
     private readonly _wsService = inject(WebSocketService);
 
     private readonly _errors = signal<string[]>([]);
+    private readonly _operationTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
     public readonly activeDownloads = signal<DownloadItem[]>([]);
+    public readonly activeOperations = signal<OperationProgress[]>([]);
     public readonly errors = this._errors.asReadonly();
 
     public readonly syncingUrls = signal<string[]>([]);
@@ -85,6 +99,11 @@ export class DownloadTrackingService {
             return;
         }
 
+        if (event.type === ServerEventType.OperationProgress) {
+            this.handleOperationProgress(event.operation);
+            return;
+        }
+
         if (event.type === ServerEventType.SyncStarted) {
             this.syncingUrls.set([...this.syncingUrls().filter(u => u !== event.url), event.url]);
             return;
@@ -107,6 +126,33 @@ export class DownloadTrackingService {
         if (event.type === ServerEventType.Error) {
             this.addError(event.message);
             return;
+        }
+    }
+
+    private handleOperationProgress(operation: OperationProgress) {
+        const existingTimer = this._operationTimers.get(operation.id);
+        if (existingTimer) {
+            clearTimeout(existingTimer);
+            this._operationTimers.delete(operation.id);
+        }
+
+        this.activeOperations.update((ops) => {
+            const index = ops.findIndex((o) => o.id === operation.id);
+            if (index !== -1) {
+                const updated = [...ops];
+                updated[index] = operation;
+                return updated;
+            }
+            return [...ops, operation];
+        });
+
+        if (operation.done) {
+            const delay = operation.error ? 5000 : 2500;
+            const timer = setTimeout(() => {
+                this._operationTimers.delete(operation.id);
+                this.activeOperations.update((ops) => ops.filter((o) => o.id !== operation.id));
+            }, delay);
+            this._operationTimers.set(operation.id, timer);
         }
     }
 
@@ -166,6 +212,19 @@ export class DownloadTrackingService {
                 this.addError('Failed to remove track from queue.');
             },
         });
+    }
+
+    public getOperation(id: string): OperationProgress | undefined {
+        return this.activeOperations().find((o) => o.id === id);
+    }
+
+    public dismissOperation(id: string) {
+        const timer = this._operationTimers.get(id);
+        if (timer) {
+            clearTimeout(timer);
+            this._operationTimers.delete(id);
+        }
+        this.activeOperations.update((ops) => ops.filter((o) => o.id !== id));
     }
 
     public clearError() {

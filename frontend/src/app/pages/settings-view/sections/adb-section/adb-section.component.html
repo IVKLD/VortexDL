@@ -9,10 +9,6 @@
 </header>
 
 <div class="switches">
-    <app-settings-switch-card title="Enable ADB Sync"
-        description="Allow syncing downloaded tracks directly to connected Android devices"
-        [control]="form().enabled" />
-
     <app-settings-switch-card title="Auto-Sync on Connect"
         description="Automatically start synchronization when a configured device is detected"
         [control]="form().autoSync" />
@@ -20,7 +16,7 @@
 
 <mat-divider />
 
-<section [class.disabled]="!form().enabled().value()" class="devices-list">
+<section class="devices-list">
     <h3>Connected & Configured Devices</h3>
     <app-adb-device-list [form]="form().devices" [connectedDevices]="state.connectedDevices()"
         (remove)="state.removeDevice(form(), $event)" />

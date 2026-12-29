@@ -134,6 +134,17 @@
             {{ syncState.selectedProvider() === SyncProviderType.Local ? 'Restore from File' : 'Restore from Cloud' }}
         </button>
     </div>
+
+    @if (activeBackupOp(); as op) {
+        <div class="backup-progress" [class.error]="!!op.error" [class.done]="op.done && !op.error">
+            <span class="truncate">{{ op.phase }}</span>
+            @if (!op.done) {
+                <mat-progress-bar mode="indeterminate" />
+            } @else if (!op.error) {
+                <mat-progress-bar mode="determinate" [value]="100" />
+            }
+        </div>
+    }
 </div>
 
 

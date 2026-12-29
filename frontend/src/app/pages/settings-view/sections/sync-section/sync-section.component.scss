@@ -17,3 +17,23 @@
     gap: 8px;
   }
 }
+
+.backup-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--vortex-text-secondary);
+
+  &.error {
+    color: var(--vortex-error, #f44336);
+  }
+
+  &.done {
+    color: var(--vortex-success, #4caf50);
+  }
+
+  mat-progress-bar {
+    border-radius: 4px;
+  }
+}
