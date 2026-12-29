@@ -3,6 +3,7 @@
 
 let
   cfg = config.services.vortexdl;
+  outputDir = if cfg.downloadDir != null then cfg.downloadDir else cfg.dataDir;
 in
 {
   options.services.vortexdl = {
@@ -48,6 +49,10 @@ in
   config = lib.mkIf cfg.enable {
     home.packages = [ cfg.package pkgs.android-tools ];
 
+    home.activation.createVortexdlDirs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run mkdir -p ${lib.escapeShellArg cfg.dataDir} ${lib.escapeShellArg outputDir} ${lib.escapeShellArg "${config.home.homeDirectory}/.android"}
+    '';
+
     systemd.user.services.vortexdl = {
       Unit = {
         Description = "VortexDL Web Service";
@@ -59,8 +64,7 @@ in
       };
 
       Service = {
-        ExecStart = "${cfg.package}/bin/vortex-dl --serve --port ${toString cfg.port} --host ${cfg.host}"
-          + (if cfg.downloadDir != null then " --output ${cfg.downloadDir}" else " --output ${cfg.dataDir}")
+        ExecStart = "${cfg.package}/bin/vortex-dl --serve --port ${toString cfg.port} --host ${lib.escapeShellArg cfg.host} --output ${lib.escapeShellArg outputDir}"
           + (lib.optionalString (cfg.extraArgs != []) " ${lib.escapeShellArgs cfg.extraArgs}");
         WorkingDirectory = cfg.dataDir;
         Environment = [

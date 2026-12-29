@@ -92,6 +92,37 @@ nix develop
 nix profile install github:IVKLD/VortexDL
 ```
 
+#### 4. Пример конфигурации Home Manager
+
+Модуль Home Manager запускает VortexDL как пользовательский сервис и по умолчанию сохраняет музыку в `~/Music` (а не в `/var/lib/vortexdl`, к которому у обычного пользователя нет доступа).
+
+```nix
+{
+  inputs = {
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    home-manager.url = "github:nix-community/home-manager";
+    vortexdl.url = "github:IVKLD/VortexDL";
+  };
+
+  outputs = { self, nixpkgs, home-manager, vortexdl, ... }: {
+    homeConfigurations."user" = home-manager.lib.homeManagerConfiguration {
+      pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      modules = [
+        vortexdl.homeManagerModules.vortexdl
+        ({ config, ... }: {
+          services.vortexdl = {
+            enable = true;
+            port = 3200;
+            # По умолчанию "${config.home.homeDirectory}/Music"
+            # downloadDir = "${config.home.homeDirectory}/Music";
+          };
+        })
+      ];
+    };
+  };
+}
+```
+
 ## Использование
 
 **Загрузка по ссылке (SoundCloud или YouTube):**
