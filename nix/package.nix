@@ -6,7 +6,7 @@ pkgs.stdenv.mkDerivation rec {
 
   src = pkgs.fetchurl {
     url = "https://github.com/IVKLD/VortexDL/releases/download/v${version}/vortex-dl";
-    hash = "sha256-1npuyFZnzxWT6r68bayhGI8JWmbMSkBVEZ13lwgs0VU=";
+    hash = "sha256-uuPEzSMWQMwJ1Xfd8JNsnaNAx0ePp5sAnIHwUa54wnk=";
   };
 
   dontUnpack = true;
