@@ -5,13 +5,24 @@ import { Observable } from 'rxjs';
 export class WebSocketService {
     private readonly _zone = inject(NgZone);
 
+    private _wsUrl(path: string): string {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        return `${protocol}//${window.location.host}${path}`;
+    }
+
     public connect<T>(path: string): Observable<T> {
         return new Observable<T>(sub => {
             let ws: WebSocket;
             let timer: ReturnType<typeof setTimeout>;
             const run = () => {
-                ws = new WebSocket(`ws://${window.location.host}${path}`);
-                ws.onmessage = e => this._zone.run(() => sub.next(JSON.parse(e.data)));
+                ws = new WebSocket(this._wsUrl(path));
+                ws.onmessage = e => this._zone.run(() => {
+                    try {
+                        sub.next(JSON.parse(e.data));
+                    } catch {
+                        // Ignore malformed frames instead of throwing inside onmessage.
+                    }
+                });
                 ws.onclose = () => timer = setTimeout(run, 3000);
                 ws.onerror = () => ws.close();
             };
@@ -26,7 +37,7 @@ export class WebSocketService {
 
     public requestStream<TReq, TRes>(path: string, payload: TReq, expectedCount?: number): Observable<TRes> {
         return new Observable<TRes>(sub => {
-            const ws = new WebSocket(`ws://${window.location.host}${path}`);
+            const ws = new WebSocket(this._wsUrl(path));
             let received = 0;
 
             ws.onopen = () => {
@@ -35,17 +46,18 @@ export class WebSocketService {
 
             ws.onmessage = (event) => {
                 this._zone.run(() => {
+                    let result: TRes;
                     try {
-                        const result = JSON.parse(event.data) as TRes;
-                        sub.next(result);
-                        received++;
-                        if (expectedCount !== undefined && received >= expectedCount) {
-                            ws.close();
-                            sub.complete();
-                        }
-                    } catch (e) {
-                        sub.error(e);
+                        result = JSON.parse(event.data) as TRes;
+                    } catch {
+                        // Ignore malformed frames without aborting the whole stream.
+                        return;
+                    }
+                    sub.next(result);
+                    received++;
+                    if (expectedCount !== undefined && received >= expectedCount) {
                         ws.close();
+                        sub.complete();
                     }
                 });
             };

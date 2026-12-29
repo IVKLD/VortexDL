@@ -12,6 +12,7 @@ import {
 } from "@app/pages/settings-view/sections/network-section/components/fallback-checker-dialog/proxy-checker-dialog.component";
 import {NetworkSettings} from "@app/pages/settings-view/models/settings-form.model";
 import {SettingsTestingService} from "@app/pages/settings-view/settings.service";
+import {SettingsState} from "@app/pages/settings-view/settings.state";
 import {parseErrorMessage} from '@shared/error-utils';
 import { StatusBadgeComponent } from '@shared/components/status-badge/status-badge.component';
 import { EmptyPaneComponent } from '@shared/components/empty-pane/empty-pane';
@@ -27,6 +28,7 @@ import { EmptyPaneComponent } from '@shared/components/empty-pane/empty-pane';
 export class FallbackProxiesComponent {
     private readonly _testingService = inject(SettingsTestingService);
     private readonly _dialog = inject(MatDialog);
+    private readonly _settingsState = inject(SettingsState);
     public readonly form = input.required<FieldTree<NetworkSettings>>();
 
     public readonly proxyStatuses = signal<Record<string, { loading: boolean; valid?: boolean; error?: string }>>({});
@@ -47,6 +49,8 @@ export class FallbackProxiesComponent {
             delete next[proxy];
             return next;
         });
+
+        this._settingsState.saveSettings();
     }
 
     openProxyChecker(): void {
@@ -73,6 +77,7 @@ export class FallbackProxiesComponent {
                         }
                         return updated;
                     });
+                    this._settingsState.saveSettings();
                 }
             });
     }
@@ -149,11 +154,13 @@ export class FallbackProxiesComponent {
         });
         this.form().fallbackProxies().value.set(next);
         this.form().fallbackProxies().markAsDirty();
+        this._settingsState.saveSettings();
     }
 
     clearAllActive(): void {
         this.form().fallbackProxies().value.set([]);
         this.form().fallbackProxies().markAsDirty();
         this.proxyStatuses.set({});
+        this._settingsState.saveSettings();
     }
 }

@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { apply, form } from '@angular/forms/signals';
+import { NotificationService } from '@app/services/notification.service';
 import { SettingsService } from './settings.service';
 import { firstValueFrom } from 'rxjs';
 import { SettingsFormModel } from './models/settings-form.model';
@@ -11,12 +12,18 @@ import { webdavSchema } from './sections/sync-section/sync.schema';
 @Injectable({ providedIn: 'root' })
 export class SettingsState {
     private readonly _api = inject(SettingsService);
+    private readonly _notification = inject(NotificationService);
+
+    private _saveQueue: Promise<void> = Promise.resolve();
+    private _saveGeneration = 0;
+    private _loadGeneration = 0;
+    private _suspendDepth = 0;
 
     public readonly settingsModel = signal<SettingsFormModel>({
-        soundcloud: { profileUrl: '', syncInterval: 60, autoSync: true },
+        soundcloud: { profileUrl: '', syncInterval: 60, autoSync: true, cachedClientId: null },
         downloads: { outputPath: './downloads', maxConcurrent: 3, namingTemplate: '{artist} - {title}' },
         system: { limitPerPage: 100, maxRetries: 5 },
-        network: { useProxy: false, proxyUrl: '', fallbackProxies: [] },
+        network: { useProxy: false, proxyUrl: '', fallbackProxies: [], maxConcurrentProxies: 10 },
         adb: { enabled: false, autoSync: false, devices: [] },
         webdav: { baseUrl: '', remoteDir: 'vortexdl', username: '', password: '' },
     });
@@ -27,20 +34,98 @@ export class SettingsState {
         apply(f.system, systemSchema);
         apply(f.network, networkSchema);
         apply(f.webdav, webdavSchema);
-    }, {
-        submission: {
-            action: async () => {
-                if (this.settingsForm().valid() && this.settingsForm().dirty()) {
-                    const payload = this.settingsForm().value();
-                    await firstValueFrom(this._api.updateSettings(payload));
-                    this.settingsForm().reset(payload);
-                }
-                return [];
-            }
-        }
     });
 
-    public loadSettings() {
-        this._api.getSettings().subscribe(this.settingsForm().reset);
+    constructor() {
+        void this.loadSettings();
+    }
+
+    private _enqueueSave(): void {
+        const generation = this._saveGeneration;
+        this._saveQueue = this._saveQueue.then(() => this._saveSettings(generation)).catch(() => {});
+    }
+
+    private async _saveSettings(generation: number): Promise<void> {
+        if (generation !== this._saveGeneration) {
+            return;
+        }
+
+        const currentForm = this.settingsForm();
+        if (!currentForm.dirty()) {
+            return;
+        }
+
+        if (!currentForm.valid()) {
+            this._notification.error('Settings not saved: please fix the highlighted invalid fields');
+            return;
+        }
+
+        const payload = structuredClone(currentForm.value());
+
+        try {
+            await firstValueFrom(this._api.updateSettings(payload));
+        } catch {
+            // Error notification is shown by updateSettings; keep values dirty so a later trigger retries.
+            return;
+        }
+
+        if (generation !== this._saveGeneration) {
+            // Superseded by an external sync (e.g. restore/import) — do not overwrite newer form state.
+            return;
+        }
+
+        if (JSON.stringify(this.settingsForm().value()) === JSON.stringify(payload)) {
+            this.settingsForm().reset(payload);
+        } else {
+            // Values changed while the request was in flight — persist the newer state as well.
+            this._enqueueSave();
+        }
+    }
+
+    public async loadSettings(force = false): Promise<void> {
+        const loadId = ++this._loadGeneration;
+        try {
+            const settings = await firstValueFrom(this._api.getSettings());
+            if (loadId !== this._loadGeneration) {
+                return;
+            }
+            if (force || !this.settingsForm().dirty()) {
+                this.settingsForm().reset(settings);
+            }
+        } catch {
+            this._notification.error('Failed to load settings');
+        }
+    }
+
+    public saveSettings(): void {
+        if (this._suspendDepth > 0) {
+            return;
+        }
+        this._enqueueSave();
+    }
+
+    /**
+     * Flushes pending saves to the server, suspends auto-save while the external sync/backup
+     * operation runs, and resumes normal auto-save afterwards.
+     */
+    public async runExternalSync<T>(operation: () => Promise<T>): Promise<T> {
+        this._suspendDepth++;
+        try {
+            while (true) {
+                const pending = this._saveQueue;
+                await pending;
+                if (pending === this._saveQueue) {
+                    break;
+                }
+            }
+            this._saveGeneration++;
+            return await operation();
+        } finally {
+            this._suspendDepth--;
+            if (this._suspendDepth === 0) {
+                this._saveGeneration++;
+                this.saveSettings();
+            }
+        }
     }
 }

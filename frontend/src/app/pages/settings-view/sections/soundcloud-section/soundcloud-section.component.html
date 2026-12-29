@@ -16,7 +16,7 @@
             <mat-hint>Used for quick discovery and "Sync All" features</mat-hint>
 
             @if (form().profileUrl().invalid()) {
-            <mat-error>{{ form().profileUrl().errors()[0]?.message }}</mat-error>
+            <mat-error>{{ form().profileUrl().errors()[0]?.message || 'Invalid value' }}</mat-error>
             }
         </mat-form-field>
 
@@ -37,6 +37,9 @@
                 Sync Interval (minutes)
             </mat-label>
             <input [formField]="form().syncInterval" matInput type="number">
+            @if (form().syncInterval().invalid()) {
+                <mat-error>{{ form().syncInterval().errors()[0]?.message || 'Invalid value' }}</mat-error>
+            }
         </mat-form-field>
     </div>
 

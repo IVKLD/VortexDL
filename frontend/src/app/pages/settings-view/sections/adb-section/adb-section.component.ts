@@ -7,6 +7,7 @@ import { SettingsFormModel } from '../../models/settings-form.model';
 import { SettingsSwitchCardComponent } from '../../components/settings-switch-card/settings-switch-card.component';
 import { AdbDeviceListComponent } from './components/adb-device-list/adb-device-list.component';
 import { AdbState } from './adb.state';
+import { SettingsState } from '../../settings.state';
 
 @Component({
     selector: 'app-adb-section',
@@ -23,6 +24,7 @@ import { AdbState } from './adb.state';
 })
 export class AdbSectionComponent {
     protected readonly state = inject(AdbState);
+    protected readonly settingsState = inject(SettingsState);
 
     public readonly form = input.required<FieldTree<SettingsFormModel['adb']>>();
 

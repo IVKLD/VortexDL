@@ -12,7 +12,8 @@ import { MatSlideToggle } from "@angular/material/slide-toggle";
 import { MatFormField, MatLabel } from "@angular/material/form-field";
 import { MatOption, MatSelect } from "@angular/material/select";
 import { MatProgressBar } from "@angular/material/progress-bar";
-import { FieldTree, FormField, submit } from "@angular/forms/signals";
+import { FieldTree, FormField } from "@angular/forms/signals";
+import { SettingsState } from "@app/pages/settings-view/settings.state";
 import { AdbDeviceSettings } from "@app/pages/settings-view/models/settings-form.model";
 import { StorageInfo } from "@app/pages/settings-view/models/adb-storage.model";
 import { SettingsService } from "@app/pages/settings-view/settings.service";
@@ -49,6 +50,7 @@ import { EmptyPaneComponent } from "@shared/components/empty-pane/empty-pane";
 })
 export class AdbDeviceListComponent {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly _settingsState = inject(SettingsState);
 
   private readonly settingsService = inject(SettingsService);
   private readonly notification = inject(NotificationService);
@@ -164,7 +166,7 @@ export class AdbDeviceListComponent {
       });
   }
 
-  protected triggerSave<T>(field: FieldTree<T>) {
-    submit(field);
+  protected triggerSave() {
+    this._settingsState.saveSettings();
   }
 }

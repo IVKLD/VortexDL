@@ -33,7 +33,7 @@
                     <mat-hint>Server address (e.g. https://webdav.pcloud.com or https://ewebdav.pcloud.com)</mat-hint>
 
                     @if (form().baseUrl().invalid()) {
-                        <mat-error>{{ form().baseUrl().errors()[0]?.message }}</mat-error>
+                        <mat-error>{{ form().baseUrl().errors()[0]?.message || 'Invalid value' }}</mat-error>
                     }
                 </mat-form-field>
 
@@ -81,6 +81,9 @@
                     <input [formField]="syncState.localPathForm" matInput
                            placeholder="./backup/vortexdl.json" />
                     <mat-hint>Absolute or relative .json file path for configuration snapshot backup/restore</mat-hint>
+                    @if (syncState.localPathForm().invalid()) {
+                        <mat-error>{{ syncState.localPathForm().errors()[0]?.message || 'Invalid value' }}</mat-error>
+                    }
                 </mat-form-field>
             </div>
         }
@@ -95,6 +98,9 @@
                     <input [formField]="syncState.restoreUrlForm" matInput
                            placeholder="https://example.com/backup/state.json" />
                     <mat-hint>Direct HTTP/HTTPS link to JSON configuration snapshot (Restore only)</mat-hint>
+                    @if (syncState.restoreUrlForm().invalid()) {
+                        <mat-error>{{ syncState.restoreUrlForm().errors()[0]?.message || 'Invalid value' }}</mat-error>
+                    }
                 </mat-form-field>
 
                 <mat-form-field>

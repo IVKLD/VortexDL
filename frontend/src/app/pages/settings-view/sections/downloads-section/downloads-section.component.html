@@ -13,6 +13,9 @@
         </mat-label>
         <input [formField]="downloadsForm().outputPath" matInput placeholder="./downloads">
         <mat-hint>Absolute or relative path where files will be saved</mat-hint>
+        @if (downloadsForm().outputPath().invalid()) {
+            <mat-error>{{ downloadsForm().outputPath().errors()[0]?.message || 'Invalid value' }}</mat-error>
+        }
     </mat-form-field>
 
     <div class="row">
@@ -25,7 +28,7 @@
                 placeholder="{artist} - {title}">
             <mat-hint>Available: &#123;artist&#125;, &#123;title&#125;</mat-hint>
             @if (downloadsForm().namingTemplate().invalid()) {
-                <mat-error>{{ downloadsForm().namingTemplate().errors()[0]?.message }}</mat-error>
+                <mat-error>{{ downloadsForm().namingTemplate().errors()[0]?.message || 'Invalid value' }}</mat-error>
             }
         </mat-form-field>
 
@@ -36,6 +39,9 @@
             </mat-label>
             <input [formField]="downloadsForm().maxConcurrent" matInput type="number">
             <mat-hint>Recommended: 3-12 for stability</mat-hint>
+            @if (downloadsForm().maxConcurrent().invalid()) {
+                <mat-error>{{ downloadsForm().maxConcurrent().errors()[0]?.message || 'Invalid value' }}</mat-error>
+            }
         </mat-form-field>
     </div>
 
@@ -47,6 +53,9 @@
             </mat-label>
             <input [formField]="systemForm().maxRetries" matInput type="number">
             <mat-hint>How many times to retry a failed download</mat-hint>
+            @if (systemForm().maxRetries().invalid()) {
+                <mat-error>{{ systemForm().maxRetries().errors()[0]?.message || 'Invalid value' }}</mat-error>
+            }
         </mat-form-field>
 
         <mat-form-field>
@@ -56,6 +65,9 @@
             </mat-label>
             <input [formField]="systemForm().limitPerPage" matInput type="number">
             <mat-hint>Number of tracks loaded in grids</mat-hint>
+            @if (systemForm().limitPerPage().invalid()) {
+                <mat-error>{{ systemForm().limitPerPage().errors()[0]?.message || 'Invalid value' }}</mat-error>
+            }
         </mat-form-field>
     </div>
 </div>

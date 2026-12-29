@@ -1,7 +1,13 @@
 import {HttpInterceptorFn} from '@angular/common/http';
 import {retry, timer} from 'rxjs';
 
+const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 export const retryInterceptor: HttpInterceptorFn = (req, next) => {
+    if (!IDEMPOTENT_METHODS.has(req.method)) {
+        return next(req);
+    }
+
     return next(req).pipe(
         retry({
             count: 2,

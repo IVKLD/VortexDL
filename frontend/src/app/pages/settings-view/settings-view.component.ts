@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormRoot } from '@angular/forms/signals';
 import { SettingsState } from './settings.state';
 import { SoundcloudSectionComponent } from './sections/soundcloud-section/soundcloud-section.component';
@@ -20,10 +20,6 @@ import { SyncSectionComponent } from './sections/sync-section/sync-section.compo
     templateUrl: './settings-view.component.html',
     styleUrl: './settings-view.component.scss',
 })
-export class SettingsView implements OnInit {
+export class SettingsView {
     protected readonly state = inject(SettingsState);
-
-    public ngOnInit(): void {
-        this.state.loadSettings();
-    }
 }

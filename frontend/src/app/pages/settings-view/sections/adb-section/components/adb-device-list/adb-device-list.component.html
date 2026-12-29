@@ -68,7 +68,7 @@
             }
             <mat-slide-toggle
               [formField]="field.enabled"
-              (change)="triggerSave(field.enabled)"
+              (change)="triggerSave()"
             />
             <button
               (click)="remove.emit($index)"
@@ -87,7 +87,7 @@
           <mat-select
             [formField]="field.remoteMusicDir"
             placeholder="Select storage"
-            (selectionChange)="triggerSave(field.remoteMusicDir)"
+            (selectionChange)="triggerSave()"
             (focusout)="$event.stopPropagation()"
           >
             @for (

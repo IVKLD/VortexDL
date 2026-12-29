@@ -21,6 +21,7 @@ import {MusicTracksService} from '@app/pages/music-tracks-view/music-tracks.serv
 import {NotificationService} from '@app/services/notification.service';
 import {DownloadTrackingService} from '@app/services/download-tracking.service';
 import {DownloadDialogComponent} from './download-dialog/download-dialog.component';
+import {parseErrorMessage} from '@shared/error-utils';
 import packageJson from '@package';
 
 @Component({
@@ -93,21 +94,29 @@ export class Header {
     }
 
     protected syncAll() {
+        if (this._localSyncing()) return;
+
         this._localSyncing.set(true);
         this._settingsService.getSettings().subscribe({
             next: (settings) => {
-                if (!settings.soundcloud.profileUrl) {
+                const profileUrl = settings.soundcloud.profileUrl?.trim() || '';
+                if (!profileUrl) {
                     this._notification.error('Please configure SoundCloud URL in settings first');
                     this._localSyncing.set(false);
                     return;
                 }
 
                 this._trackService
-                    .download(settings.soundcloud.profileUrl)
+                    .download(profileUrl)
                     .pipe(finalize(() => this._localSyncing.set(false)))
-                    .subscribe();
+                    .subscribe({
+                        error: (err) => this._notification.error(parseErrorMessage(err, 'Sync failed')),
+                    });
             },
-            error: () => this._localSyncing.set(false),
+            error: (err) => {
+                this._localSyncing.set(false);
+                this._notification.error(parseErrorMessage(err, 'Failed to load settings'));
+            },
         });
     }
 

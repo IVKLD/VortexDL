@@ -1,6 +1,7 @@
-import { Component, input } from "@angular/core";
+import { Component, inject, input } from "@angular/core";
 import { MatSlideToggle } from "@angular/material/slide-toggle";
-import { FieldTree, FormField, submit } from "@angular/forms/signals";
+import { FieldTree, FormField } from "@angular/forms/signals";
+import { SettingsState } from "../../settings.state";
 
 @Component({
   selector: "app-settings-switch-card",
@@ -16,15 +17,21 @@ import { FieldTree, FormField, submit } from "@angular/forms/signals";
   },
 })
 export class SettingsSwitchCardComponent {
+  private readonly _settingsState = inject(SettingsState);
+
   public readonly title = input.required<string>();
   public readonly description = input.required<string>();
   public readonly control = input.required<FieldTree<boolean>>();
 
   protected toggle(): void {
     const control = this.control()();
-    control.value.set(!this.control()().value());
+    control.controlValue.set(!control.controlValue());
     control.markAsDirty();
 
-    submit(this.control());
+    this._settingsState.saveSettings();
+  }
+
+  protected onToggleChange(): void {
+    this._settingsState.saveSettings();
   }
 }

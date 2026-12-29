@@ -21,7 +21,7 @@ export class SettingsService {
 
     public updateSettings(userSettings: UserSettingsDto) {
         return this._http.post('/settings', userSettings).pipe(
-            withNotification(this._notification, 'Settings updated', 'Failed to update settings')
+            withNotification(this._notification, null, 'Failed to update settings')
         );
     }
 
