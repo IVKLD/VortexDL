@@ -67,7 +67,14 @@ pub async fn init_app(args: &Args) -> Result<AppState, AppError> {
     pb_sc.finish_with_message("SoundCloud ready");
 
     let pb_yt = terminal::create_standalone_spinner("Initializing YouTube...");
-    yt_audio_downloader::ensure_youtube_cookies_available().await;
+    if yt_audio_downloader::ensure_youtube_cookies_available()
+        .await
+        .is_none()
+    {
+        tracing::warn!(
+            "YouTube cookies not found (auto-import from browsers failed). Playback/downloads may be restricted."
+        );
+    }
     let youtube_client = YouTubeClientBuilder::new(&settings)
         .with_settings_manager(settings_manager.clone())
         .build()
