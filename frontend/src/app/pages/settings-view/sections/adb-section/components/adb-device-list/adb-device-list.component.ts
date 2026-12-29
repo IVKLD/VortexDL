@@ -1,6 +1,7 @@
 import {
   Component,
   DestroyRef,
+  effect,
   inject,
   input,
   output,
@@ -24,7 +25,7 @@ import {
 } from "@app/services/download-tracking.service";
 import { MusicTracksViewState } from "@app/pages/music-tracks-view/music-tracks-view.state";
 import { AsyncPipe } from "@angular/common";
-import { finalize, Observable, shareReplay, switchMap } from "rxjs";
+import { finalize, Observable, of, shareReplay, switchMap } from "rxjs";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { StatusBadgeComponent } from "@shared/components/status-badge/status-badge.component";
 import { EmptyPaneComponent } from "@shared/components/empty-pane/empty-pane";
@@ -58,13 +59,31 @@ export class AdbDeviceListComponent {
   private readonly tracking = inject(DownloadTrackingService);
   public readonly form = input.required<FieldTree<AdbDeviceSettings[]>>();
   public readonly connectedDevices = input<string[]>([]);
+  public readonly refreshTrigger = input(0);
   private readonly _storagesCache = new Map<
     string,
     Observable<StorageInfo[]>
   >();
+  private readonly _emptyStorages$ = of<StorageInfo[]>([]);
+  private _lastRefreshTrigger = -1;
 
   protected readonly syncingDevices = signal<Set<string>>(new Set());
   public readonly remove = output<number>();
+
+  constructor() {
+    effect(() => {
+      const connectedIds = new Set(this.connectedDevices());
+      const refreshTrigger = this.refreshTrigger();
+      const clearAll = refreshTrigger !== this._lastRefreshTrigger;
+      this._lastRefreshTrigger = refreshTrigger;
+
+      for (const deviceId of [...this._storagesCache.keys()]) {
+        if (clearAll || !connectedIds.has(deviceId)) {
+          this._storagesCache.delete(deviceId);
+        }
+      }
+    });
+  }
 
   private toggleSyncing(deviceId: string, isSyncing: boolean) {
     this.syncingDevices.update((set) => {
@@ -79,6 +98,11 @@ export class AdbDeviceListComponent {
   }
 
   protected getDeviceStorages(deviceId: string): Observable<StorageInfo[]> {
+    if (!this.isDeviceConnected(deviceId)) {
+      this._storagesCache.delete(deviceId);
+      return this._emptyStorages$;
+    }
+
     let obs = this._storagesCache.get(deviceId);
     if (!obs) {
       obs = this.settingsService

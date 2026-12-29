@@ -30,7 +30,6 @@ export type AdbDeviceSettings = {
 }
 
 export type AdbSettings = {
-    enabled: boolean;
     autoSync: boolean;
     devices: AdbDeviceSettings[];
 }

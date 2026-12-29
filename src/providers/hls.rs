@@ -150,18 +150,6 @@ impl HlsPlaylist {
         })
     }
 
-    pub fn apply_segment_sizes(&mut self, sizes: &[u64]) {
-        if sizes.is_empty() || sizes.len() != self.segments.len() || sizes.contains(&0) {
-            return;
-        }
-        let mut offset = 0u64;
-        for (seg, &size) in self.segments.iter_mut().zip(sizes) {
-            seg.byte_range = Some((offset, offset + size - 1));
-            offset += size;
-        }
-        self.total_size = Some(offset);
-    }
-
     pub fn single_nested_playlist_url(&self) -> Option<&str> {
         if self.segments.len() == 1 && Self::is_hls_url(&self.segments[0].url) {
             Some(&self.segments[0].url)

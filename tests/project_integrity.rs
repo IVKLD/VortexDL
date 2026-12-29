@@ -17,7 +17,8 @@ fn repo_root() -> PathBuf {
 }
 
 fn read(rel: &str) -> String {
-    fs::read_to_string(repo_root().join(rel)).unwrap_or_else(|e| panic!("failed to read {rel}: {e}"))
+    fs::read_to_string(repo_root().join(rel))
+        .unwrap_or_else(|e| panic!("failed to read {rel}: {e}"))
 }
 
 fn collect_files(dir: &Path, suffix: &str, out: &mut Vec<PathBuf>) {
@@ -152,11 +153,7 @@ fn parse_ts_types(src: &str) -> BTreeMap<String, BTreeSet<String>> {
             if line.is_empty() || line.starts_with("//") {
                 continue;
             }
-            let field = line
-                .split(|c| c == ':' || c == '?')
-                .next()
-                .unwrap_or("")
-                .trim();
+            let field = line.split([':', '?']).next().unwrap_or("").trim();
             if !field.is_empty() && field.chars().all(|c| c.is_alphanumeric() || c == '_') {
                 fields.insert(field.to_string());
             }
@@ -269,7 +266,9 @@ fn parse_backup_target_variants(src: &str) -> BTreeMap<String, BTreeSet<String>>
             let ty = inner.trim_end().trim_end_matches(')').trim();
             fields = structs
                 .get(ty)
-                .unwrap_or_else(|| panic!("BackupTarget variant {ident} references unknown struct {ty}"))
+                .unwrap_or_else(|| {
+                    panic!("BackupTarget variant {ident} references unknown struct {ty}")
+                })
                 .clone();
         }
         out.insert(tag, fields);
@@ -306,7 +305,9 @@ fn parse_ts_sync_provider_union(src: &str) -> BTreeMap<String, String> {
     let mut result = BTreeMap::new();
     for line in body.lines() {
         let Some(open) = line.find('{') else { continue };
-        let Some(close) = line.find('}') else { continue };
+        let Some(close) = line.find('}') else {
+            continue;
+        };
         let inner = &line[open + 1..close];
         let Some((tag, ty)) = inner.split_once(':') else {
             continue;
@@ -363,7 +364,9 @@ fn extract_fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
         .find(signature)
         .unwrap_or_else(|| panic!("missing signature {signature}"));
     let after = &src[start..];
-    let open = after.find('{').unwrap_or_else(|| panic!("no body for {signature}"));
+    let open = after
+        .find('{')
+        .unwrap_or_else(|| panic!("no body for {signature}"));
     let bytes = after.as_bytes();
     let mut depth = 1usize;
     let mut i = open + 1;
@@ -573,7 +576,8 @@ fn frontend_api_paths() -> BTreeSet<String> {
         if name.ends_with(".spec.ts") || name.ends_with("api.interceptor.ts") {
             continue;
         }
-        let src = fs::read_to_string(&file).unwrap_or_else(|e| panic!("read {}: {e}", file.display()));
+        let src =
+            fs::read_to_string(&file).unwrap_or_else(|e| panic!("read {}: {e}", file.display()));
         let raw_paths = extract_http_literals(&src)
             .into_iter()
             .chain(extract_socket_literals(&src))
@@ -617,7 +621,6 @@ fn frontend_http_and_websocket_calls_exist_in_backend_router() {
         "/api/download/queue/{}",
         "/api/downloads",
         "/api/downloads/stats",
-        "/api/library/reindex",
         "/api/search/tracks",
         "/api/stream/{}",
         "/api/devices",
@@ -633,6 +636,13 @@ fn frontend_http_and_websocket_calls_exist_in_backend_router() {
             "backend router is missing {required}; parsed: {backend:?}"
         );
     }
+
+    // The frontend no longer triggers a full reindex on page load (startup/inotify
+    // handle it), but the manual endpoint remains available on the backend.
+    assert!(
+        backend.contains("/api/library/reindex"),
+        "backend router is missing /api/library/reindex; parsed: {backend:?}"
+    );
 }
 
 fn elements_with<'a>(html: &'a str, needle: &str) -> Vec<&'a str> {
@@ -705,14 +715,14 @@ fn browser_download_controls_use_save_icon_and_queue_controls_keep_download_icon
     for (file, needle, expected_icon) in cases {
         let html = read(file);
         let elements = elements_with(&html, needle);
-        assert!(!elements.is_empty(), "{file}: no element found for {needle}");
+        assert!(
+            !elements.is_empty(),
+            "{file}: no element found for {needle}"
+        );
         for el in elements {
             let icon = element_icon(el)
                 .unwrap_or_else(|| panic!("{file}: no icon in element for {needle}: {el}"));
-            assert_eq!(
-                icon, expected_icon,
-                "{file}: wrong icon for {needle}: {el}"
-            );
+            assert_eq!(icon, expected_icon, "{file}: wrong icon for {needle}: {el}");
         }
     }
 
@@ -720,7 +730,11 @@ fn browser_download_controls_use_save_icon_and_queue_controls_keep_download_icon
         "frontend/src/shared/components/bricks/header/download-dialog/download-dialog.component.html",
     );
     let queue_buttons = elements_with(&dialog, "(click)=\"onDownload()\"");
-    assert_eq!(queue_buttons.len(), 1, "expected a single server queue Download button");
+    assert_eq!(
+        queue_buttons.len(),
+        1,
+        "expected a single server queue Download button"
+    );
     assert!(
         !queue_buttons[0].contains("mat-icon"),
         "server-queue Download button must not carry a browser-download icon: {}",

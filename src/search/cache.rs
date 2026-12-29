@@ -1,11 +1,27 @@
 use std::{
     collections::HashMap,
+    hash::Hash,
     sync::{Arc, Mutex},
 };
 
 use soundcloud_rs::Track;
 
 use crate::infra::MutexExt;
+
+const MAX_IDS: usize = 2000;
+const MAX_TRACKS: usize = 2000;
+const MAX_CONTINUATIONS: usize = 200;
+
+fn insert_bounded<K: Eq + Hash, V>(map: &mut HashMap<K, V>, key: K, value: V, cap: usize) {
+    if map.len() >= cap {
+        let mut keep = false;
+        map.retain(|_, _| {
+            keep = !keep;
+            keep
+        });
+    }
+    map.insert(key, value);
+}
 
 #[derive(Default)]
 struct SearchCacheInner {
@@ -25,7 +41,8 @@ impl SearchCache {
     }
 
     pub fn insert_youtube_id(&self, id: i64, vid: String) {
-        self.inner.lock_unpoisoned().youtube_ids.insert(id, vid);
+        let mut inner = self.inner.lock_unpoisoned();
+        insert_bounded(&mut inner.youtube_ids, id, vid, MAX_IDS);
     }
 
     pub fn get_soundcloud_track(&self, id: i64) -> Option<Track> {
@@ -37,10 +54,8 @@ impl SearchCache {
     }
 
     pub fn insert_soundcloud_track(&self, id: i64, track: Track) {
-        self.inner
-            .lock_unpoisoned()
-            .soundcloud_tracks
-            .insert(id, track);
+        let mut inner = self.inner.lock_unpoisoned();
+        insert_bounded(&mut inner.soundcloud_tracks, id, track, MAX_TRACKS);
     }
 
     pub fn continuation(&self, query: &str) -> Option<String> {
@@ -55,7 +70,7 @@ impl SearchCache {
         let mut inner = self.inner.lock_unpoisoned();
         let key = query.to_lowercase();
         if let Some(token) = token {
-            inner.continuations.insert(key, token);
+            insert_bounded(&mut inner.continuations, key, token, MAX_CONTINUATIONS);
         } else {
             inner.continuations.remove(&key);
         }

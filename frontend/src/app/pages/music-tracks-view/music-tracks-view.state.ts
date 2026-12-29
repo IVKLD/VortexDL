@@ -2,7 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { MusicTracksService } from '@app/pages/music-tracks-view/music-tracks.service';
 import { LoadingService } from '@app/services/loading.service';
 import { MusicTrack } from '@shared/models/music-track.model';
-import { catchError, Observable, of, switchMap, tap } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MusicSortOption } from './music-tracks-view.model';
 import { TrackSearch } from './track-search.service';
@@ -45,12 +45,8 @@ export class MusicTracksViewState {
 
     private loadTracks(): void {
         this._api
-            .indexing()
-            .pipe(
-                catchError(() => of(undefined)),
-                switchMap(() => this._api.getAll()),
-                takeUntilDestroyed(),
-            )
+            .getAll()
+            .pipe(takeUntilDestroyed())
             .subscribe({ next: this._tracks.set });
     }
 

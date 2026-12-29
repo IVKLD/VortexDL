@@ -82,6 +82,36 @@ describe('WebSocketService (http page)', () => {
         expect(ws.closed).toBe(true);
     });
 
+    it('connect retries with exponential backoff, caps at 30s and resets after open', () => {
+        vi.useFakeTimers();
+        try {
+            const service = TestBed.inject(WebSocketService);
+            const sub = service.connect('/api/download/events').subscribe();
+            const delays = [1000, 2000, 4000, 8000, 16000, 30000, 30000];
+
+            for (const delay of delays) {
+                const ws = instances[instances.length - 1]!;
+                ws.emitClose();
+                const count = instances.length;
+                vi.advanceTimersByTime(delay - 1);
+                expect(instances.length).toBe(count);
+                vi.advanceTimersByTime(1);
+                expect(instances.length).toBe(count + 1);
+            }
+
+            const last = instances[instances.length - 1]!;
+            last.emitOpen();
+            last.emitClose();
+            const count = instances.length;
+            vi.advanceTimersByTime(1000);
+            expect(instances.length).toBe(count + 1);
+
+            sub.unsubscribe();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('requestStream ignores malformed frames, completes after expectedCount and sends payload', () => {
         const service = TestBed.inject(WebSocketService);
         const received: { url: string; valid: boolean }[] = [];

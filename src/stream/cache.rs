@@ -8,6 +8,8 @@ use yt_audio_downloader::AudioStreamResponse;
 
 use crate::{infra::MutexExt, providers::HlsPlaylist};
 
+const STREAM_TTL: Duration = Duration::from_secs(3 * 3600);
+
 #[derive(Clone, Debug)]
 pub enum StreamTarget {
     YouTube(Box<AudioStreamResponse>),
@@ -30,11 +32,15 @@ impl StreamCache {
     pub fn get(&self, id: i64) -> Option<CachedStream> {
         let streams = self.streams.lock_unpoisoned();
         let entry = streams.get(&id)?;
-        (entry.instant.elapsed() < Duration::from_secs(3 * 3600)).then(|| entry.clone())
+        (entry.instant.elapsed() < STREAM_TTL).then(|| entry.clone())
     }
 
     pub fn insert(&self, id: i64, stream: CachedStream) {
-        self.streams.lock_unpoisoned().insert(id, stream);
+        let mut streams = self.streams.lock_unpoisoned();
+        if streams.len() > 128 {
+            streams.retain(|_, v| v.instant.elapsed() < STREAM_TTL);
+        }
+        streams.insert(id, stream);
     }
 
     pub fn remove(&self, id: i64) {

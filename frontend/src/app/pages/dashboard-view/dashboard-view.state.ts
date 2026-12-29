@@ -82,18 +82,29 @@ export class DashboardViewState {
         const tracks = this._musicState.sortedTracks();
         if (tracks.length === 0) return [];
 
-        return FORMATS_CONFIG.map((config) => {
-            const matching = tracks.filter((t) => (t.format || AudioFormat.UNKNOWN) === config.format);
-            const count = matching.length;
-            const sizeBytes = matching.reduce((acc, t) => acc + (t.size || 0), 0);
-            return {
+        const buckets = new Map<AudioFormat, { count: number; sizeBytes: number }>();
+        for (const track of tracks) {
+            const fmt = track.format || AudioFormat.UNKNOWN;
+            const prev = buckets.get(fmt);
+            if (prev) {
+                prev.count++;
+                prev.sizeBytes += track.size || 0;
+            } else {
+                buckets.set(fmt, { count: 1, sizeBytes: track.size || 0 });
+            }
+        }
+
+        return FORMATS_CONFIG.flatMap((config) => {
+            const bucket = buckets.get(config.format);
+            if (!bucket) return [];
+            return [{
                 format: config.format,
                 color: config.color,
-                count,
-                percentage: (count / tracks.length) * 100,
-                sizeBytes,
-            };
-        }).filter((item) => item.count > 0).sort((a, b) => b.count - a.count);
+                count: bucket.count,
+                percentage: (bucket.count / tracks.length) * 100,
+                sizeBytes: bucket.sizeBytes,
+            }];
+        }).sort((a, b) => b.count - a.count);
     });
 
     public readonly activityData = computed<ActivityDay[]>(() => {

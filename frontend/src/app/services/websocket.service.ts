@@ -14,8 +14,12 @@ export class WebSocketService {
         return new Observable<T>(sub => {
             let ws: WebSocket;
             let timer: ReturnType<typeof setTimeout>;
+            let attempt = 0;
             const run = () => {
                 ws = new WebSocket(this._wsUrl(path));
+                ws.onopen = () => {
+                    attempt = 0;
+                };
                 ws.onmessage = e => this._zone.run(() => {
                     try {
                         sub.next(JSON.parse(e.data));
@@ -23,7 +27,11 @@ export class WebSocketService {
                         // Ignore malformed frames instead of throwing inside onmessage.
                     }
                 });
-                ws.onclose = () => timer = setTimeout(run, 3000);
+                ws.onclose = () => {
+                    const delay = Math.min(30000, 1000 * 2 ** attempt);
+                    attempt++;
+                    timer = setTimeout(run, delay);
+                };
                 ws.onerror = () => ws.close();
             };
             run();

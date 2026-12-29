@@ -12,8 +12,10 @@ use axum::{
     },
     response::Response,
 };
+use futures::stream;
 use mime_guess::from_path;
 use serde::Deserialize;
+use tokio::io::AsyncReadExt;
 use url::Url;
 use utoipa::IntoParams;
 
@@ -95,7 +97,8 @@ pub async fn direct_download(
         return Err(ApiError::internal("Download canceled"));
     };
 
-    let bytes = tokio::fs::read(&info.file_path).await?;
+    let file = tokio::fs::File::open(&info.file_path).await?;
+    let file_len = file.metadata().await?.len();
     let filename = info
         .file_path
         .file_name()
@@ -104,11 +107,24 @@ pub async fn direct_download(
     let mime = from_path(&info.file_path).first_or_octet_stream();
     let disposition = encode_filename_header(filename);
 
+    const CHUNK_SIZE: usize = 64 * 1024;
+    let body_stream = stream::unfold((file, _guard), |(mut file, guard)| async move {
+        let mut buf = vec![0u8; CHUNK_SIZE];
+        match file.read(&mut buf).await {
+            Ok(0) => None,
+            Ok(n) => {
+                buf.truncate(n);
+                Some((Ok::<Vec<u8>, std::io::Error>(buf), (file, guard)))
+            }
+            Err(err) => Some((Err(err), (file, guard))),
+        }
+    });
+
     let mut response = Response::builder()
         .status(StatusCode::OK)
         .header(CONTENT_TYPE, mime.as_ref())
-        .header(CONTENT_LENGTH, bytes.len())
-        .body(Body::from(bytes))?;
+        .header(CONTENT_LENGTH, file_len)
+        .body(Body::from_stream(body_stream))?;
 
     if let Ok(value) = HeaderValue::from_str(&disposition) {
         response.headers_mut().insert(CONTENT_DISPOSITION, value);

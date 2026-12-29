@@ -19,5 +19,6 @@
 <section class="devices-list">
     <h3>Connected & Configured Devices</h3>
     <app-adb-device-list [form]="form().devices" [connectedDevices]="state.connectedDevices()"
+        [refreshTrigger]="state.refreshTrigger()"
         (remove)="state.removeDevice(form(), $event); settingsState.saveSettings()" />
 </section>

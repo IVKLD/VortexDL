@@ -50,9 +50,8 @@ pub struct AdbDeviceSettings {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(default, rename_all = "camelCase")]
 pub struct AdbSettings {
-    pub enabled: bool,
     pub auto_sync: bool,
     pub devices: Vec<AdbDeviceSettings>,
 }

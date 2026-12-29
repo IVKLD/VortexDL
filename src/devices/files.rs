@@ -7,6 +7,15 @@ pub async fn ensure_dir(device: &str, dir: &str) -> Result<(), DeviceError> {
     Ok(())
 }
 
+pub async fn ensure_dirs(device: &str, dirs: &[String]) -> Result<(), DeviceError> {
+    if dirs.is_empty() {
+        return Ok(());
+    }
+    let escaped: Vec<String> = dirs.iter().map(|d| adb::shell_escape(d)).collect();
+    adb::exec_shell(device, &format!("mkdir -p {}", escaped.join(" "))).await?;
+    Ok(())
+}
+
 pub async fn list_files(device: &str, dir: &str) -> Result<HashSet<String>, DeviceError> {
     let stdout =
         adb::exec_shell(device, &format!("find {} -type f", adb::shell_escape(dir))).await?;

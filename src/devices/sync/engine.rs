@@ -211,7 +211,6 @@ pub async fn sync_device(
             progress.fail(e.to_string());
             return Err(e);
         }
-        let _ = files::sync_device_fs(device).await;
         if completed_ops < push_len {
             completed_ops = push_len;
         }
@@ -231,7 +230,6 @@ pub async fn sync_device(
             total_ops,
         )
         .await;
-        let _ = files::sync_device_fs(device).await;
     }
 
     progress.update("Flushing device storage...", completed_ops, Some(total_ops));
@@ -246,6 +244,10 @@ pub async fn sync_device(
     Ok(())
 }
 
+fn is_valid_artist_dir(name: &str) -> bool {
+    !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\'])
+}
+
 async fn push_tracks(
     device: &str,
     remote_dir: &str,
@@ -255,6 +257,32 @@ async fn push_tracks(
     total_ops: u64,
 ) -> Result<(), DeviceError> {
     let (mut pushed, mut failed) = (0u64, 0u64);
+
+    let mut unique_dirs = Vec::new();
+    let mut seen_dirs = HashSet::new();
+    let mut failed_dirs = HashSet::new();
+    for task in &tracks {
+        if task.local_path.to_str().is_none() {
+            continue;
+        }
+        let parent = format!("{remote_dir}/{}", task.artist_dir);
+        if !is_valid_artist_dir(&task.artist_dir) {
+            failed_dirs.insert(parent);
+            continue;
+        }
+        if seen_dirs.insert(parent.clone()) {
+            unique_dirs.push(parent);
+        }
+    }
+
+    for chunk in unique_dirs.chunks(50) {
+        if let Err(e) = files::ensure_dirs(device, chunk).await {
+            for dir in chunk {
+                error!("mkdir {dir}: {e}");
+                failed_dirs.insert(dir.clone());
+            }
+        }
+    }
 
     for task in &tracks {
         progress.update(
@@ -270,8 +298,8 @@ async fn push_tracks(
         };
 
         let parent = format!("{remote_dir}/{}", task.artist_dir);
-        if let Err(e) = files::ensure_dir(device, &parent).await {
-            error!("mkdir {parent}: {e}");
+        if failed_dirs.contains(&parent) {
+            error!("mkdir {parent}: directory could not be created");
             failed += 1;
             *completed_ops += 1;
             continue;

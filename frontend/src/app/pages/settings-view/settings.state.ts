@@ -24,7 +24,7 @@ export class SettingsState {
         downloads: { outputPath: './downloads', maxConcurrent: 3, namingTemplate: '{artist} - {title}' },
         system: { limitPerPage: 100, maxRetries: 5 },
         network: { useProxy: false, proxyUrl: '', fallbackProxies: [], maxConcurrentProxies: 10 },
-        adb: { enabled: false, autoSync: false, devices: [] },
+        adb: { autoSync: false, devices: [] },
         webdav: { baseUrl: '', remoteDir: 'vortexdl', username: '', password: '' },
     });
 

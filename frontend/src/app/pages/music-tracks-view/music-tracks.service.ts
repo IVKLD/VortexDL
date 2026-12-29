@@ -19,10 +19,6 @@ export class MusicTracksService {
         return this._http.get<MusicTracks>('/downloads', { params });
     }
 
-    public indexing(): Observable<void> {
-        return this._http.post<void>('/library/reindex', null);
-    }
-
     public delete(ids: number[]): Observable<void> {
         return this._http.delete<void>('/downloads', { body: ids });
     }
