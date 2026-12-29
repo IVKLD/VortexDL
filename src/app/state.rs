@@ -96,11 +96,7 @@ impl AppState {
     }
 
     pub fn youtube_provider(&self) -> YouTubeProvider {
-        YouTubeProvider::new(
-            self.youtube.clone(),
-            self.settings.clone(),
-            self.http_clients.clone(),
-        )
+        YouTubeProvider::new(self.youtube.clone(), self.settings.clone())
     }
 
     pub fn events(&self) -> &EventBus {

@@ -56,12 +56,6 @@ pub enum ProviderError {
     Settings(#[from] SettingsError),
 }
 
-impl ProviderError {
-    pub fn is_expired_status(&self) -> bool {
-        matches!(self, Self::UpstreamStatus(401 | 403 | 404 | 410))
-    }
-}
-
 impl IntoResponse for ProviderError {
     fn into_response(self) -> Response {
         ApiError::from(self).into_response()

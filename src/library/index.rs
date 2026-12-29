@@ -40,10 +40,6 @@ impl Library {
         tracing::debug!("Indexing complete. Found {} tracks.", count);
     }
 
-    pub fn remove_track(&mut self, id: i64) -> Option<LibraryTrack> {
-        self.tracks.remove(&id)
-    }
-
     pub fn remove_tracks(&mut self, ids: &[i64]) -> Vec<LibraryTrack> {
         let mut removed = Vec::with_capacity(ids.len());
         for id in ids {

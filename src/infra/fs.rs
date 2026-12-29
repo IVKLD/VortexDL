@@ -45,22 +45,8 @@ impl FileService {
             .map(|d| d.as_secs())
     }
 
-    /// Copy a file, ensuring the target's parent directory exists.
-    pub async fn copy(from: &Path, to: &Path) -> io::Result<u64> {
-        Self::ensure_parent_dir(to).await?;
-        fs::copy(from, to).await
-    }
-
     /// Synchronous directory creation (for startup/bootstrap phases).
     pub fn ensure_dir_sync(path: &Path) -> io::Result<()> {
         std::fs::create_dir_all(path)
-    }
-
-    /// Synchronous parent directory creation.
-    pub fn ensure_parent_dir_sync(file_path: &Path) -> io::Result<()> {
-        if let Some(parent) = file_path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        Ok(())
     }
 }

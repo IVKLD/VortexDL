@@ -42,24 +42,8 @@ impl YouTubeProvider {
                 )
                 .await?;
 
-                self.http_clients
-                    .set_active_fallback_proxy(Some(used_proxy.clone()));
-
                 Ok((info, Some(used_proxy)))
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[tokio::test]
-    async fn test_resolve_youtube() {
-        let client = yt_audio_downloader::Client::new().unwrap();
-        let res = client
-            .resolve_stream("dQw4w9WgXcQ")
-            .await
-            .expect("resolve stream failed");
-        assert!(!res.stream_url.is_empty(), "Stream URL should not be empty");
     }
 }

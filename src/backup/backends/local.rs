@@ -1,8 +1,8 @@
-use std::path::{Path, PathBuf};
+use std::path::{Component, PathBuf};
 
 use tracing::debug;
 
-use crate::backup::{backend::BackupBackend, error::BackupError};
+use crate::backup::error::BackupError;
 
 pub struct LocalBackend {
     remote_path: PathBuf,
@@ -22,46 +22,36 @@ impl LocalBackend {
         if self
             .remote_path
             .components()
-            .any(|c| matches!(c, std::path::Component::ParentDir))
+            .any(|c| matches!(c, Component::ParentDir))
         {
             return Err(BackupError::PathTraversal);
         }
         Ok(())
     }
-}
 
-impl BackupBackend for LocalBackend {
-    async fn upload(&self, src: &Path) -> Result<(), BackupError> {
+    pub async fn upload(&self, data: Vec<u8>) -> Result<(), BackupError> {
         self.validate_path()?;
-        debug!(
-            "Local upload: {} -> {}",
-            src.display(),
-            self.remote_path.display()
-        );
+        debug!("Local upload: {}", self.remote_path.display());
 
         if let Some(parent) = self.remote_path.parent() {
             tokio::fs::create_dir_all(parent).await?;
         }
 
-        tokio::fs::copy(src, &self.remote_path).await?;
+        tokio::fs::write(&self.remote_path, data).await?;
         debug!("Local upload complete");
         Ok(())
     }
 
-    async fn download(&self, dest: &Path) -> Result<(), BackupError> {
+    pub async fn download(&self) -> Result<Vec<u8>, BackupError> {
         self.validate_path()?;
-        debug!(
-            "Local download: {} -> {}",
-            self.remote_path.display(),
-            dest.display()
-        );
+        debug!("Local download: {}", self.remote_path.display());
 
         if !self.remote_path.exists() {
             return Err(BackupError::NotFound);
         }
 
-        tokio::fs::copy(&self.remote_path, dest).await?;
-        debug!("Local download complete");
-        Ok(())
+        let bytes = tokio::fs::read(&self.remote_path).await?;
+        debug!("Local download complete ({} bytes)", bytes.len());
+        Ok(bytes)
     }
 }

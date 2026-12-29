@@ -1,4 +1,3 @@
-use reqwest::{Response as ReqwestResponse, header::CONTENT_TYPE};
 use url::Url;
 
 use crate::providers::error::ProviderError;
@@ -83,16 +82,6 @@ impl HlsPlaylist {
         Url::parse(url)
             .map(|u| u.path().to_ascii_lowercase().ends_with(".m3u8"))
             .unwrap_or_else(|_| url.to_ascii_lowercase().contains(".m3u8"))
-    }
-
-    pub fn is_hls_response(res: &ReqwestResponse, url: &str) -> bool {
-        if Self::is_hls_url(url) {
-            return true;
-        }
-        res.headers()
-            .get(CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|ct| ct.to_ascii_lowercase().contains("mpegurl"))
     }
 
     pub fn parse(manifest_text: &str, base_url: &str) -> Result<Self, ProviderError> {

@@ -1,12 +1,11 @@
-use std::path::Path;
-
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use reqwest::{
     Client, Method, StatusCode,
     header::{AUTHORIZATION, CONTENT_TYPE},
 };
 use tracing::debug;
 
-use crate::backup::{backend::BackupBackend, error::BackupError};
+use crate::backup::error::BackupError;
 
 const SNAPSHOT_FILENAME: &str = "state.json";
 
@@ -24,8 +23,6 @@ impl WebDavBackend {
         username: impl AsRef<str>,
         password: impl AsRef<str>,
     ) -> Result<Self, BackupError> {
-        use base64::{Engine as _, engine::general_purpose::STANDARD};
-
         let client = Client::builder().build()?;
 
         let credentials = format!("{}:{}", username.as_ref(), password.as_ref());
@@ -66,21 +63,18 @@ impl WebDavBackend {
             other => BackupError::HttpStatus(other),
         }
     }
-}
 
-impl BackupBackend for WebDavBackend {
-    async fn upload(&self, src: &Path) -> Result<(), BackupError> {
+    pub async fn upload(&self, data: Vec<u8>) -> Result<(), BackupError> {
         debug!("WebDAV upload to {}", self.file_url);
 
         self.ensure_dir().await?;
 
-        let body = tokio::fs::read(src).await?;
         let response = self
             .client
             .put(&self.file_url)
             .header(AUTHORIZATION, &self.auth_header)
             .header(CONTENT_TYPE, "application/json")
-            .body(body)
+            .body(data)
             .send()
             .await?;
 
@@ -93,7 +87,7 @@ impl BackupBackend for WebDavBackend {
         }
     }
 
-    async fn download(&self, dest: &Path) -> Result<(), BackupError> {
+    pub async fn download(&self) -> Result<Vec<u8>, BackupError> {
         debug!("WebDAV download from {}", self.file_url);
 
         let response = self
@@ -106,9 +100,8 @@ impl BackupBackend for WebDavBackend {
         match response.status() {
             s if s.is_success() => {
                 let bytes = response.bytes().await?;
-                tokio::fs::write(dest, &bytes).await?;
                 debug!("WebDAV download complete ({} bytes)", bytes.len());
-                Ok(())
+                Ok(bytes.to_vec())
             }
             other => Err(Self::map_status(other)),
         }

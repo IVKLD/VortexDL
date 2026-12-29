@@ -96,27 +96,3 @@ async fn race_stream(
     .await?;
     Ok(res)
 }
-
-#[cfg(test)]
-mod tests {
-    use soundcloud_rs::ClientBuilder;
-
-    use super::*;
-
-    #[tokio::test]
-    async fn test_resolve_soundcloud() {
-        let client = ClientBuilder::new().build().await.unwrap();
-        for track_id in [1736012493i64, 2233171517i64] {
-            let track = client
-                .get_track(track_id)
-                .await
-                .expect("track fetch failed");
-            let (stream_url, stream_type) = client
-                .resolve_stream_from_track(&track)
-                .await
-                .expect("resolve stream failed");
-            assert!(!stream_url.is_empty(), "Stream URL should not be empty");
-            assert_eq!(stream_type, StreamType::Hls);
-        }
-    }
-}

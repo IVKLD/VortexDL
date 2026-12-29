@@ -28,7 +28,6 @@ pub enum ErrorCode {
     SoundCloudError,
 
     BadRequest,
-    EmptyUrl,
 
     NotFound,
     TrackNotFound,

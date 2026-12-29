@@ -1,9 +1,7 @@
-use std::path::Path;
-
 use reqwest::{Client, StatusCode};
 use tracing::debug;
 
-use crate::backup::{backend::BackupBackend, error::BackupError};
+use crate::backup::error::BackupError;
 
 pub struct HttpUrlBackend {
     client: Client,
@@ -18,15 +16,9 @@ impl HttpUrlBackend {
             url: url.into(),
         })
     }
-}
 
-impl BackupBackend for HttpUrlBackend {
-    async fn upload(&self, _src: &Path) -> Result<(), BackupError> {
-        Err(BackupError::UploadNotSupported)
-    }
-
-    async fn download(&self, dest: &Path) -> Result<(), BackupError> {
-        debug!("URL download to {}", dest.display());
+    pub async fn download(&self) -> Result<Vec<u8>, BackupError> {
+        debug!("URL download from {}", self.url);
 
         let response = self.client.get(&self.url).send().await?;
 
@@ -36,13 +28,12 @@ impl BackupBackend for HttpUrlBackend {
             s if !s.is_success() => Err(BackupError::HttpStatus(s)),
             _ => {
                 let bytes = response.bytes().await?;
-                tokio::fs::write(dest, &bytes).await?;
                 debug!(
                     "URL download complete from {} ({} bytes)",
                     self.url,
                     bytes.len()
                 );
-                Ok(())
+                Ok(bytes.to_vec())
             }
         }
     }

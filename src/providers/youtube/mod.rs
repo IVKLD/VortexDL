@@ -10,25 +10,16 @@ use std::sync::Arc;
 pub use client::ClientBuilder;
 use yt_audio_downloader::Client;
 
-use crate::{infra::net::HttpClientPool, settings::SettingsManager};
+use crate::settings::SettingsManager;
 
 #[derive(Clone)]
 pub struct YouTubeProvider {
     client: Arc<Client>,
     settings: SettingsManager,
-    http_clients: HttpClientPool,
 }
 
 impl YouTubeProvider {
-    pub fn new(
-        client: Arc<Client>,
-        settings: SettingsManager,
-        http_clients: HttpClientPool,
-    ) -> Self {
-        Self {
-            client,
-            settings,
-            http_clients,
-        }
+    pub fn new(client: Arc<Client>, settings: SettingsManager) -> Self {
+        Self { client, settings }
     }
 }
