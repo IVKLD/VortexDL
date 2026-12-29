@@ -7,6 +7,15 @@ pub async fn ensure_dir(device: &str, dir: &str) -> Result<(), DeviceError> {
     Ok(())
 }
 
+pub async fn ensure_dirs(device: &str, dirs: &[String]) -> Result<(), DeviceError> {
+    if dirs.is_empty() {
+        return Ok(());
+    }
+    let escaped: Vec<String> = dirs.iter().map(|d| adb::shell_escape(d)).collect();
+    adb::exec_shell(device, &format!("mkdir -p {}", escaped.join(" "))).await?;
+    Ok(())
+}
+
 pub async fn list_files(device: &str, dir: &str) -> Result<HashSet<String>, DeviceError> {
     let stdout =
         adb::exec_shell(device, &format!("find {} -type f", adb::shell_escape(dir))).await?;
@@ -24,6 +33,29 @@ pub async fn list_files(device: &str, dir: &str) -> Result<HashSet<String>, Devi
 
 pub async fn push(device: &str, local: &str, remote: &str) -> Result<(), DeviceError> {
     adb::exec(device, &["push", local, remote]).await?;
+    Ok(())
+}
+
+pub async fn pull(device: &str, remote: &str, local: &str) -> Result<(), DeviceError> {
+    adb::exec(device, &["pull", remote, local]).await?;
+    Ok(())
+}
+
+/// Pulls to a temporary `.part` file and renames atomically on success so an interrupted
+/// transfer never leaves a truncated audio file in the local library.
+pub async fn pull_atomic(device: &str, remote: &str, local: &str) -> Result<(), DeviceError> {
+    let tmp = format!("{local}.part");
+    if let Err(e) = pull(device, remote, &tmp).await {
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return Err(e);
+    }
+    if let Err(e) = tokio::fs::rename(&tmp, local).await {
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return Err(DeviceError::AdbIo {
+            operation: "rename pulled file",
+            source: e,
+        });
+    }
     Ok(())
 }
 

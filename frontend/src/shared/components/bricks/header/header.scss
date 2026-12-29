@@ -1,5 +1,5 @@
 :host {
-  z-index: 10;
+  z-index: var(--vortex-z-header);
   display: block;
   background: var(--mat-sys-surface);
 }
@@ -9,7 +9,7 @@ header {
   justify-content: space-between;
   align-items: center;
   padding: .75rem 0;
-  height: 72px;
+  height: var(--vortex-header-height);
 
   .left,
   .right {

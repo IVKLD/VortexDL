@@ -8,11 +8,14 @@ use tokio::sync::mpsc;
 
 use crate::{
     app::AppError,
-    devices::DeviceService,
+    devices::{DeviceService, is_pulling},
     domain::AudioFormat,
-    downloader::{DownloadQueue, MessageLevel, ServerEvent},
+    downloader::{DownloadQueue, MessageLevel, OperationProgress, ServerEvent},
     infra::EventBus,
-    library::LibraryService,
+    library::{
+        LibraryService,
+        sync::{LibrarySyncService, SyncApplyRequest},
+    },
     settings::SettingsManager,
 };
 
@@ -95,9 +98,69 @@ pub async fn start_library_watcher(
                         message: "Library changes detected, reindexing...".to_string(),
                         level: MessageLevel::Info,
                     });
+                    events.publish(ServerEvent::OperationProgress {
+                        operation: OperationProgress {
+                            id: "library-reindex".to_string(),
+                            label: "Reindexing library".to_string(),
+                            phase: "Scanning music directory...".to_string(),
+                            current: 0,
+                            total: None,
+                            done: false,
+                            error: None,
+                        },
+                    });
 
-                    library.reindex().await;
-                    devices.sync_connected().await;
+                    let count = library.reindex().await;
+                    events.publish(ServerEvent::OperationProgress {
+                        operation: OperationProgress {
+                            id: "library-reindex".to_string(),
+                            label: "Reindexing library".to_string(),
+                            phase: format!("Indexed {count} tracks"),
+                            current: count as u64,
+                            total: Some(count as u64),
+                            done: true,
+                            error: None,
+                        },
+                    });
+
+                    let sync_service =
+                        LibrarySyncService::new(library.clone(), settings.clone(), events.clone());
+                    let sync_summary = match sync_service.reconcile_local().await {
+                        Ok(s) => s,
+                        Err(e) => {
+                            tracing::error!("Library sync reconcile failed: {e}");
+                            Default::default()
+                        }
+                    };
+                    let sync_settings = settings.read().await.library_sync.clone();
+                    if sync_settings.enabled
+                        && sync_settings.auto_sync
+                        && sync_summary.changed() > 0
+                    {
+                        match sync_service.apply_git(&SyncApplyRequest::default()).await {
+                            Ok(outcome) if outcome.status == "conflicts" => {
+                                events.publish(ServerEvent::Message {
+                                    message: format!(
+                                        "Library git sync has {} conflict(s); resolve them in settings",
+                                        outcome.conflicts.len()
+                                    ),
+                                    level: MessageLevel::Error,
+                                });
+                            }
+                            Ok(outcome) => {
+                                tracing::info!("Auto git library sync: {}", outcome.message);
+                            }
+                            Err(e) => {
+                                tracing::warn!("Auto git library sync failed: {e}");
+                            }
+                        }
+                    }
+
+                    if !is_pulling() {
+                        devices.sync_connected().await;
+                    } else {
+                        tracing::debug!("Library watcher: pull from device in progress, skipping reverse sync");
+                    }
 
                     events.publish(ServerEvent::Message {
                         message: "Library reindexing and sync completed".to_string(),

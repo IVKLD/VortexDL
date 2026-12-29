@@ -10,8 +10,10 @@ import {
 } from '@angular/material/dialog';
 import {MatTooltip} from '@angular/material/tooltip';
 import {SettingsTestingService} from '@app/pages/settings-view/settings.service';
+import { NotificationService } from '@app/services/notification.service';
+import { parseErrorMessage } from '@shared/error-utils';
 import { FixedSizeVirtualScrollStrategy, RxVirtualFor, RxVirtualScrollViewportComponent } from '@rx-angular/template/virtual-scrolling';
-import { finalize, Subject, switchMap } from 'rxjs';
+import { catchError, defer, EMPTY, finalize, Subject, switchMap } from 'rxjs';
 
 export interface ProxyStatus {
     url: string;
@@ -32,6 +34,7 @@ export interface ProxyStatus {
 })
 export class ProxyCheckerDialogComponent {
     private readonly _testingService = inject(SettingsTestingService);
+    private readonly _notification = inject(NotificationService);
     private readonly _startTest$ = new Subject<string[]>();
 
     protected readonly importStatuses = signal<ProxyStatus[]>([]);
@@ -55,15 +58,30 @@ export class ProxyCheckerDialogComponent {
     constructor() {
         this._startTest$
             .pipe(
-                switchMap((proxies) => {
-                    this.isTesting.set(true);
-                    this.workingProxies.set([]);
-                    this.importStatuses.set(proxies.map(url => ({ url, loading: true })));
+                switchMap((proxies) =>
+                    defer(() => {
+                        this.isTesting.set(true);
+                        this.workingProxies.set([]);
+                        this.importStatuses.set(proxies.map(url => ({ url, loading: true })));
 
-                    return this._testingService
-                        .testProxy(proxies)
-                        .pipe(finalize(() => this.isTesting.set(false)));
-                }),
+                        return this._testingService.testProxy(proxies);
+                    }).pipe(
+                        catchError((err) => {
+                            const message = parseErrorMessage(err, 'Proxy verification failed');
+                            this._notification.error(message);
+                            this.importStatuses.update(statuses =>
+                                statuses.map(s => s.loading ? {
+                                    ...s,
+                                    loading: false,
+                                    valid: false,
+                                    error: message,
+                                } : s)
+                            );
+                            return EMPTY;
+                        }),
+                        finalize(() => this.isTesting.set(false)),
+                    )
+                ),
                 takeUntilDestroyed(),
             )
             .subscribe((result) => {
@@ -79,6 +97,22 @@ export class ProxyCheckerDialogComponent {
             });
     }
 
+    private _fallbackCopy(text: string): boolean {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+            return document.execCommand('copy');
+        } catch {
+            return false;
+        } finally {
+            textarea.remove();
+        }
+    }
+
     protected onTextChange(event: Event): void {
         if (event.target instanceof HTMLTextAreaElement) this.pastedText.set(event.target.value);
     }
@@ -91,9 +125,23 @@ export class ProxyCheckerDialogComponent {
     }
 
     protected copyToClipboard(): void {
-        navigator.clipboard.writeText(this.workingProxies().join('\n'));
-        this.copied.set(true);
-        setTimeout(() => this.copied.set(false), 2000);
+        const text = this.workingProxies().join('\n');
+        if (!text) return;
+
+        const markCopied = () => {
+            this.copied.set(true);
+            setTimeout(() => this.copied.set(false), 2000);
+        };
+
+        const clipboard = navigator.clipboard;
+        if (clipboard && typeof clipboard.writeText === 'function') {
+            clipboard.writeText(text).then(markCopied, () => {
+                if (this._fallbackCopy(text)) markCopied();
+            });
+            return;
+        }
+
+        if (this._fallbackCopy(text)) markCopied();
     }
 }
 

@@ -3,7 +3,9 @@ import { MatDialog } from "@angular/material/dialog";
 import { MusicDetailModal } from "@app/pages/music-tracks-view/music-detail-modal/music-detail-modal";
 import { MusicTracksViewState } from "@app/pages/music-tracks-view/music-tracks-view.state";
 import { MusicTracksService } from "@app/pages/music-tracks-view/music-tracks.service";
+import { NotificationService } from "@app/services/notification.service";
 import { PlayerService } from "@app/services/player.service";
+import { parseErrorMessage } from "@shared/error-utils";
 import {
   DialogDeleteTrack,
   DialogDeleteTrackData,
@@ -17,7 +19,30 @@ export class TrackActionsService {
   private readonly _dialog = inject(MatDialog);
   private readonly _api = inject(MusicTracksService);
   private readonly _tracksState = inject(MusicTracksViewState);
+  private readonly _notification = inject(NotificationService);
   private readonly _player = inject(PlayerService);
+
+  public enqueueDownload(track: PlayableTrack): void {
+    if (!track.permalinkUrl) {
+      this._notification.error("Cannot download: missing track URL");
+      return;
+    }
+
+    this._api.download(track.permalinkUrl).subscribe({
+      next: () => this._notification.success(`"${track.artist} – ${track.title}" queued`),
+      error: (err) => this._notification.error(parseErrorMessage(err, "Download failed")),
+    });
+  }
+
+  public downloadDirect(track: PlayableTrack): void {
+    if (!track.permalinkUrl) {
+      this._notification.error("Cannot download: missing track URL");
+      return;
+    }
+
+    this._api.downloadDirect(track.permalinkUrl);
+    this._notification.info(`Downloading "${track.artist} – ${track.title}" to browser...`);
+  }
 
   public download(track: PlayableTrack) {
     const format = track.format || AudioFormat.MP3;

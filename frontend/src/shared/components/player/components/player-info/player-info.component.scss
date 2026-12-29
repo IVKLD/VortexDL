@@ -92,6 +92,20 @@
     }
   }
 
+  @media (max-height: 840px) {
+    .cover-wrapper {
+      width: 140px;
+      height: 140px;
+    }
+  }
+
+  @media (max-height: 680px) {
+    .cover-wrapper {
+      width: 110px;
+      height: 110px;
+    }
+  }
+
   .details {
     display: flex;
     flex-direction: column;

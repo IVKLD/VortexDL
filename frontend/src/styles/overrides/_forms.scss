@@ -12,6 +12,19 @@ input[type="number"] {
 }
 
 mat-form-field {
+  /* Prevent example placeholder text from overlapping a resting label if the label did not float (e.g. autofill). */
+  &:has(mat-label):not(:has(.mdc-floating-label--float-above)) {
+    input.mat-mdc-input-element::placeholder,
+    textarea.mat-mdc-input-element::placeholder {
+      opacity: 0 !important;
+    }
+  }
+
+  .mat-mdc-form-field-required-marker {
+    color: var(--vortex-error) !important;
+    font-weight: 800;
+  }
+
   --mat-form-field-container-vertical-padding: 0;
   --mat-form-field-container-height: 40px;
   --mat-form-field-outlined-container-shape: 20px;

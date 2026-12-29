@@ -1,4 +1,4 @@
-import { AdbSettings, DownloadSettings, SoundcloudSettings, NetworkSettings, SystemSettings, WebDavSettings } from '@app/pages/settings-view/models/settings-form.model';
+import { AdbSettings, DownloadSettings, LibrarySyncSettings, SoundcloudSettings, NetworkSettings, SystemSettings, WebDavSettings } from '@app/pages/settings-view/models/settings-form.model';
 
 export interface UserSettingsRdo {
     soundcloud: SoundcloudSettings;
@@ -7,4 +7,5 @@ export interface UserSettingsRdo {
     network: NetworkSettings;
     system: SystemSettings;
     webdav: WebDavSettings;
+    librarySync: LibrarySyncSettings;
 }

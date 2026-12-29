@@ -19,10 +19,21 @@ export interface DownloadItem extends MusicTrack {
     progress?: number;
 }
 
+export interface OperationProgress {
+    id: string;
+    label: string;
+    phase: string;
+    current: number;
+    total: number | null;
+    done: boolean;
+    error: string | null;
+}
+
 export enum ServerEventType {
     TrackUpdate = 'trackupdate',
     SyncStarted = 'syncstarted',
     SyncFinished = 'syncfinished',
+    OperationProgress = 'operationprogress',
     Error = 'error',
     Message = 'message',
 }
@@ -31,6 +42,7 @@ export type ServerEvent =
     | { type: ServerEventType.TrackUpdate; item: DownloadItem }
     | { type: ServerEventType.SyncStarted; url: string }
     | { type: ServerEventType.SyncFinished; url: string | null }
+    | { type: ServerEventType.OperationProgress; operation: OperationProgress }
     | { type: ServerEventType.Error; message: string }
     | { type: ServerEventType.Message; message: string; level: string };
 
@@ -43,8 +55,12 @@ export class DownloadTrackingService {
     private readonly _wsService = inject(WebSocketService);
 
     private readonly _errors = signal<string[]>([]);
+    private readonly _operationTimers = new Map<string, ReturnType<typeof setTimeout>>();
+    private readonly _pendingOperations = new Map<string, OperationProgress>();
+    private _operationFrame: number | null = null;
 
     public readonly activeDownloads = signal<DownloadItem[]>([]);
+    public readonly activeOperations = signal<OperationProgress[]>([]);
     public readonly errors = this._errors.asReadonly();
 
     public readonly syncingUrls = signal<string[]>([]);
@@ -85,6 +101,11 @@ export class DownloadTrackingService {
             return;
         }
 
+        if (event.type === ServerEventType.OperationProgress) {
+            this.handleOperationProgress(event.operation);
+            return;
+        }
+
         if (event.type === ServerEventType.SyncStarted) {
             this.syncingUrls.set([...this.syncingUrls().filter(u => u !== event.url), event.url]);
             return;
@@ -108,6 +129,89 @@ export class DownloadTrackingService {
             this.addError(event.message);
             return;
         }
+    }
+
+    private handleOperationProgress(operation: OperationProgress) {
+        const existingTimer = this._operationTimers.get(operation.id);
+        if (existingTimer) {
+            clearTimeout(existingTimer);
+            this._operationTimers.delete(operation.id);
+        }
+
+        if (operation.done) {
+            this._pendingOperations.delete(operation.id);
+            this.applyOperation(operation);
+
+            const delay = operation.error ? 5000 : 2500;
+            const timer = setTimeout(() => {
+                this._operationTimers.delete(operation.id);
+                this.activeOperations.update((ops) => ops.filter((o) => o.id !== operation.id));
+            }, delay);
+            this._operationTimers.set(operation.id, timer);
+            return;
+        }
+
+        this._pendingOperations.set(operation.id, operation);
+        this.scheduleOperationFlush();
+    }
+
+    private scheduleOperationFlush() {
+        if (this._operationFrame !== null) return;
+
+        if (typeof requestAnimationFrame !== 'function') {
+            this.flushPendingOperations();
+            return;
+        }
+
+        this._operationFrame = requestAnimationFrame(() => {
+            this._operationFrame = null;
+            this.flushPendingOperations();
+        });
+    }
+
+    private flushPendingOperations() {
+        if (this._pendingOperations.size === 0) return;
+
+        const pending = [...this._pendingOperations.values()];
+        this._pendingOperations.clear();
+
+        this.activeOperations.update((ops) => {
+            let next = ops;
+            for (const operation of pending) {
+                const index = next.findIndex((o) => o.id === operation.id);
+                if (index === -1) {
+                    next = [...next, operation];
+                } else if (!this.operationsEqual(next[index], operation)) {
+                    next = [...next];
+                    next[index] = operation;
+                }
+            }
+            return next;
+        });
+    }
+
+    private applyOperation(operation: OperationProgress) {
+        this.activeOperations.update((ops) => {
+            const index = ops.findIndex((o) => o.id === operation.id);
+            if (index === -1) return [...ops, operation];
+            if (this.operationsEqual(ops[index], operation)) return ops;
+            const updated = [...ops];
+            updated[index] = operation;
+            return updated;
+        });
+    }
+
+    private operationsEqual(a: OperationProgress | undefined, b: OperationProgress): boolean {
+        return (
+            !!a &&
+            a.id === b.id &&
+            a.label === b.label &&
+            a.phase === b.phase &&
+            a.current === b.current &&
+            a.total === b.total &&
+            a.done === b.done &&
+            a.error === b.error
+        );
     }
 
     private handleTrackUpdate(item: DownloadItem) {
@@ -166,6 +270,24 @@ export class DownloadTrackingService {
                 this.addError('Failed to remove track from queue.');
             },
         });
+    }
+
+    public getOperation(id: string): OperationProgress | undefined {
+        return this.activeOperations().find((o) => o.id === id);
+    }
+
+    public dismissOperation(id: string) {
+        const timer = this._operationTimers.get(id);
+        if (timer) {
+            clearTimeout(timer);
+            this._operationTimers.delete(id);
+        }
+        this._pendingOperations.delete(id);
+        if (this._pendingOperations.size === 0 && this._operationFrame !== null) {
+            cancelAnimationFrame(this._operationFrame);
+            this._operationFrame = null;
+        }
+        this.activeOperations.update((ops) => ops.filter((o) => o.id !== id));
     }
 
     public clearError() {

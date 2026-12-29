@@ -1,3 +1,29 @@
+<div class="kind-actions">
+  <button
+    mat-button
+    type="button"
+    class="filter-chip sort-chip"
+    [class.active]="state.config().kind === SearchContentKind.Tracks"
+    (click)="state.setKind(SearchContentKind.Tracks)"
+  >
+    <mat-icon>music_note</mat-icon>
+    Tracks
+  </button>
+
+  <button
+    mat-button
+    type="button"
+    class="filter-chip sort-chip"
+    [class.active]="state.config().kind === SearchContentKind.Playlists"
+    (click)="state.setKind(SearchContentKind.Playlists)"
+  >
+    <mat-icon>queue_music</mat-icon>
+    Playlists
+  </button>
+</div>
+
+<mat-divider vertical style="height: 20px" />
+
 <div class="provider-filters">
   <button
     mat-button
@@ -22,6 +48,7 @@
   </button>
 </div>
 
+@if (!state.isPlaylistMode()) {
 <mat-divider vertical style="height: 20px" />
 
 <div class="sort-actions">
@@ -73,3 +100,4 @@
     }
   </mat-menu>
 </div>
+}

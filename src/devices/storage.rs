@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -18,12 +20,9 @@ pub struct StorageInfo {
     pub storage_type: StorageType,
 }
 
-pub async fn get_device_storages(device: &str) -> Result<Vec<StorageInfo>, DeviceError> {
-    let mut storages = Vec::new();
-
-    let probe_script = r#"
+const PROBE_SCRIPT: &str = r#"
 for d in /storage/*; do
-  [ ! -d "$d" ] && continue
+  [ -d "$d" ] || continue
   name=$(basename "$d")
   [ "$name" = "self" ] && continue
   if [ "$name" = "emulated" ]; then
@@ -32,69 +31,77 @@ for d in /storage/*; do
     root="$d"
   fi
   echo "ROOT:$name:$root"
-  for sub in Music music Audio; do
-    [ -d "$root/$sub" ] && echo "SUB:$name:$root/$sub"
+  for entry in "$root"/*; do
+    [ -d "$entry" ] || continue
+    base=$(basename "$entry")
+    lower=$(printf '%s' "$base" | tr 'A-Z' 'a-z')
+    case "$lower" in
+      music|audio) echo "SUB:$name:$entry" ;;
+    esac
   done
 done
 "#;
 
-    match adb::exec_shell(device, probe_script.trim()).await {
+fn process_volume(
+    root_entry: Option<(String, String)>,
+    subs: Vec<String>,
+    seen_paths: &mut HashSet<String>,
+    storages: &mut Vec<StorageInfo>,
+) {
+    let Some((name, root)) = root_entry else {
+        return;
+    };
+    let is_internal = name == "emulated";
+    let storage_type = if is_internal {
+        StorageType::Internal
+    } else {
+        StorageType::SdCard
+    };
+
+    if subs.is_empty() {
+        let key = root.to_lowercase();
+        if seen_paths.insert(key) {
+            let label = if is_internal {
+                "Internal Storage (Root)".to_string()
+            } else {
+                format!("SD Card ({name})")
+            };
+            storages.push(StorageInfo {
+                name: label,
+                path: root,
+                storage_type,
+            });
+        }
+        return;
+    }
+
+    for sub_path in subs {
+        let key = sub_path.to_lowercase();
+        if !seen_paths.insert(key) {
+            continue;
+        }
+        let folder_name = sub_path.rsplit('/').next().unwrap_or("Music");
+        let label = if is_internal {
+            format!("Internal Storage ({folder_name})")
+        } else {
+            format!("SD Card ({name}/{folder_name})")
+        };
+        storages.push(StorageInfo {
+            name: label,
+            path: sub_path,
+            storage_type: storage_type.clone(),
+        });
+    }
+}
+
+pub async fn get_device_storages(device: &str) -> Result<Vec<StorageInfo>, DeviceError> {
+    let mut storages = Vec::new();
+
+    match adb::exec_shell(device, PROBE_SCRIPT.trim()).await {
         Ok(output) => {
             let mut current_root: Option<(String, String)> = None;
             let mut found_subs = Vec::new();
-
-            let process_volume =
-                |root_entry: Option<(String, String)>,
-                 subs: Vec<String>,
-                 storages: &mut Vec<StorageInfo>| {
-                    if let Some((name, root)) = root_entry {
-                        let is_internal = name == "emulated";
-                        let storage_type = if is_internal {
-                            StorageType::Internal
-                        } else {
-                            StorageType::SdCard
-                        };
-
-                        if subs.is_empty() {
-                            let default_music = format!("{root}/Music");
-                            let default_label = if is_internal {
-                                "Internal Storage (Music)".to_string()
-                            } else {
-                                format!("SD Card ({name}/Music)")
-                            };
-                            storages.push(StorageInfo {
-                                name: default_label,
-                                path: default_music,
-                                storage_type: storage_type.clone(),
-                            });
-                        } else {
-                            for sub_path in subs {
-                                let folder_name = sub_path.rsplit('/').next().unwrap_or("Music");
-                                let label = if is_internal {
-                                    format!("Internal Storage ({folder_name})")
-                                } else {
-                                    format!("SD Card ({name}/{folder_name})")
-                                };
-                                storages.push(StorageInfo {
-                                    name: label,
-                                    path: sub_path,
-                                    storage_type: storage_type.clone(),
-                                });
-                            }
-                        }
-
-                        let root_label = if is_internal {
-                            "Internal Storage (Root)".to_string()
-                        } else {
-                            format!("SD Card ({name})")
-                        };
-                        storages.push(StorageInfo {
-                            name: root_label,
-                            path: root,
-                            storage_type,
-                        });
-                    }
-                };
+            let mut seen_paths = HashSet::new();
 
             for line in output.lines() {
                 let line = line.trim();
@@ -102,6 +109,7 @@ done
                     process_volume(
                         current_root.take(),
                         std::mem::take(&mut found_subs),
+                        &mut seen_paths,
                         &mut storages,
                     );
                     if let Some((name, root)) = rest.split_once(':') {
@@ -113,26 +121,17 @@ done
                     found_subs.push(sub.to_string());
                 }
             }
-            process_volume(current_root, found_subs, &mut storages);
+            process_volume(current_root, found_subs, &mut seen_paths, &mut storages);
         }
         Err(e) => {
             tracing::warn!("Failed to query /storage via ADB: {e}");
         }
     }
 
-    if !storages
-        .iter()
-        .any(|s| matches!(s.storage_type, StorageType::Internal))
-    {
-        storages.insert(
-            0,
-            StorageInfo {
-                name: "Internal Storage (Legacy)".to_string(),
-                path: "/sdcard/Music".to_string(),
-                storage_type: StorageType::Internal,
-            },
-        );
-    }
-
     Ok(storages)
+}
+
+pub async fn device_dir_exists(device: &str, path: &str) -> bool {
+    let cmd = format!("[ -d {} ] && printf yes", adb::shell_escape(path));
+    matches!(adb::exec_shell(device, &cmd).await, Ok(out) if out.trim() == "yes")
 }

@@ -8,8 +8,9 @@ use axum::{
 };
 use reqwest::{
     Client,
-    header::{ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE},
+    header::{ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, RANGE},
 };
+use soundcloud_rs::{StreamSource, StreamType};
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 use yt_audio_downloader::AudioStreamResponse;
@@ -18,12 +19,13 @@ use crate::{
     domain::SourcePlatform,
     infra::net::HttpClientPool,
     library::LibraryService,
-    providers::{ByteRange, HlsPlaylist, SoundCloudProvider, YouTubeProvider},
+    providers::{ByteRange, HlsPlaylist, ProviderError, SoundCloudProvider, YouTubeProvider},
     search::cache::SearchCache,
     stream::{
         cache::{CachedStream, StreamCache, StreamTarget},
         error::StreamError,
         hls::HlsStreamer,
+        types::WaveformResponse,
     },
 };
 
@@ -74,18 +76,58 @@ impl StreamService {
             .await
     }
 
+    pub async fn probe(&self, id: i64, url_param: Option<String>) -> Result<(), StreamError> {
+        if let Some(track) = self.library.get_track(id).await
+            && track.path.exists()
+        {
+            return Ok(());
+        }
+
+        self.resolve_stream(id, url_param.as_deref()).await?;
+        Ok(())
+    }
+
+    pub async fn waveform(&self, id: i64) -> Result<WaveformResponse, StreamError> {
+        if let Some(samples) = self.cache.get_waveform(id) {
+            return Ok(WaveformResponse { samples });
+        }
+
+        let is_soundcloud = self.search_cache.get_soundcloud_track(id).is_some()
+            || match self.library.get_track(id).await {
+                Some(track) => track.metadata.source_url.as_deref().is_some_and(|url| {
+                    SourcePlatform::detect_from_url_str(url) == SourcePlatform::SoundCloud
+                }),
+                None => false,
+            };
+
+        if !is_soundcloud {
+            return Err(StreamError::WaveformUnavailable(id));
+        }
+
+        let samples = self.soundcloud.track_waveform(id).await?;
+        if samples.is_empty() {
+            return Err(StreamError::WaveformUnavailable(id));
+        }
+
+        self.cache.insert_waveform(id, samples.clone());
+        Ok(WaveformResponse { samples })
+    }
+
     async fn stream_remote(
         &self,
         id: i64,
         url: Option<&str>,
         range: Option<&HeaderValue>,
     ) -> Result<Response, StreamError> {
-        if let Ok(res) = self.dispatch(id, url, range).await {
-            return Ok(res);
+        match self.dispatch(id, url, range).await {
+            Ok(res) => Ok(res),
+            Err(err) if is_retryable_stream_error(&err) => {
+                tracing::debug!(track_id = id, "Cached stream expired, retrying resolution");
+                self.cache.remove(id);
+                self.dispatch(id, url, range).await
+            }
+            Err(err) => Err(err),
         }
-
-        self.cache.remove(id);
-        self.dispatch(id, url, range).await
     }
 
     async fn dispatch(
@@ -101,6 +143,10 @@ impl StreamService {
             StreamTarget::SoundCloud(playlist) => {
                 let client = self.http_clients.get_or_create(cached.proxy.clone());
                 self.stream_soundcloud(client, playlist, range).await
+            }
+            StreamTarget::SoundCloudProgressive { url } => {
+                let client = self.http_clients.get_or_create(cached.proxy.clone());
+                stream_progressive(&client, &url, range).await
             }
         }
     }
@@ -232,13 +278,237 @@ impl StreamService {
             .soundcloud
             .resolve_stream(cached_track.as_ref(), id)
             .await?;
-        let client = self.http_clients.get_or_create(stream.proxy_url.clone());
-        let playlist = HlsStreamer::fetch_playlist(&client, &stream.url).await?;
+        let StreamSource {
+            url,
+            stream_type,
+            proxy_url,
+        } = stream;
+
+        let target = match stream_type {
+            StreamType::Hls => {
+                let client = self.http_clients.get_or_create(proxy_url.clone());
+                let playlist = HlsStreamer::fetch_playlist(&client, &url).await?;
+                StreamTarget::SoundCloud(playlist)
+            }
+            StreamType::Progressive => StreamTarget::SoundCloudProgressive { url },
+            StreamType::None => {
+                return Err(StreamError::Provider(ProviderError::UnsupportedStream(
+                    "SoundCloud stream protocol is missing or unsupported".into(),
+                )));
+            }
+        };
 
         Ok(CachedStream {
-            target: StreamTarget::SoundCloud(playlist),
-            proxy: stream.proxy_url,
+            target,
+            proxy: proxy_url,
             instant: Instant::now(),
         })
+    }
+}
+
+fn is_retryable_stream_error(err: &StreamError) -> bool {
+    matches!(err, StreamError::Provider(ProviderError::HlsStreamExpired))
+}
+
+async fn stream_progressive(
+    client: &Client,
+    url: &str,
+    range: Option<&HeaderValue>,
+) -> Result<Response, StreamError> {
+    let mut request = client.get(url);
+    if let Some(range) = range.and_then(|value| value.to_str().ok()) {
+        request = request.header(RANGE, range);
+    }
+
+    let upstream = request.send().await.map_err(ProviderError::from)?;
+    let status = upstream.status();
+    if !status.is_success() && status.as_u16() != 416 {
+        return Err(ProviderError::UpstreamStatus(status.as_u16()).into());
+    }
+    let status_code = StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+
+    let mut builder = Response::builder().status(status_code);
+    for name in [CONTENT_TYPE, CONTENT_LENGTH, CONTENT_RANGE, ACCEPT_RANGES] {
+        if let Some(value) = upstream.headers().get(&name) {
+            builder = builder.header(name, value.clone());
+        }
+    }
+
+    Ok(builder.body(Body::from_stream(upstream.bytes_stream()))?)
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::{
+        Router,
+        body::{Bytes, to_bytes},
+        http::HeaderMap,
+        routing::get,
+    };
+
+    use super::*;
+
+    async fn mock_audio(headers: HeaderMap) -> Response {
+        let body = Bytes::from_static(b"0123456789");
+        if let Some(range) = headers.get(RANGE).and_then(|value| value.to_str().ok()) {
+            assert_eq!(range, "bytes=2-5");
+            return Response::builder()
+                .status(StatusCode::PARTIAL_CONTENT)
+                .header(CONTENT_TYPE, "audio/mpeg")
+                .header(CONTENT_LENGTH, "4")
+                .header(CONTENT_RANGE, "bytes 2-5/10")
+                .header(ACCEPT_RANGES, "bytes")
+                .body(Body::from(body.slice(2..6)))
+                .expect("partial response");
+        }
+
+        Response::builder()
+            .status(StatusCode::OK)
+            .header(CONTENT_TYPE, "audio/mpeg")
+            .header(CONTENT_LENGTH, "10")
+            .header(ACCEPT_RANGES, "bytes")
+            .body(Body::from(body))
+            .expect("full response")
+    }
+
+    async fn mock_unsatisfiable() -> Response {
+        Response::builder()
+            .status(StatusCode::RANGE_NOT_SATISFIABLE)
+            .header(CONTENT_RANGE, "bytes */10")
+            .body(Body::empty())
+            .expect("416 response")
+    }
+
+    async fn spawn_mock_audio_server() -> String {
+        let app = Router::new()
+            .route("/audio", get(mock_audio))
+            .route("/unsatisfiable", get(mock_unsatisfiable))
+            .route("/missing", get(|| async { StatusCode::NOT_FOUND }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind mock server");
+        let addr = listener.local_addr().expect("mock server addr");
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        format!("http://{addr}")
+    }
+
+    #[test]
+    fn retries_only_expired_stream_errors() {
+        assert!(is_retryable_stream_error(&StreamError::Provider(
+            ProviderError::HlsStreamExpired
+        )));
+
+        for err in [
+            StreamError::Provider(ProviderError::DrmProtected),
+            StreamError::Provider(ProviderError::UnsupportedStream("unknown".into())),
+            StreamError::Provider(ProviderError::UnsupportedHlsEncryption("AES-128".into())),
+            StreamError::Provider(ProviderError::UpstreamStatus(403)),
+            StreamError::Provider(ProviderError::UnsupportedPlatform(
+                "https://example.com".into(),
+            )),
+            StreamError::TrackNotFound(1),
+            StreamError::UnsupportedPlatform(2),
+        ] {
+            assert!(
+                !is_retryable_stream_error(&err),
+                "error must not trigger re-resolution: {err:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn progressive_proxy_forwards_full_and_range_responses() {
+        let base = spawn_mock_audio_server().await;
+        let client = Client::new();
+
+        let full = stream_progressive(&client, &format!("{base}/audio"), None)
+            .await
+            .expect("full response");
+        assert_eq!(full.status(), StatusCode::OK);
+        assert_eq!(
+            full.headers()
+                .get(CONTENT_TYPE)
+                .and_then(|value| value.to_str().ok()),
+            Some("audio/mpeg")
+        );
+        assert_eq!(
+            full.headers()
+                .get(CONTENT_LENGTH)
+                .and_then(|value| value.to_str().ok()),
+            Some("10")
+        );
+        assert_eq!(
+            full.headers()
+                .get(ACCEPT_RANGES)
+                .and_then(|value| value.to_str().ok()),
+            Some("bytes")
+        );
+        let body = to_bytes(full.into_body(), usize::MAX)
+            .await
+            .expect("full body");
+        assert_eq!(body.as_ref(), b"0123456789");
+
+        let range = HeaderValue::from_static("bytes=2-5");
+        let partial = stream_progressive(&client, &format!("{base}/audio"), Some(&range))
+            .await
+            .expect("partial response");
+        assert_eq!(partial.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(
+            partial
+                .headers()
+                .get(CONTENT_LENGTH)
+                .and_then(|value| value.to_str().ok()),
+            Some("4")
+        );
+        assert_eq!(
+            partial
+                .headers()
+                .get(CONTENT_RANGE)
+                .and_then(|value| value.to_str().ok()),
+            Some("bytes 2-5/10")
+        );
+        let body = to_bytes(partial.into_body(), usize::MAX)
+            .await
+            .expect("partial body");
+        assert_eq!(body.as_ref(), b"2345");
+    }
+
+    #[tokio::test]
+    async fn progressive_proxy_passes_through_unsatisfiable_range() {
+        let base = spawn_mock_audio_server().await;
+        let client = Client::new();
+
+        let response = stream_progressive(
+            &client,
+            &format!("{base}/unsatisfiable"),
+            Some(&HeaderValue::from_static("bytes=50-60")),
+        )
+        .await
+        .expect("416 passthrough");
+        assert_eq!(response.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+        assert_eq!(
+            response
+                .headers()
+                .get(CONTENT_RANGE)
+                .and_then(|value| value.to_str().ok()),
+            Some("bytes */10")
+        );
+    }
+
+    #[tokio::test]
+    async fn progressive_proxy_maps_upstream_error_status() {
+        let base = spawn_mock_audio_server().await;
+        let client = Client::new();
+
+        let err = match stream_progressive(&client, &format!("{base}/missing"), None).await {
+            Ok(_) => panic!("expected upstream error"),
+            Err(err) => err,
+        };
+        assert!(matches!(
+            err,
+            StreamError::Provider(ProviderError::UpstreamStatus(404))
+        ));
     }
 }

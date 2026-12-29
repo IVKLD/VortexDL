@@ -12,6 +12,7 @@ export interface AppNotification {
     type: NotificationType;
     dismissing?: boolean;
     shaking?: boolean;
+    expanded?: boolean;
 }
 
 @Injectable({
@@ -20,6 +21,7 @@ export interface AppNotification {
 export class NotificationService {
     private readonly _notifications = signal<AppNotification[]>([]);
     private readonly _timeouts = new Map<string, ReturnType<typeof setTimeout>>();
+    private readonly _durations = new Map<string, number>();
     private readonly MAX_NOTIFICATIONS = 5;
 
     public readonly notifications = this._notifications.asReadonly();
@@ -31,10 +33,7 @@ export class NotificationService {
         );
 
         if (existing) {
-            const existingTimeout = this._timeouts.get(existing.id);
-            if (existingTimeout) {
-                clearTimeout(existingTimeout);
-            }
+            this.clearDismissTimeout(existing.id);
 
             // Trigger shake
             this._notifications.update(prev =>
@@ -49,10 +48,10 @@ export class NotificationService {
             }, 500);
 
             if (duration > 0) {
-                const newTimeout = setTimeout(() => {
-                    this.dismiss(existing.id);
-                }, duration);
-                this._timeouts.set(existing.id, newTimeout);
+                this._durations.set(existing.id, duration);
+                if (!existing.expanded) {
+                    this.scheduleDismiss(existing.id, duration);
+                }
             }
             return;
         }
@@ -72,10 +71,24 @@ export class NotificationService {
         this._notifications.update(prev => [...prev, notification]);
 
         if (duration > 0) {
-            const timeout = setTimeout(() => {
-                this.dismiss(id);
-            }, duration);
-            this._timeouts.set(id, timeout);
+            this._durations.set(id, duration);
+            this.scheduleDismiss(id, duration);
+        }
+    }
+
+    private scheduleDismiss(id: string, duration: number) {
+        this.clearDismissTimeout(id);
+        const timeout = setTimeout(() => {
+            this.dismiss(id);
+        }, duration);
+        this._timeouts.set(id, timeout);
+    }
+
+    private clearDismissTimeout(id: string) {
+        const timeout = this._timeouts.get(id);
+        if (timeout) {
+            clearTimeout(timeout);
+            this._timeouts.delete(id);
         }
     }
 
@@ -91,12 +104,34 @@ export class NotificationService {
         this.show(message, NotificationType.Error, duration);
     }
 
-    public dismiss(id: string) {
-        const timeout = this._timeouts.get(id);
-        if (timeout) {
-            clearTimeout(timeout);
-            this._timeouts.delete(id);
+    /** Errors expand/collapse in place; other notifications are dismissed. */
+    public activate(id: string) {
+        const target = this._notifications().find(n => n.id === id);
+        if (!target || target.dismissing) {
+            return;
         }
+        if (target.type !== NotificationType.Error) {
+            this.dismiss(id);
+            return;
+        }
+
+        const expanded = !target.expanded;
+        this._notifications.update(prev =>
+            prev.map(n => n.id === id ? { ...n, expanded } : n)
+        );
+        if (expanded) {
+            this.clearDismissTimeout(id);
+        } else {
+            const duration = this._durations.get(id);
+            if (duration && duration > 0) {
+                this.scheduleDismiss(id, duration);
+            }
+        }
+    }
+
+    public dismiss(id: string) {
+        this.clearDismissTimeout(id);
+        this._durations.delete(id);
 
         this._notifications.update(prev =>
             prev.map(n => n.id === id ? { ...n, dismissing: true } : n)

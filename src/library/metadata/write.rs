@@ -38,7 +38,15 @@ pub fn save_track_info(args: SaveTrackArgs) -> Result<(), MetadataError> {
     let platform =
         SourcePlatform::detect_from_optional_url(args.source_url.map(|u| u.as_str())).as_str();
 
-    set_txxx(&mut tag, TAG_TRACK_ID, args.sc_id);
+    let source_id = if platform == "youtube" {
+        args.source_url
+            .and_then(|u| yt_audio_downloader::extract_video_id(u.as_str()).ok())
+            .unwrap_or_else(|| args.sc_id.to_string())
+    } else {
+        args.sc_id.to_string()
+    };
+
+    set_txxx(&mut tag, TAG_TRACK_ID, &source_id);
     set_txxx(&mut tag, TAG_PLATFORM, platform);
 
     if let Some(url) = args.artwork_url {

@@ -1,7 +1,14 @@
 import {HttpInterceptorFn} from '@angular/common/http';
 import {retry, timer} from 'rxjs';
+import {BACKGROUND_REQUEST} from './background-request';
+
+const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export const retryInterceptor: HttpInterceptorFn = (req, next) => {
+    if (!IDEMPOTENT_METHODS.has(req.method) || req.context.get(BACKGROUND_REQUEST)) {
+        return next(req);
+    }
+
     return next(req).pipe(
         retry({
             count: 2,

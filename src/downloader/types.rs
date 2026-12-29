@@ -70,6 +70,18 @@ impl From<DiscoveredTrack> for DownloadItem {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OperationProgress {
+    pub id: String,
+    pub label: String,
+    pub phase: String,
+    pub current: u64,
+    pub total: Option<u64>,
+    pub done: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ServerEvent {
     TrackUpdate {
@@ -80,6 +92,9 @@ pub enum ServerEvent {
     },
     SyncStarted {
         url: String,
+    },
+    OperationProgress {
+        operation: OperationProgress,
     },
     Error {
         message: String,

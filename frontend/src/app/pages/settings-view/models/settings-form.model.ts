@@ -2,7 +2,7 @@ export type SoundcloudSettings = {
     profileUrl: string;
     syncInterval: number;
     autoSync: boolean;
-    cachedClientId?: string;
+    cachedClientId?: string | null;
 }
 
 export type DownloadSettings = {
@@ -30,7 +30,6 @@ export type AdbDeviceSettings = {
 }
 
 export type AdbSettings = {
-    enabled: boolean;
     autoSync: boolean;
     devices: AdbDeviceSettings[];
 }
@@ -42,6 +41,17 @@ export type WebDavSettings = {
     password: string;
 }
 
+export type LibrarySyncSettings = {
+    enabled: boolean;
+    autoSync: boolean;
+    remoteUrl: string;
+    branch: string;
+    deviceName: string;
+    sshAuthMode: 'system' | 'app';
+    username: string;
+    password: string;
+}
+
 export type SettingsFormModel = {
     soundcloud: SoundcloudSettings;
     downloads: DownloadSettings;
@@ -49,4 +59,5 @@ export type SettingsFormModel = {
     network: NetworkSettings;
     adb: AdbSettings;
     webdav: WebDavSettings;
+    librarySync: LibrarySyncSettings;
 }

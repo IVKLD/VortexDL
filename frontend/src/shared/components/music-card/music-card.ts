@@ -4,7 +4,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 
 export interface MusicCardTrack {
-    id: number;
+    id: number | string;
     artist: string;
     title: string;
     artworkUrl?: string;

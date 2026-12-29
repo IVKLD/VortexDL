@@ -1,0 +1,48 @@
+<h2 mat-dialog-title>
+    <mat-icon [class.danger]="data.mode === 'mismatch'">
+        {{ data.mode === 'mismatch' ? 'gpp_maybe' : 'verified_user' }}
+    </mat-icon>
+    <span>{{ data.mode === 'mismatch' ? 'SSH Host Key Changed' : 'Verify SSH Server Fingerprint' }}</span>
+</h2>
+
+<mat-dialog-content>
+    @if (data.mode === 'mismatch') {
+        <p>
+            The key presented by <strong>{{ hostLabel }}</strong> does not match the fingerprint you trusted earlier.
+            This can happen after reinstalling or rotating keys on the server, but it can also indicate a
+            man-in-the-middle attack. Only replace the trusted key if you are sure the server key was changed.
+        </p>
+        <div class="fingerprint mismatch">
+            <span>Previously trusted</span>
+            <code>{{ data.expectedFingerprint || 'unknown' }}</code>
+            <span>Server now offers ({{ data.keyType }})</span>
+            <code>{{ data.fingerprint }}</code>
+        </div>
+    } @else {
+        <p>
+            This is the first connection to <strong>{{ hostLabel }}</strong>. Verify that this fingerprint matches the
+            server's SSH host key before trusting it.
+        </p>
+        <div class="fingerprint">
+            <span>Server host key ({{ data.keyType }})</span>
+            <code>{{ data.fingerprint }}</code>
+        </div>
+        <p>
+            On the server check it with
+            <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> (or the key matching
+            <code>{{ data.keyType }}</code>).
+        </p>
+        <p>
+            VortexDL remembers this fingerprint and verifies the server automatically on every connection. If the
+            server key changes later, sync is blocked until you confirm again.
+        </p>
+    }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+    <button mat-button mat-dialog-close type="button">Cancel</button>
+    <button mat-flat-button [mat-dialog-close]="true" type="button">
+        <mat-icon>{{ data.mode === 'mismatch' ? 'sync_problem' : 'verified_user' }}</mat-icon>
+        {{ data.mode === 'mismatch' ? 'Replace Trusted Key' : 'Trust and Remember' }}
+    </button>
+</mat-dialog-actions>

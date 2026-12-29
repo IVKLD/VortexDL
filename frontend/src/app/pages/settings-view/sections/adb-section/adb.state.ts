@@ -13,6 +13,7 @@ export class AdbState {
 
     public readonly connectedDevices = signal<string[]>([]);
     public readonly isRefreshing = signal(false);
+    public readonly refreshTrigger = signal(0);
 
     constructor() {
         this.refreshDevices();
@@ -28,6 +29,7 @@ export class AdbState {
 
     public refreshDevices() {
         this.isRefreshing.set(true);
+        this.refreshTrigger.update((count) => count + 1);
         this._api
             .getAdbDevices()
             .pipe(finalize(() => this.isRefreshing.set(false)))
@@ -46,7 +48,7 @@ export class AdbState {
             if (!current.some((d) => d.deviceId === id)) {
                 current.push({
                     deviceId: id,
-                    remoteMusicDir: '/storage/Music',
+                    remoteMusicDir: '',
                     enabled: false,
                 });
                 changed = true;

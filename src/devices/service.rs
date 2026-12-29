@@ -5,10 +5,14 @@ use crate::{
         adb,
         error::DeviceError,
         players,
-        storage::{StorageInfo, StorageType, get_device_storages},
-        sync,
+        storage::{StorageInfo, StorageType, device_dir_exists, get_device_storages},
+        sync::{self, PullSyncResult},
     },
-    library::LibraryService,
+    infra::EventBus,
+    library::{
+        LibraryService,
+        sync::{LibrarySyncService, SyncApplyRequest},
+    },
     settings::SettingsManager,
 };
 
@@ -16,11 +20,16 @@ use crate::{
 pub struct DeviceService {
     library: LibraryService,
     settings: SettingsManager,
+    events: EventBus,
 }
 
 impl DeviceService {
-    pub fn new(library: LibraryService, settings: SettingsManager) -> Self {
-        Self { library, settings }
+    pub fn new(library: LibraryService, settings: SettingsManager, events: EventBus) -> Self {
+        Self {
+            library,
+            settings,
+            events,
+        }
     }
 
     pub async fn list_devices(&self) -> Result<HashSet<String>, DeviceError> {
@@ -42,7 +51,10 @@ impl DeviceService {
 
         if let Some(custom_path) = configured_path
             && !custom_path.is_empty()
-            && !storages.iter().any(|s| s.path == custom_path)
+            && !storages
+                .iter()
+                .any(|s| s.path.eq_ignore_ascii_case(&custom_path))
+            && device_dir_exists(device, &custom_path).await
         {
             let is_sd = custom_path.contains("/storage/") && !custom_path.contains("/emulated/");
             storages.insert(
@@ -68,7 +80,31 @@ impl DeviceService {
         remote_dir: &str,
         force: bool,
     ) -> Result<(), DeviceError> {
-        sync::sync_device(device, remote_dir, self.library.clone(), force).await
+        sync::sync_device(
+            device,
+            remote_dir,
+            self.library.clone(),
+            force,
+            &self.events,
+        )
+        .await
+    }
+
+    pub async fn pull_from_device(
+        &self,
+        device: &str,
+        remote_dir: &str,
+        mirror: bool,
+    ) -> Result<PullSyncResult, DeviceError> {
+        sync::pull_from_device(
+            device,
+            remote_dir,
+            self.library.clone(),
+            self.settings.clone(),
+            mirror,
+            &self.events,
+        )
+        .await
     }
 
     pub async fn scan_device(&self, device: &str) -> Result<(), DeviceError> {
@@ -92,10 +128,10 @@ impl DeviceService {
     }
 
     pub async fn sync_configured_players(&self) -> Result<(), DeviceError> {
-        let settings = self.settings.read().await;
-        if !settings.adb.enabled {
-            return Err(DeviceError::AdbDisabled);
-        }
+        let adb_settings = {
+            let settings = self.settings.read().await;
+            settings.adb.clone()
+        };
 
         let devices = self.list_devices().await?;
         if devices.is_empty() {
@@ -103,11 +139,25 @@ impl DeviceService {
             return Ok(());
         }
 
+        let sync_service = LibrarySyncService::new(
+            self.library.clone(),
+            self.settings.clone(),
+            self.events.clone(),
+        );
         let mut synced_any = false;
         for id in &devices {
-            if let Some(cfg) = settings.adb.find_enabled_device(id) {
+            if let Some(cfg) = adb_settings.find_enabled_device(id) {
                 tracing::info!("Syncing with device: {} -> {}", id, cfg.remote_music_dir);
-                self.sync_device(id, &cfg.remote_music_dir, true).await?;
+                let outcome = sync_service
+                    .apply_adb(id, &cfg.remote_music_dir, &SyncApplyRequest::default())
+                    .await
+                    .map_err(|e| DeviceError::LibrarySyncFailed(e.to_string()))?;
+                if outcome.status == "conflicts" {
+                    tracing::warn!(
+                        "Library sync with {id} has {} conflict(s); resolve them in settings",
+                        outcome.conflicts.len()
+                    );
+                }
                 synced_any = true;
             } else {
                 tracing::warn!(
@@ -125,10 +175,19 @@ impl DeviceService {
     }
 
     pub async fn sync_connected(&self) {
-        sync::sync_connected(self.library.clone(), self.settings.clone()).await;
+        sync::sync_connected(
+            self.library.clone(),
+            self.settings.clone(),
+            self.events.clone(),
+        )
+        .await;
     }
 
     pub fn init_tracker(&self) {
-        sync::init_device_tracker(self.library.clone(), self.settings.clone());
+        sync::init_device_tracker(
+            self.library.clone(),
+            self.settings.clone(),
+            self.events.clone(),
+        );
     }
 }

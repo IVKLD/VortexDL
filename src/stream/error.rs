@@ -16,6 +16,9 @@ pub enum StreamError {
     #[error("Unsupported or local music platform for track ID: {0}")]
     UnsupportedPlatform(i64),
 
+    #[error("Waveform is not available for track ID: {0}")]
+    WaveformUnavailable(i64),
+
     #[error(transparent)]
     Provider(#[from] ProviderError),
 

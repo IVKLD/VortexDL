@@ -1,6 +1,7 @@
 import {
   Component,
   DestroyRef,
+  effect,
   inject,
   input,
   output,
@@ -10,13 +11,26 @@ import { MatIcon } from "@angular/material/icon";
 import { MatIconButton } from "@angular/material/button";
 import { MatSlideToggle } from "@angular/material/slide-toggle";
 import { MatFormField, MatLabel } from "@angular/material/form-field";
+import { MatInput } from "@angular/material/input";
 import { MatOption, MatSelect } from "@angular/material/select";
-import { FieldTree, FormField, submit } from "@angular/forms/signals";
+import { MatProgressBar } from "@angular/material/progress-bar";
+import { FieldTree, FormField } from "@angular/forms/signals";
+import { SettingsState } from "@app/pages/settings-view/settings.state";
 import { AdbDeviceSettings } from "@app/pages/settings-view/models/settings-form.model";
 import { StorageInfo } from "@app/pages/settings-view/models/adb-storage.model";
 import { SettingsService } from "@app/pages/settings-view/settings.service";
+import { NotificationService } from "@app/services/notification.service";
+import {
+  DownloadTrackingService,
+  OperationProgress,
+} from "@app/services/download-tracking.service";
+import {
+  LibrarySyncService,
+  type Resolution,
+} from "@app/services/library-sync.service";
+import { MusicTracksViewState } from "@app/pages/music-tracks-view/music-tracks-view.state";
 import { AsyncPipe } from "@angular/common";
-import { finalize, Observable, shareReplay, switchMap } from "rxjs";
+import { finalize, firstValueFrom, Observable, of, shareReplay } from "rxjs";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { StatusBadgeComponent } from "@shared/components/status-badge/status-badge.component";
 import { EmptyPaneComponent } from "@shared/components/empty-pane/empty-pane";
@@ -29,9 +43,11 @@ import { EmptyPaneComponent } from "@shared/components/empty-pane/empty-pane";
     MatSlideToggle,
     MatFormField,
     MatLabel,
+    MatInput,
     FormField,
     MatSelect,
     MatOption,
+    MatProgressBar,
     AsyncPipe,
     StatusBadgeComponent,
     EmptyPaneComponent,
@@ -41,17 +57,40 @@ import { EmptyPaneComponent } from "@shared/components/empty-pane/empty-pane";
 })
 export class AdbDeviceListComponent {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly _settingsState = inject(SettingsState);
 
   private readonly settingsService = inject(SettingsService);
+  private readonly librarySyncService = inject(LibrarySyncService);
+  private readonly notification = inject(NotificationService);
+  private readonly tracksState = inject(MusicTracksViewState);
+  private readonly tracking = inject(DownloadTrackingService);
   public readonly form = input.required<FieldTree<AdbDeviceSettings[]>>();
   public readonly connectedDevices = input<string[]>([]);
+  public readonly refreshTrigger = input(0);
   private readonly _storagesCache = new Map<
     string,
     Observable<StorageInfo[]>
   >();
+  private readonly _emptyStorages$ = of<StorageInfo[]>([]);
+  private _lastRefreshTrigger = -1;
 
   protected readonly syncingDevices = signal<Set<string>>(new Set());
   public readonly remove = output<number>();
+
+  constructor() {
+    effect(() => {
+      const connectedIds = new Set(this.connectedDevices());
+      const refreshTrigger = this.refreshTrigger();
+      const clearAll = refreshTrigger !== this._lastRefreshTrigger;
+      this._lastRefreshTrigger = refreshTrigger;
+
+      for (const deviceId of [...this._storagesCache.keys()]) {
+        if (clearAll || !connectedIds.has(deviceId)) {
+          this._storagesCache.delete(deviceId);
+        }
+      }
+    });
+  }
 
   private toggleSyncing(deviceId: string, isSyncing: boolean) {
     this.syncingDevices.update((set) => {
@@ -66,6 +105,11 @@ export class AdbDeviceListComponent {
   }
 
   protected getDeviceStorages(deviceId: string): Observable<StorageInfo[]> {
+    if (!this.isDeviceConnected(deviceId)) {
+      this._storagesCache.delete(deviceId);
+      return this._emptyStorages$;
+    }
+
     let obs = this._storagesCache.get(deviceId);
     if (!obs) {
       obs = this.settingsService
@@ -81,26 +125,113 @@ export class AdbDeviceListComponent {
   }
 
   protected isSyncing(deviceId: string): boolean {
-    return this.syncingDevices().has(deviceId);
+    return (
+      this.syncingDevices().has(deviceId) ||
+      this.getDeviceOperation(deviceId)?.done === false
+    );
   }
 
-  protected syncDevice(deviceId: string) {
+  protected getDeviceOperation(deviceId: string): OperationProgress | undefined {
+    const pullOp = this.tracking.getOperation(`adb-pull:${deviceId}`);
+    if (pullOp && !pullOp.done) return pullOp;
+    const syncOp = this.tracking.getOperation(`adb-sync:${deviceId}`);
+    if (syncOp && !syncOp.done) return syncOp;
+    return pullOp ?? syncOp;
+  }
+
+  protected operationPercent(op: OperationProgress): number {
+    if (!op.total || op.total <= 0) return 0;
+    return Math.min(100, Math.round((op.current / op.total) * 100));
+  }
+
+  protected async syncDevice(deviceId: string) {
+    if (this.isSyncing(deviceId)) {
+      return;
+    }
+
+    this.toggleSyncing(deviceId, true);
+
+    try {
+      const plan = await firstValueFrom(
+        this.librarySyncService.planDeviceSync(deviceId),
+      );
+      let resolutions: Record<string, Resolution> = {};
+
+      if (plan.conflicts.length > 0) {
+        const chosen = await this.librarySyncService.resolveConflicts(
+          plan.conflicts,
+          plan.peerName || deviceId,
+        );
+        if (!chosen) {
+          return;
+        }
+        resolutions = chosen;
+      }
+
+      const outcome = await firstValueFrom(
+        this.librarySyncService.applyDeviceSync(deviceId, { resolutions }),
+      );
+
+      if (outcome.status === "conflicts") {
+        this.notification.error(
+          outcome.message ||
+            `Sync completed with ${outcome.conflicts.length} unresolved conflict(s)`,
+        );
+        return;
+      }
+
+      this.notification.success(
+        outcome.message || `Device ${deviceId} synced successfully`,
+      );
+      this.tracksState
+        .refresh()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe();
+    } catch (err) {
+      console.error(`Failed to sync device ${deviceId}:`, err);
+    } finally {
+      this.toggleSyncing(deviceId, false);
+    }
+  }
+
+  protected pullFromDevice(deviceId: string, mirror: boolean) {
+    if (
+      mirror &&
+      !window.confirm(
+        `Replace local library with tracks from ${deviceId}?\nLocal tracks not present on the player will be permanently deleted.`,
+      )
+    ) {
+      return;
+    }
+
     this.toggleSyncing(deviceId, true);
 
     this.settingsService
-      .syncDevice(deviceId)
+      .pullFromDevice(deviceId, mirror)
       .pipe(
-        switchMap(() => this.settingsService.scanDevice(deviceId)),
         finalize(() => this.toggleSyncing(deviceId, false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        error: (err) =>
-          console.error(`Failed to sync/scan device ${deviceId}:`, err),
+        next: (res) => {
+          const msg = mirror
+            ? `Mirrored from ${deviceId}: ${res.pulled} imported, ${res.deleted} deleted`
+            : `Imported ${res.pulled} tracks from ${deviceId}`;
+          if (res.failed > 0) {
+            this.notification.error(`${msg} (${res.failed} failed)`);
+          } else {
+            this.notification.success(msg);
+          }
+          this.tracksState.refresh().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+        },
+        error: (err) => {
+          console.error(`Failed to pull from device ${deviceId}:`, err);
+          this.notification.error(`Failed to import from ${deviceId}`);
+        },
       });
   }
 
-  protected triggerSave<T>(field: FieldTree<T>) {
-    submit(field);
+  protected triggerSave() {
+    this._settingsState.saveSettings();
   }
 }

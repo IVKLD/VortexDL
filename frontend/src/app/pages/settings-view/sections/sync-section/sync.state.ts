@@ -3,7 +3,7 @@ import { form } from '@angular/forms/signals';
 import { SettingsService } from '../../settings.service';
 import { SettingsState } from '../../settings.state';
 import { SyncAction, SyncProviderPayload, SyncProviderType } from '../../models/sync.model';
-import { finalize } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { localPathSchema, restoreUrlSchema } from './sync.schema';
 
 @Injectable()
@@ -16,9 +16,11 @@ export class SyncState {
     public readonly selectedProvider = signal<SyncProviderType>(SyncProviderType.WebDav);
     public readonly localPath = signal<string>('');
     public readonly restoreUrl = signal<string>('');
+    public readonly restoreToken = signal<string>('');
 
     public readonly localPathForm = form(this.localPath, localPathSchema);
     public readonly restoreUrlForm = form(this.restoreUrl, restoreUrlSchema);
+    public readonly restoreTokenForm = form(this.restoreToken);
 
     public readonly canExport = computed(() => {
         if (this.isExporting() || this.isImporting()) return false;
@@ -33,12 +35,20 @@ export class SyncState {
 
     private isCurrentProviderValid(): boolean {
         switch (this.selectedProvider()) {
-            case SyncProviderType.WebDav:
-                return this._settingsState.settingsForm.webdav().valid();
+            case SyncProviderType.WebDav: {
+                const webdav = this._settingsState.settingsForm.webdav;
+                const val = webdav().value();
+                return (
+                    webdav().valid() &&
+                    val.baseUrl.trim().length > 0 &&
+                    val.username.trim().length > 0 &&
+                    val.password.trim().length > 0
+                );
+            }
             case SyncProviderType.Local:
-                return this.localPathForm().valid();
+                return this.localPathForm().valid() && this.localPath().trim().length > 0;
             case SyncProviderType.Url:
-                return this.restoreUrlForm().valid();
+                return this.restoreUrlForm().valid() && this.restoreUrl().trim().length > 0;
         }
     }
 
@@ -48,8 +58,8 @@ export class SyncState {
                 const f = this._settingsState.settingsForm.webdav;
                 return {
                     webDav: {
-                        baseUrl: f.baseUrl().value(),
-                        remoteDir: f.remoteDir().value(),
+                        baseUrl: f.baseUrl().value().trim(),
+                        remoteDir: f.remoteDir().value().trim(),
                         username: f.username().value(),
                         password: f.password().value(),
                     },
@@ -61,37 +71,59 @@ export class SyncState {
                         path: this.localPath().trim(),
                     },
                 };
-            case SyncProviderType.Url:
+            case SyncProviderType.Url: {
+                const token = this.restoreToken().trim();
                 return {
                     url: {
                         url: this.restoreUrl().trim(),
+                        ...(token ? { token } : {}),
                     },
                 };
+            }
         }
     }
 
-    public exportBackup() {
-        if (this.selectedProvider() === SyncProviderType.Url) return;
+    public async exportBackup(): Promise<void> {
+        if (!this.canExport()) return;
         const payload = this.getProviderPayload();
         if (!payload) return;
 
         this.isExporting.set(true);
-        this._api
-            .syncBackup(SyncAction.Export, payload)
-            .pipe(finalize(() => this.isExporting.set(false)))
-            .subscribe();
+        try {
+            await this._settingsState.runExternalSync(async () => {
+                try {
+                    await firstValueFrom(this._api.syncBackup(SyncAction.Export, payload));
+                } catch {
+                    // Error notification is shown by syncBackup; never rethrow into click handlers.
+                }
+            });
+        } catch {
+            // Ignore unexpected failures so click handlers never surface unhandled rejections.
+        } finally {
+            this.isExporting.set(false);
+        }
     }
 
-    public importBackup() {
+    public async importBackup(): Promise<void> {
+        if (!this.canImport()) return;
         const payload = this.getProviderPayload();
         if (!payload) return;
 
         this.isImporting.set(true);
-        this._api
-            .syncBackup(SyncAction.Import, payload)
-            .pipe(finalize(() => this.isImporting.set(false)))
-            .subscribe({
-                next: () => this._settingsState.loadSettings(),
+        try {
+            await this._settingsState.runExternalSync(async () => {
+                try {
+                    await firstValueFrom(this._api.syncBackup(SyncAction.Import, payload));
+                    // Reload settings inside the same auto-save pause so we never overwrite the import.
+                    await this._settingsState.loadSettings(true);
+                } catch {
+                    // Error notification is shown by syncBackup; never rethrow into click handlers.
+                }
             });
+        } catch {
+            // Ignore unexpected failures so click handlers never surface unhandled rejections.
+        } finally {
+            this.isImporting.set(false);
+        }
     }
 }

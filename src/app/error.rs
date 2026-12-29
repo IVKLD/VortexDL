@@ -6,6 +6,7 @@ use crate::{
     cli::CliError,
     devices::DeviceError,
     infra::{DbError, DbInitError},
+    library::sync::LibrarySyncError,
     providers::ProviderError,
 };
 
@@ -25,6 +26,9 @@ pub enum AppError {
 
     #[error(transparent)]
     Device(#[from] DeviceError),
+
+    #[error(transparent)]
+    LibrarySync(#[from] LibrarySyncError),
 
     #[error("Filesystem watcher error: {0}")]
     Watcher(#[from] notify::Error),

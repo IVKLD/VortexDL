@@ -5,18 +5,20 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
 }
 
 .card {
   display: flex;
   flex-direction: column;
-  background: var(--vortex-device-bg);
-  border: 1px solid var(--vortex-device-border);
-  border-radius: 12px;
-  padding: 16px;
+  background: transparent;
+  border-radius: 0;
+  padding: 14px 0;
   gap: 14px;
-  transition: all 0.2s ease-in-out;
+  transition: opacity 0.2s ease-in-out;
+
+  & + .card {
+    border-top: 1px solid var(--vortex-divider);
+  }
 
   &.disabled {
     opacity: 0.55;
@@ -76,5 +78,42 @@
 
   mat-form-field {
     width: 100%;
+  }
+
+  .device-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: var(--vortex-text-secondary);
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+
+      small {
+        flex-shrink: 0;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
+    &.error .progress-meta {
+      color: var(--vortex-error, #f44336);
+    }
+
+    &.done .progress-meta {
+      color: var(--vortex-success, #4caf50);
+    }
+
+    .progress-slot {
+      height: 4px;
+    }
+
+    mat-progress-bar {
+      height: 4px;
+      border-radius: 4px;
+    }
   }
 }

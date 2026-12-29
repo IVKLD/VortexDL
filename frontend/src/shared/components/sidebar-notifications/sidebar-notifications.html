@@ -2,11 +2,13 @@
 <div class="notification-item" [class]="notification.type"
      [class.dismissing]="notification.dismissing"
      [class.shake]="notification.shaking"
+     [class.expanded]="notification.expanded"
      role="button"
      tabindex="0"
-     (click)="service.dismiss(notification.id)"
-     (keydown.enter)="service.dismiss(notification.id)"
-     (keydown.space)="service.dismiss(notification.id)">
+     [attr.aria-expanded]="notification.type === 'error' ? !!notification.expanded : null"
+     (click)="service.activate(notification.id)"
+     (keydown.enter)="service.activate(notification.id)"
+     (keydown.space)="service.activate(notification.id)">
     <mat-icon>
         @switch (notification.type) {
             @case ('success') { check_circle }
@@ -15,5 +17,14 @@
         }
     </mat-icon>
     <span class="message">{{ notification.message }}</span>
+    @if (notification.type === 'error') {
+        <button type="button"
+                class="close-button"
+                aria-label="Dismiss notification"
+                (click)="$event.stopPropagation(); service.dismiss(notification.id)"
+                (keydown)="$event.stopPropagation()">
+            <mat-icon>close</mat-icon>
+        </button>
+    }
 </div>
 }

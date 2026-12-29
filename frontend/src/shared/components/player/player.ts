@@ -5,6 +5,7 @@ import { TrackActionsService } from '@app/services/track-actions.service';
 import { PlayerControlsComponent } from './components/player-controls/player-controls.component';
 import { PlayerInfoComponent } from './components/player-info/player-info.component';
 import { PlayerVolumeComponent } from './components/player-volume/player-volume.component';
+import { PlayerWaveformComponent } from './components/player-waveform/player-waveform.component';
 import { TrackActions } from './components/track-actions/track-actions';
 
 @Component({
@@ -13,7 +14,8 @@ import { TrackActions } from './components/track-actions/track-actions';
         PlayerInfoComponent,
         PlayerControlsComponent,
         TrackActions,
-        PlayerVolumeComponent
+        PlayerVolumeComponent,
+        PlayerWaveformComponent
     ],
     templateUrl: './player.html',
     styleUrl: './player.scss',

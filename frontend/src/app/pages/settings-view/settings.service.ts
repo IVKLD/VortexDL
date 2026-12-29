@@ -9,6 +9,7 @@ import { ProxyTestResultRdo } from './models/proxy-test.rdo';
 import { withNotification } from '@shared/utils/notification.utils';
 import { StorageInfo } from './models/adb-storage.model';
 import { SyncAction, SyncProviderPayload, SyncSnapshotResponse } from './models/sync.model';
+import type { SyncOutcomeDto } from '@app/services/library-sync.service';
 
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
@@ -21,7 +22,7 @@ export class SettingsService {
 
     public updateSettings(userSettings: UserSettingsDto) {
         return this._http.post('/settings', userSettings).pipe(
-            withNotification(this._notification, 'Settings updated', 'Failed to update settings')
+            withNotification(this._notification, null, 'Failed to update settings')
         );
     }
 
@@ -34,12 +35,19 @@ export class SettingsService {
     }
 
     public syncDevice(deviceId: string) {
-        return this._http.post(`/devices/${deviceId}/sync`, {}).pipe(
+        return this._http.post<SyncOutcomeDto>(`/devices/${deviceId}/sync/apply`, { resolutions: {} }).pipe(
             withNotification(
                 this._notification,
-                `Device ${deviceId} synced successfully`,
+                null,
                 `Failed to sync device ${deviceId}`
             )
+        );
+    }
+
+    public pullFromDevice(deviceId: string, mirror: boolean) {
+        return this._http.post<{ pulled: number; deleted: number; failed: number }>(
+            `/devices/${deviceId}/pull`,
+            { mirror }
         );
     }
 
@@ -63,7 +71,7 @@ export class SettingsService {
         }).pipe(
             withNotification(
                 this._notification,
-                `Database snapshot ${actionLabel} successfully`,
+                `Configuration snapshot ${actionLabel} successfully`,
                 `Failed to ${failActionLabel} backup`
             )
         );

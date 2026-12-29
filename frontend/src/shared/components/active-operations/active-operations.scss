@@ -1,0 +1,140 @@
+:host {
+  padding: 0.85rem 1rem;
+  backdrop-filter: blur(10px);
+  border-radius: 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  span {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    opacity: 0.7;
+  }
+
+  mark {
+    background: var(--mat-sys-primary);
+    color: var(--mat-sys-on-primary);
+    padding: 2px 9px;
+    border-radius: 20px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    min-width: 2.4ch;
+    text-align: center;
+  }
+}
+
+.ops-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-right: 2px;
+}
+
+.op-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: 44px;
+
+  > mat-icon {
+    color: var(--mat-sys-primary);
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+
+  &.done > mat-icon {
+    color: var(--vortex-success, #4caf50);
+  }
+
+  &.error > mat-icon {
+    color: var(--vortex-error, #f44336);
+  }
+}
+
+.op-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.op-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+
+  strong {
+    font-size: 0.82rem;
+    font-weight: 600;
+    flex: 1;
+    min-width: 0;
+  }
+
+  small {
+    font-size: 0.72rem;
+    opacity: 0.75;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-width: 5.5ch;
+    text-align: right;
+
+    &.hidden {
+      visibility: hidden;
+    }
+  }
+}
+
+.op-phase {
+  font-size: 0.72rem;
+  opacity: 0.7;
+}
+
+.progress-slot {
+  height: 4px;
+  margin-top: 2px;
+
+  mat-progress-bar {
+    height: 4px;
+    border-radius: 4px;
+  }
+}
+
+.dismiss-slot {
+  width: 24px;
+  flex-shrink: 0;
+}
+
+.dismiss-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  flex-shrink: 0;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+}

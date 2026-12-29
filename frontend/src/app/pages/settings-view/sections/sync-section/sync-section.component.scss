@@ -5,15 +5,27 @@
   max-width: 220px;
 }
 
-.actions-row {
+.backup-progress {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--vortex-text-secondary);
 
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
+  &.error {
+    color: var(--vortex-error, #f44336);
+  }
+
+  &.done {
+    color: var(--vortex-success, #4caf50);
+  }
+
+  .progress-slot {
+    height: 4px;
+  }
+
+  mat-progress-bar {
+    height: 4px;
+    border-radius: 4px;
   }
 }

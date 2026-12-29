@@ -32,6 +32,10 @@ pub enum ErrorCode {
     NotFound,
     TrackNotFound,
 
+    DrmProtected,
+    UnsupportedStream,
+    UnsupportedEncryption,
+
     Conflict,
     AlreadyProcessing,
 }
@@ -174,6 +178,9 @@ impl From<ProviderError> for ApiError {
             ProviderError::UnsupportedPlatform(url) => Self::bad_request(format!(
                 "Unsupported music URL: '{url}'. Supported platforms: SoundCloud and YouTube."
             )),
+            ProviderError::NotAPlaylist(url) => {
+                Self::bad_request(format!("URL is not a playlist: '{url}'"))
+            }
             ProviderError::EmptyHlsPlaylist
             | ProviderError::HlsStreamExpired
             | ProviderError::NoFallbackProxies
@@ -183,6 +190,21 @@ impl From<ProviderError> for ApiError {
                 StatusCode::BAD_GATEWAY,
                 ErrorCode::NetworkError,
                 err.to_string(),
+            ),
+            e @ ProviderError::DrmProtected => Self::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                ErrorCode::DrmProtected,
+                e.to_string(),
+            ),
+            e @ ProviderError::UnsupportedStream(_) => Self::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                ErrorCode::UnsupportedStream,
+                e.to_string(),
+            ),
+            e @ ProviderError::UnsupportedHlsEncryption(_) => Self::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                ErrorCode::UnsupportedEncryption,
+                e.to_string(),
             ),
             ProviderError::AudioVerify(e) => Self::new(
                 StatusCode::BAD_GATEWAY,
@@ -234,7 +256,8 @@ impl From<DeviceError> for ApiError {
             | DeviceError::AdbInvalidUtf8(_)
             | DeviceError::AdbInvalidLength { .. }
             | DeviceError::FinalizeFailed { .. }
-            | DeviceError::PushFailed { .. } => Self::new(
+            | DeviceError::PushFailed { .. }
+            | DeviceError::LibrarySyncFailed(_) => Self::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorCode::DeviceError,
                 err.to_string(),
@@ -258,6 +281,7 @@ impl From<BackupError> for ApiError {
             BackupError::Network(e) => e.into(),
             BackupError::FileSystem(e) => e.into(),
             BackupError::Database(e) => e.into(),
+            BackupError::Settings(e) => e.into(),
             BackupError::Serialization(e) => Self::bad_request(e.to_string()),
             BackupError::InvalidExtension | BackupError::PathTraversal => {
                 Self::bad_request(err.to_string())
@@ -280,6 +304,9 @@ impl From<StreamError> for ApiError {
             StreamError::UnsupportedPlatform(id) => Self::bad_request(format!(
                 "Unsupported or local music platform for track ID: {id}"
             )),
+            StreamError::WaveformUnavailable(id) => {
+                Self::not_found(format!("Waveform is not available for track ID: {id}"))
+            }
             StreamError::Provider(e) => e.into(),
             StreamError::Http(e) => e.into(),
             StreamError::Io(e) => e.into(),
@@ -324,5 +351,88 @@ impl From<SettingsError> for ApiError {
 impl From<Infallible> for ApiError {
     fn from(err: Infallible) -> Self {
         match err {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::{body::to_bytes, http::StatusCode, response::IntoResponse};
+
+    use super::{ApiError, ErrorCode, ProviderError};
+
+    #[test]
+    fn maps_drm_provider_error_to_422_with_code() {
+        let err: ApiError = ProviderError::DrmProtected.into();
+        assert_eq!(err.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(err.code, ErrorCode::DrmProtected);
+        assert!(err.message.contains("DRM-protected"));
+        assert_eq!(
+            serde_json::to_string(&err.code).expect("code json"),
+            "\"DRM_PROTECTED\""
+        );
+    }
+
+    #[test]
+    fn maps_unsupported_provider_errors_to_422_with_distinct_codes() {
+        let unsupported_stream: ApiError =
+            ProviderError::UnsupportedStream("dash".to_string()).into();
+        assert_eq!(unsupported_stream.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(unsupported_stream.code, ErrorCode::UnsupportedStream);
+        assert!(unsupported_stream.message.contains("dash"));
+        assert_eq!(
+            serde_json::to_string(&unsupported_stream.code).expect("code json"),
+            "\"UNSUPPORTED_STREAM\""
+        );
+
+        let unsupported_encryption: ApiError =
+            ProviderError::UnsupportedHlsEncryption("AES-128".to_string()).into();
+        assert_eq!(
+            unsupported_encryption.status,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        assert_eq!(
+            unsupported_encryption.code,
+            ErrorCode::UnsupportedEncryption
+        );
+        assert!(unsupported_encryption.message.contains("AES-128"));
+        assert_eq!(
+            serde_json::to_string(&unsupported_encryption.code).expect("code json"),
+            "\"UNSUPPORTED_ENCRYPTION\""
+        );
+    }
+
+    #[tokio::test]
+    async fn unsupported_encryption_response_contains_json_error_and_code() {
+        let response =
+            ProviderError::UnsupportedHlsEncryption("AES-128".to_string()).into_response();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        let body = to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body bytes");
+        let json: serde_json::Value = serde_json::from_slice(&body).expect("json body");
+        assert_eq!(json["code"], "UNSUPPORTED_ENCRYPTION");
+        assert!(
+            json["error"]
+                .as_str()
+                .is_some_and(|message| message.contains("AES-128"))
+        );
+    }
+
+    #[tokio::test]
+    async fn drm_provider_error_response_contains_json_error_and_code() {
+        let response = ProviderError::DrmProtected.into_response();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        let body = to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body bytes");
+        let json: serde_json::Value = serde_json::from_slice(&body).expect("json body");
+        assert_eq!(json["code"], "DRM_PROTECTED");
+        assert!(
+            json["error"]
+                .as_str()
+                .is_some_and(|message| message.contains("DRM-protected"))
+        );
     }
 }

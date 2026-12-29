@@ -9,12 +9,16 @@ export abstract class FieldTesterState {
         if (!this.canTest(field)) return;
 
         this.isTesting.set(true);
-        testFn(field().value())
+        testFn(field().value().trim())
             .pipe(finalize(() => this.isTesting.set(false)))
-            .subscribe();
+            .subscribe({
+                // Error notification is emitted by the testing service.
+                error: () => {},
+            });
     }
 
     public canTest(field: FieldTree<string>): boolean {
-        return !this.isTesting() && field().valid();
+        const value = field().value();
+        return !this.isTesting() && value.trim().length > 0 && field().valid();
     }
 }

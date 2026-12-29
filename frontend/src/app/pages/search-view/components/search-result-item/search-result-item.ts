@@ -35,5 +35,6 @@ export class SearchResultItemComponent {
 
     readonly playTrack = output<SearchTrackItemRdo>();
     readonly downloadTrack = output<SearchTrackItemRdo>();
+    readonly downloadDirect = output<SearchTrackItemRdo>();
     readonly deleteTrack = output<SearchTrackItemRdo>();
 }

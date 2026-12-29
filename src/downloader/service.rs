@@ -240,7 +240,11 @@ impl DownloadService {
     }
 
     async fn finalize_sync(&self) -> Result<(), DownloadError> {
-        let device_service = DeviceService::new(self.library.clone(), self.settings.clone());
+        let device_service = DeviceService::new(
+            self.library.clone(),
+            self.settings.clone(),
+            self.queue.events().clone(),
+        );
         device_service.sync_connected().await;
         self.worker.soundcloud.sync_client_id().await?;
         Ok(())

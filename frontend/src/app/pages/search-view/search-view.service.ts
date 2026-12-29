@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { SearchRdo } from './models/search-view.model';
+import { PlaylistDetails, PlaylistSearchRdo, SearchRdo } from './models/search-view.model';
 
 @Injectable({ providedIn: 'root' })
 export class SearchViewService {
@@ -18,5 +18,15 @@ export class SearchViewService {
         if (provider) params['provider'] = provider;
         if (duration && duration !== 'any') params['duration'] = duration;
         return this._http.get<SearchRdo>('/search/tracks', { params });
+    }
+
+    public searchPlaylists(query: string, limit = 20, offset = 0): Observable<PlaylistSearchRdo> {
+        return this._http.get<PlaylistSearchRdo>('/search/playlists', {
+            params: { query, limit, offset },
+        });
+    }
+
+    public resolvePlaylist(url: string): Observable<PlaylistDetails> {
+        return this._http.post<PlaylistDetails>('/playlists/resolve', { url });
     }
 }

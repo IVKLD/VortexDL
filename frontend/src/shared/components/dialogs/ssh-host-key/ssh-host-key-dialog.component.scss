@@ -1,0 +1,64 @@
+:host {
+    display: flex;
+    flex-direction: column;
+}
+
+h2 mat-icon.danger {
+    color: var(--vortex-error);
+}
+
+mat-dialog-content {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+
+    p {
+        margin: 0;
+        font-size: 0.88rem;
+        line-height: 1.5;
+        color: var(--vortex-text-secondary);
+
+        strong {
+            color: var(--vortex-text-primary);
+        }
+
+        code {
+            padding: 1px 5px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--vortex-text-primary);
+            font-size: 0.78rem;
+            overflow-wrap: anywhere;
+        }
+    }
+}
+
+.fingerprint {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--mat-sys-surface-container);
+    border: 1px solid var(--mat-sys-outline-variant);
+
+    &.mismatch {
+        border-color: var(--vortex-error-border);
+        background: var(--vortex-error-bg);
+    }
+
+    span {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--vortex-text-secondary);
+    }
+
+    code {
+        font-family: monospace;
+        font-size: 0.84rem;
+        color: var(--vortex-text-primary);
+        overflow-wrap: anywhere;
+        user-select: all;
+    }
+}

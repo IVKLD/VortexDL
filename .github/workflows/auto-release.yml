@@ -1,0 +1,64 @@
+name: Auto Release
+
+on:
+  push:
+    branches: [ "main" ]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-release-main
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: "${{ !startsWith(github.event.head_commit.message, 'chore: release v') }}"
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.bump.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Bump patch version, commit and tag
+        id: bump
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          CURRENT_VERSION=$(grep '^version = ' Cargo.toml | head -n 1 | cut -d '"' -f 2)
+          IFS='.' read -r major minor patch <<< "$CURRENT_VERSION"
+          VERSION="$major.$minor.$((patch + 1))"
+          TAG="v$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          sed -i "s/^version = \"$CURRENT_VERSION\"/version = \"$VERSION\"/" Cargo.toml
+          sed -i "0,/\"version\": \"$CURRENT_VERSION\"/s//\"version\": \"$VERSION\"/" frontend/package.json
+          awk -v old="$CURRENT_VERSION" -v new="$VERSION" '
+            /^\[\[package\]\]/ { in_pkg = 0 }
+            /^name = "vortex-dl"$/ { in_pkg = 1 }
+            in_pkg && $0 == "version = \"" old "\"" { sub(old, new); in_pkg = 0 }
+            { print }
+          ' Cargo.lock > Cargo.lock.tmp
+          mv Cargo.lock.tmp Cargo.lock
+
+          git add Cargo.toml Cargo.lock frontend/package.json
+          git commit -m "chore: release v$VERSION"
+          git fetch origin main
+          git rebase origin/main
+          git tag -a "$TAG" -m "Release v$VERSION"
+          git push --atomic origin HEAD:main "refs/tags/$TAG"
+
+  release:
+    needs: prepare
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
+    secrets: inherit

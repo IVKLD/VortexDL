@@ -93,6 +93,28 @@ impl SearchTrackItem {
             genre: track.genre,
         }
     }
+
+    pub fn from_discovered_track(track: domain::DiscoveredTrack) -> Self {
+        let domain::DiscoveredTrack {
+            id,
+            title,
+            artist,
+            artwork_url,
+            permalink_url,
+            duration_ms,
+        } = track;
+
+        Self {
+            id,
+            title,
+            artist,
+            artwork_url: artwork_url.map(|url| url.to_string()),
+            duration: duration_ms.map(|ms| ms as i64),
+            playback_count: None,
+            permalink_url: permalink_url.map(|url| url.to_string()),
+            genre: None,
+        }
+    }
 }
 
 #[derive(Debug, Serialize, ToSchema)]

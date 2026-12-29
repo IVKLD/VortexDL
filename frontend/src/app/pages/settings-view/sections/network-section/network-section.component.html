@@ -19,7 +19,7 @@
             <input [formField]="form().proxyUrl" matInput placeholder="socks5://127.0.0.1:1080">
 
             @if (form().proxyUrl().invalid()) {
-            <mat-error>{{ form().proxyUrl().errors()[0]?.message }}</mat-error>
+            <mat-error>{{ form().proxyUrl().errors()[0]?.message || 'Invalid value' }}</mat-error>
             }
         </mat-form-field>
 

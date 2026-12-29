@@ -28,6 +28,9 @@ pub enum ProviderError {
     #[error("Unsupported music URL: '{0}'. Supported platforms: SoundCloud and YouTube.")]
     UnsupportedPlatform(String),
 
+    #[error("URL is not a playlist: '{0}'")]
+    NotAPlaylist(String),
+
     #[error("HTTP error: {0}")]
     Http(#[from] axum::http::Error),
 
@@ -36,6 +39,15 @@ pub enum ProviderError {
 
     #[error("HLS stream expired")]
     HlsStreamExpired,
+
+    #[error("Track is DRM-protected and cannot be played")]
+    DrmProtected,
+
+    #[error("Unsupported stream: {0}")]
+    UnsupportedStream(String),
+
+    #[error("Unsupported HLS encryption method: {0}")]
+    UnsupportedHlsEncryption(String),
 
     #[error("No fallback proxies configured")]
     NoFallbackProxies,

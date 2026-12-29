@@ -2,11 +2,11 @@
 
 pkgs.stdenv.mkDerivation rec {
   pname = "vortex-dl";
-  version = "0.4.29";
+  version = "0.5.0";
 
   src = pkgs.fetchurl {
     url = "https://github.com/IVKLD/VortexDL/releases/download/v${version}/vortex-dl";
-    hash = "sha256-RrgTgolF/QGm1GLM8pWx0KQ7cdW6I43vq++mbixqhQ8=";
+    hash = "sha256-1npuyFZnzxWT6r68bayhGI8JWmbMSkBVEZ13lwgs0VU=";
   };
 
   dontUnpack = true;
@@ -27,6 +27,9 @@ pkgs.stdenv.mkDerivation rec {
     install -m755 -D $src $out/bin/vortex-dl
     wrapProgram $out/bin/vortex-dl \
       --prefix PATH : ${pkgs.lib.makeBinPath [
+        pkgs.git
+        pkgs.git-lfs
+        pkgs.openssh
         pkgs.yt-dlp
         pkgs.ffmpeg
         pkgs.android-tools

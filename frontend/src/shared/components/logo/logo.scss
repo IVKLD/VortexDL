@@ -6,6 +6,23 @@
   padding: 1.5rem 1rem;
   user-select: none;
   width: 100%;
+
+  @media (max-height: 840px) {
+    padding: 0.5rem 1rem;
+  }
+
+  @media (max-height: 680px) {
+    padding: 0.25rem 1rem;
+
+    svg {
+      width: 28px;
+      height: 28px;
+    }
+
+    .logo-text {
+      font-size: 1.05rem;
+    }
+  }
 }
 
 .logo-text {

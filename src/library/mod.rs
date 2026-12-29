@@ -3,6 +3,7 @@ mod index;
 pub mod metadata;
 mod scanner;
 pub mod service;
+pub mod sync;
 mod types;
 
 pub use error::LibraryError;

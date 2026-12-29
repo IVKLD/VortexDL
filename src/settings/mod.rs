@@ -5,6 +5,6 @@ pub mod types;
 pub use error::SettingsError;
 pub use manager::SettingsManager;
 pub use types::{
-    AdbDeviceSettings, AdbSettings, DownloadSettings, NetworkSettings, SoundcloudSettings,
-    SystemSettings, UserSettings, WebDavSettings,
+    AdbDeviceSettings, AdbSettings, DownloadSettings, LibrarySyncSettings, NetworkSettings,
+    SoundcloudSettings, SystemSettings, UserSettings, WebDavSettings,
 };

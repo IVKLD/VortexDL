@@ -1,19 +1,9 @@
 @use '../../styles/settings-section';
 
-.switches {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-mat-divider {
-  border-top-color: var(--vortex-divider);
-}
-
 .devices-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   transition: opacity 0.3s, filter 0.3s;
 
   &.disabled {

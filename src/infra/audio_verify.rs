@@ -1,6 +1,10 @@
 use std::{fs::File, io::ErrorKind, path::Path};
 
-use symphonia::core::{errors::Error, io::MediaSourceStream, probe::Hint};
+use symphonia::core::{
+    errors::Error,
+    formats::{TrackType, probe::Hint},
+    io::MediaSourceStream,
+};
 
 use crate::infra::{FileService, error::AudioVerifyError};
 
@@ -48,19 +52,19 @@ fn verify_format(path: &Path) -> bool {
         hint.with_extension(ext);
     }
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
-    let Ok(mut probed) = symphonia::default::get_probe().format(
-        &hint,
-        mss,
-        &Default::default(),
-        &Default::default(),
-    ) else {
+    let Ok(mut probed) =
+        symphonia::default::get_probe().probe(&hint, mss, Default::default(), Default::default())
+    else {
         return false;
     };
-    let Some(track) = probed.format.default_track() else {
+    let Some(track) = probed.default_track(TrackType::Audio) else {
+        return false;
+    };
+    let Some(codec_params) = track.codec_params.as_ref().and_then(|p| p.audio()) else {
         return false;
     };
     let Ok(mut decoder) =
-        symphonia::default::get_codecs().make(&track.codec_params, &Default::default())
+        symphonia::default::get_codecs().make_audio_decoder(codec_params, &Default::default())
     else {
         return false;
     };
@@ -69,9 +73,9 @@ fn verify_format(path: &Path) -> bool {
     let mut packet_count = 0;
 
     loop {
-        match probed.format.next_packet() {
-            Ok(packet) => {
-                if packet.track_id() == track_id {
+        match probed.next_packet() {
+            Ok(Some(packet)) => {
+                if packet.track_id == track_id {
                     if decoder.decode(&packet).is_err() {
                         return false;
                     }
@@ -81,6 +85,7 @@ fn verify_format(path: &Path) -> bool {
                     }
                 }
             }
+            Ok(None) => return packet_count > 0,
             Err(Error::IoError(err)) if err.kind() == ErrorKind::UnexpectedEof => {
                 return packet_count > 0;
             }

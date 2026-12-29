@@ -4,10 +4,12 @@ import {MatSidenav, MatSidenavContainer, MatSidenavContent} from '@angular/mater
 import {RouterLink, RouterLinkActive} from '@angular/router';
 import {LogoComponent} from '../../logo/logo';
 import {ActiveDownloadsComponent} from '../../active-downloads/active-downloads';
+import {ActiveOperationsComponent} from '../../active-operations/active-operations';
 import {MatIcon} from '@angular/material/icon';
 import {Header} from "@shared/components/bricks/header/header";
 import {PlayerComponent} from '@shared/components/player/player';
 import {DownloadTrackingService} from '@app/services/download-tracking.service';
+import {NotificationService} from '@app/services/notification.service';
 import {MatDialog} from '@angular/material/dialog';
 import {
     ActiveDownloadErrorsComponent
@@ -18,37 +20,7 @@ import {
 } from '../../active-downloads/components/active-download-errors/errors-dialog/errors-dialog.component';
 import {PlayerService} from '@app/services/player.service';
 import {SidebarNotifications} from '../../sidebar-notifications/sidebar-notifications';
-
-interface SidebarNavItem {
-    path: string;
-    icon: string;
-    label: string;
-    exact?: boolean;
-}
-
-const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
-    {
-        path: '/',
-        icon: 'dashboard',
-        label: 'Dashboard',
-        exact: true,
-    },
-    {
-        path: '/musics',
-        icon: 'library_music',
-        label: 'Library',
-    },
-    {
-        path: '/search',
-        icon: 'travel_explore',
-        label: 'Search',
-    },
-    {
-        path: '/settings',
-        icon: 'settings',
-        label: 'Settings',
-    },
-];
+import {SIDEBAR_NAV_ITEMS} from './sidebar-nav';
 
 @Component({
     selector: 'app-sidebar',
@@ -57,6 +29,7 @@ const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
         RouterLink,
         LogoComponent,
         ActiveDownloadsComponent,
+        ActiveOperationsComponent,
         MatIcon,
         MatButton,
         MatSidenavContainer,
@@ -73,6 +46,7 @@ const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
 export class Sidebar {
     private readonly dialog = inject(MatDialog);
     protected readonly tracking = inject(DownloadTrackingService);
+    protected readonly notifications = inject(NotificationService);
     protected readonly player = inject(PlayerService);
     protected readonly navItems = SIDEBAR_NAV_ITEMS;
 

@@ -244,6 +244,7 @@ impl LibraryService {
                 metadata: metadata.clone(),
                 created_at: now,
                 size: args.size,
+                mtime,
                 is_archived: false,
             },
         );

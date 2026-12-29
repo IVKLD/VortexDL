@@ -3,12 +3,47 @@
   margin: 0 auto;
 }
 
+.save-status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35em;
+  min-height: 1.75em;
+  margin: 0.2em 0 0.6em;
+  font-size: 0.8rem;
+  color: var(--mat-sys-on-surface-variant);
+
+  mat-icon {
+    font-size: 1rem;
+    width: 1rem;
+    height: 1rem;
+  }
+
+  &.saved {
+    color: var(--vortex-success, #4caf50);
+  }
+
+  &.saving {
+    color: var(--mat-sys-primary);
+  }
+
+  &.dirty {
+    color: var(--mat-sys-tertiary, var(--mat-sys-primary));
+  }
+
+  &.error {
+    color: var(--vortex-error, #f44336);
+  }
+}
+
 form {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 1.2em;
 
   > * {
-    flex: 1 45%;
+    flex: 1 1 45%;
+    min-width: 0;
   }
 }

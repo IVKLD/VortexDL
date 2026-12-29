@@ -1,0 +1,109 @@
+<h2 mat-dialog-title>
+    <mat-icon>sync_problem</mat-icon>
+    <span>Resolve Sync Conflicts</span>
+</h2>
+
+<mat-dialog-content>
+    <p class="intro">
+        {{ data.conflicts.length }} track conflict{{ data.conflicts.length === 1 ? '' : 's' }} found with
+        <strong>{{ data.peerName }}</strong>. Choose which version to keep for each track.
+    </p>
+
+    <div class="conflict-list">
+        @for (conflict of data.conflicts; track conflict.key) {
+            <section class="conflict-card">
+                <header class="conflict-header">
+                    <div class="track">
+                        <strong class="truncate">
+                            {{ conflict.artist || 'Unknown Artist' }} — {{ conflict.title || 'Unknown Title' }}
+                        </strong>
+                        <span class="track-key truncate">{{ conflict.key }}</span>
+                    </div>
+                    <span class="reason-badge">{{ reasonLabel(conflict.reason) }}</span>
+                </header>
+
+                <div class="sides">
+                    <div
+                        class="side"
+                        [class.selected]="resolutionFor(conflict.key) === 'local'"
+                        [class.missing]="!conflict.local"
+                    >
+                        <div class="side-title">
+                            <mat-icon>computer</mat-icon>
+                            <span>Local</span>
+                            @if (data.localDeviceName) {
+                                <span class="device-name truncate">({{ data.localDeviceName }})</span>
+                            }
+                        </div>
+                        @if (conflict.local; as local) {
+                            <dl class="meta">
+                                <div>
+                                    <dt>Size</dt>
+                                    <dd>{{ local.size | fileSize }}</dd>
+                                </div>
+                                <div>
+                                    <dt>Path</dt>
+                                    <dd class="truncate" [title]="local.relPath">{{ local.relPath }}</dd>
+                                </div>
+                            </dl>
+                        } @else {
+                            <div class="missing-label">
+                                <mat-icon>delete_outline</mat-icon>
+                                <span>{{ missingLabel(conflict.reason) }}</span>
+                            </div>
+                        }
+                    </div>
+
+                    <div
+                        class="side"
+                        [class.selected]="resolutionFor(conflict.key) === 'remote'"
+                        [class.missing]="!conflict.remote"
+                    >
+                        <div class="side-title">
+                            <mat-icon>cloud</mat-icon>
+                            <span>Remote</span>
+                            <span class="device-name truncate">({{ data.peerName }})</span>
+                        </div>
+                        @if (conflict.remote; as remote) {
+                            <dl class="meta">
+                                <div>
+                                    <dt>Size</dt>
+                                    <dd>{{ remote.size | fileSize }}</dd>
+                                </div>
+                                <div>
+                                    <dt>Path</dt>
+                                    <dd class="truncate" [title]="remote.relPath">{{ remote.relPath }}</dd>
+                                </div>
+                            </dl>
+                        } @else {
+                            <div class="missing-label">
+                                <mat-icon>delete_outline</mat-icon>
+                                <span>{{ missingLabel(conflict.reason) }}</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <mat-button-toggle-group
+                    class="resolution-toggle"
+                    hideSingleSelectionIndicator
+                    [value]="resolutionFor(conflict.key)"
+                    (change)="setResolution(conflict.key, $event)"
+                    aria-label="Resolution for track"
+                >
+                    <mat-button-toggle value="local">Keep Local</mat-button-toggle>
+                    <mat-button-toggle value="remote">Keep Remote</mat-button-toggle>
+                    <mat-button-toggle value="skip">Skip</mat-button-toggle>
+                </mat-button-toggle-group>
+            </section>
+        }
+    </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+    <button mat-button type="button" (click)="cancel()">Cancel</button>
+    <button mat-flat-button type="button" (click)="confirm()">
+        <mat-icon>check</mat-icon>
+        Apply Resolutions
+    </button>
+</mat-dialog-actions>

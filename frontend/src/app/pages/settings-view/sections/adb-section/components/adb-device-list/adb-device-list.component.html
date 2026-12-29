@@ -31,6 +31,30 @@
                 [disabled]="
                   isSyncing(device.deviceId) || !device.remoteMusicDir
                 "
+                (click)="pullFromDevice(device.deviceId, false)"
+                class="sync-btn"
+                mat-icon-button
+                type="button"
+                title="Import missing tracks from device to PC"
+              >
+                <mat-icon>download</mat-icon>
+              </button>
+              <button
+                [disabled]="
+                  isSyncing(device.deviceId) || !device.remoteMusicDir
+                "
+                (click)="pullFromDevice(device.deviceId, true)"
+                class="sync-btn"
+                mat-icon-button
+                type="button"
+                title="Replace local library from device (deletes local tracks not on player)"
+              >
+                <mat-icon>sync_alt</mat-icon>
+              </button>
+              <button
+                [disabled]="
+                  isSyncing(device.deviceId) || !device.remoteMusicDir
+                "
                 (click)="syncDevice(device.deviceId)"
                 class="sync-btn"
                 mat-icon-button
@@ -44,7 +68,10 @@
             }
             <mat-slide-toggle
               [formField]="field.enabled"
-              (change)="triggerSave(field.enabled)"
+              [aria-label]="
+                (device.enabled ? 'Disable ' : 'Enable ') + device.deviceId
+              "
+              (change)="triggerSave()"
             />
             <button
               (click)="remove.emit($index)"
@@ -60,22 +87,47 @@
 
         <mat-form-field>
           <mat-label>Storage Location</mat-label>
-          <mat-select
-            [formField]="field.remoteMusicDir"
-            placeholder="Select storage"
-            (selectionChange)="triggerSave(field.remoteMusicDir)"
-            (focusout)="$event.stopPropagation()"
-          >
-            @for (
-              storage of getDeviceStorages(device.deviceId) | async;
-              track storage.path
-            ) {
-              <mat-option [value]="storage.path">
-                {{ storage.path }} ({{ storage.storageType }})
-              </mat-option>
-            }
-          </mat-select>
+          @if (isConnected && device.enabled) {
+            <mat-select
+              [formField]="field.remoteMusicDir"
+              placeholder="Select storage"
+              (selectionChange)="triggerSave()"
+              (focusout)="$event.stopPropagation()"
+            >
+              @for (
+                storage of getDeviceStorages(device.deviceId) | async;
+                track storage.path
+              ) {
+                <mat-option [value]="storage.path">
+                  {{ storage.path }} ({{ storage.storageType }})
+                </mat-option>
+              }
+            </mat-select>
+          } @else {
+            <input matInput disabled placeholder="Device not connected"
+              [value]="device.remoteMusicDir || ''" />
+          }
         </mat-form-field>
+
+        @if (getDeviceOperation(device.deviceId); as op) {
+          <div class="device-progress" [class.error]="!!op.error" [class.done]="op.done && !op.error">
+            <div class="progress-meta">
+              <span class="truncate">{{ op.phase }}</span>
+              @if (op.total !== null && op.total > 0) {
+                <small>{{ op.current }} / {{ op.total }}</small>
+              }
+            </div>
+            <div class="progress-slot">
+              @if (op.total !== null && op.total > 0) {
+                <mat-progress-bar mode="determinate" [value]="operationPercent(op)" />
+              } @else if (!op.done) {
+                <mat-progress-bar mode="indeterminate" />
+              } @else if (!op.error) {
+                <mat-progress-bar mode="determinate" [value]="100" />
+              }
+            </div>
+          </div>
+        }
       </div>
     }
   </div>

@@ -1,0 +1,43 @@
+@if (showWaveform()) {
+    <div
+        class="waveform"
+        [class.skeleton]="loading()"
+        [attr.role]="loading() ? 'progressbar' : 'slider'"
+        [attr.tabindex]="loading() ? null : 0"
+        [attr.aria-label]="loading() ? 'Loading waveform' : 'Seek in track'"
+        [attr.aria-busy]="loading()"
+        [attr.aria-valuemin]="0"
+        [attr.aria-valuemax]="100"
+        [attr.aria-valuenow]="ariaValue()"
+        (pointerdown)="onPointerDown($event)"
+        (pointermove)="onPointerMove($event)"
+        (pointerup)="onPointerUp($event)"
+        (pointercancel)="onPointerCancel($event)"
+        (keydown)="onKeyDown($event)"
+    >
+        <svg class="base" viewBox="0 0 720 100" preserveAspectRatio="none" aria-hidden="true">
+            @for (rect of displayBars(); track $index) {
+                <rect
+                    [attr.x]="rect.x"
+                    [attr.y]="rect.y"
+                    [attr.width]="rect.width"
+                    [attr.height]="rect.height"
+                />
+            }
+        </svg>
+        @if (!loading()) {
+            <div class="progress" [style.clip-path]="clipPath()">
+                <svg viewBox="0 0 720 100" preserveAspectRatio="none" aria-hidden="true">
+                    @for (rect of displayBars(); track $index) {
+                        <rect
+                            [attr.x]="rect.x"
+                            [attr.y]="rect.y"
+                            [attr.width]="rect.width"
+                            [attr.height]="rect.height"
+                        />
+                    }
+                </svg>
+            </div>
+        }
+    </div>
+}

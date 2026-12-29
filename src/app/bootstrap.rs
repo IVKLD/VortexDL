@@ -36,6 +36,29 @@ pub async fn run(args: Args) -> Result<(), AppError> {
 
         state.device_service().init_tracker();
 
+        let auto_git = {
+            let s = state.settings.read().await;
+            s.library_sync.enabled && s.library_sync.auto_sync
+        };
+        if auto_git {
+            let sync_service = state.library_sync_service();
+            tokio::spawn(async move {
+                match sync_service
+                    .apply_git(&crate::library::sync::SyncApplyRequest::default())
+                    .await
+                {
+                    Ok(outcome) if outcome.status == "conflicts" => {
+                        tracing::warn!(
+                            "Startup git library sync has {} conflict(s)",
+                            outcome.conflicts.len()
+                        );
+                    }
+                    Ok(outcome) => tracing::info!("Startup git library sync: {}", outcome.message),
+                    Err(e) => tracing::warn!("Startup git library sync failed: {e}"),
+                }
+            });
+        }
+
         api::run_server(state, &args).await?;
         Ok(())
     } else if args.sync_player {
@@ -67,7 +90,14 @@ pub async fn init_app(args: &Args) -> Result<AppState, AppError> {
     pb_sc.finish_with_message("SoundCloud ready");
 
     let pb_yt = terminal::create_standalone_spinner("Initializing YouTube...");
-    yt_audio_downloader::ensure_youtube_cookies_available().await;
+    if yt_audio_downloader::ensure_youtube_cookies_available()
+        .await
+        .is_none()
+    {
+        tracing::warn!(
+            "YouTube cookies not found (auto-import from browsers failed). Playback/downloads may be restricted."
+        );
+    }
     let youtube_client = YouTubeClientBuilder::new(&settings)
         .with_settings_manager(settings_manager.clone())
         .build()
@@ -83,6 +113,9 @@ pub async fn init_app(args: &Args) -> Result<AppState, AppError> {
 
     let pb_idx = terminal::create_standalone_spinner("Indexing local library...");
     state.library_service().reindex().await;
+    if let Err(e) = state.library_sync_service().reconcile_local().await {
+        tracing::warn!("Initial library sync state reconciliation failed: {e}");
+    }
     pb_idx.finish_with_message("Local library indexed");
 
     Ok(state)

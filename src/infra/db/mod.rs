@@ -4,7 +4,7 @@ use std::{
     sync::{LazyLock, OnceLock},
 };
 
-use redb::{Database, ReadableDatabase};
+use redb::{Database, ReadableDatabase, ReadableTable};
 
 pub mod cache;
 pub mod settings;

@@ -1,0 +1,68 @@
+<header class="playlist-header">
+    <button mat-icon-button matTooltip="Back to search" aria-label="Back to search" (click)="back.emit()">
+        <mat-icon>arrow_back</mat-icon>
+    </button>
+
+    <div class="cover">
+        @let artwork = playlist().artworkUrl;
+        @if (artwork) {
+            <img [ngSrc]="artwork" [alt]="playlist().title" height="96" width="96" />
+        } @else {
+            <mat-icon>queue_music</mat-icon>
+        }
+    </div>
+
+    <div class="info">
+        <span class="eyebrow">Playlist</span>
+        <h2 class="truncate">{{ playlist().title }}</h2>
+        <div class="meta">
+            @if (playlist().permalinkUrl | platform; as platform) {
+                <app-platform-chip [platform]="platform" />
+            }
+            @if (playlist().author) {
+                <span class="truncate author">{{ playlist().author }}</span>
+            }
+            @if (!loading() && playlist().trackCount > 0) {
+                <span>{{ playlist().trackCount }} tracks</span>
+            }
+            @if (!loading() && totalDurationMs() > 0) {
+                <span>{{ totalDurationMs() | duration }}</span>
+            }
+            @if (loading()) {
+                <span class="loading-label">Loading tracks…</span>
+            }
+        </div>
+    </div>
+
+    <div class="actions">
+        <button mat-flat-button [disabled]="loading() || tracks().length === 0" (click)="playAll()">
+            <mat-icon>play_arrow</mat-icon>
+            Play all
+        </button>
+    </div>
+</header>
+
+@if (loading()) {
+    <div class="playlist-loading">
+        <mat-spinner diameter="20" />
+        <span>Loading playlist…</span>
+    </div>
+    <app-search-skeleton />
+} @else if (tracks().length === 0) {
+    <app-empty-pane icon="queue_music" heading="Playlist is empty" description="This playlist has no playable tracks." />
+} @else {
+    <rx-virtual-scroll-viewport [itemSize]="82" scrollWindow>
+        <app-search-result-item
+            *rxVirtualFor="let track of tracks(); trackBy: 'id'"
+            [track]="track"
+            [isPlaying]="player.isTrackPlaying(track.id)"
+            [isLoadingStream]="player.loadingTrackId() === track.id"
+            [isDownloaded]="downloadedIds().has(track.id)"
+            [isDownloading]="downloadingIds().has(track.id)"
+            (playTrack)="onPlayTrack($event)"
+            (downloadTrack)="downloadTrack($event)"
+            (downloadDirect)="downloadDirect($event)"
+            (deleteTrack)="deleteTrack($event)"
+        />
+    </rx-virtual-scroll-viewport>
+}

@@ -14,6 +14,7 @@ pub struct LibraryTrack {
     pub metadata: TrackMetadata,
     pub created_at: u64,
     pub size: u64,
+    pub mtime: u64,
     pub is_archived: bool,
 }
 
@@ -24,6 +25,7 @@ impl LibraryTrack {
             metadata: cached.metadata.clone(),
             created_at: cached.created_at,
             size: cached.size,
+            mtime: cached.mtime,
             is_archived,
         }
     }

@@ -11,9 +11,9 @@ use crate::{
 
 #[derive(Clone)]
 pub struct SearchService {
-    soundcloud: SoundCloudProvider,
-    youtube: YouTubeProvider,
-    cache: SearchCache,
+    pub(super) soundcloud: SoundCloudProvider,
+    pub(super) youtube: YouTubeProvider,
+    pub(super) cache: SearchCache,
 }
 
 impl SearchService {

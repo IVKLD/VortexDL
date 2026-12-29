@@ -1,8 +1,13 @@
 pub mod client;
 pub mod discovery;
 pub mod download;
+pub mod playlists;
 pub mod resolve;
 pub mod search;
+#[cfg(test)]
+mod tests;
+pub mod transcoding;
+pub mod waveform;
 
 use std::sync::Arc;
 

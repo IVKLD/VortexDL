@@ -39,7 +39,7 @@
                             <span>{{ card.isSelected() ? 'Deselect' : 'Select' }}</span>
                         </button>
                         <button mat-menu-item (click)="actions.download(track)">
-                            <mat-icon>download</mat-icon>
+                            <mat-icon>save</mat-icon>
                             <span>Download</span>
                         </button>
                         <button mat-menu-item class="delete-menu-item" (click)="actions.delete([track.id])">

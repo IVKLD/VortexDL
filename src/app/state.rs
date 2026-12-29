@@ -7,7 +7,7 @@ use crate::{
     devices::DeviceService,
     downloader::{DownloadQueue, DownloadService, TrackDownloader},
     infra::{EventBus, net::HttpClientPool},
-    library::LibraryService,
+    library::{LibraryService, sync::LibrarySyncService},
     providers::{SoundCloudProvider, YouTubeProvider},
     search::{SearchCache, SearchService},
     settings::SettingsManager,
@@ -50,22 +50,37 @@ impl AppState {
         }
     }
 
+    pub fn track_downloader(&self) -> TrackDownloader {
+        TrackDownloader::new(self.soundcloud_provider(), self.youtube_provider())
+    }
+
     pub fn download_service(&self) -> DownloadService {
-        let worker = TrackDownloader::new(self.soundcloud_provider(), self.youtube_provider());
         DownloadService::new(
             self.library.clone(),
-            worker,
+            self.track_downloader(),
             self.download_queue.clone(),
             self.settings.clone(),
         )
     }
 
     pub fn device_service(&self) -> DeviceService {
-        DeviceService::new(self.library.clone(), self.settings.clone())
+        DeviceService::new(
+            self.library.clone(),
+            self.settings.clone(),
+            self.events.clone(),
+        )
     }
 
     pub fn library_service(&self) -> LibraryService {
         self.library.clone()
+    }
+
+    pub fn library_sync_service(&self) -> LibrarySyncService {
+        LibrarySyncService::new(
+            self.library.clone(),
+            self.settings.clone(),
+            self.events.clone(),
+        )
     }
 
     pub fn search_service(&self) -> SearchService {

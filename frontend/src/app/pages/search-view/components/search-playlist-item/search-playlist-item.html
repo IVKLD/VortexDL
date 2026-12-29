@@ -1,0 +1,52 @@
+<app-music-card
+    [track]="card()"
+    [isActive]="isActive()"
+    (playTrack)="playPlaylist.emit(playlist())"
+    (click)="openPlaylist.emit(playlist())"
+    [matContextMenuTriggerFor]="cardMenu"
+>
+    <div meta>
+        @if (isActive()) {
+            <span class="playing-badge">
+                <mat-icon>graphic_eq</mat-icon>
+                Playing
+            </span>
+        }
+        @if (playlist().permalinkUrl | platform; as platform) {
+            <app-platform-chip [platform]="platform" />
+        }
+        <span class="count">{{ playlist().trackCount }} tracks</span>
+        @if (playlist().durationMs) {
+            <span class="duration">{{ playlist().durationMs | duration }}</span>
+        }
+    </div>
+
+    <div actions>
+        <button
+            mat-icon-button
+            title="Open playlist"
+            aria-label="Open playlist"
+            (click)="$event.stopPropagation(); openPlaylist.emit(playlist())"
+        >
+            <mat-icon>queue_music</mat-icon>
+        </button>
+
+        <menu role="presentation">
+            <button [matMenuTriggerFor]="cardMenu" (click)="$event.stopPropagation()" mat-icon-button aria-label="Playlist actions">
+                <mat-icon>more_vert</mat-icon>
+            </button>
+        </menu>
+    </div>
+</app-music-card>
+
+<mat-menu #cardMenu="matMenu">
+    <button mat-menu-item (click)="openPlaylist.emit(playlist())">
+        <mat-icon>queue_music</mat-icon>
+        <span>Open playlist</span>
+    </button>
+
+    <button mat-menu-item (click)="playPlaylist.emit(playlist())">
+        <mat-icon>play_arrow</mat-icon>
+        <span>Play all</span>
+    </button>
+</mat-menu>

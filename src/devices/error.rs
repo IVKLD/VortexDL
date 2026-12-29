@@ -64,6 +64,9 @@ pub enum DeviceError {
 
     #[error("Failed to push {failed} track(s) to the device")]
     PushFailed { failed: u64 },
+
+    #[error("Library synchronization failed: {0}")]
+    LibrarySyncFailed(String),
 }
 
 impl IntoResponse for DeviceError {

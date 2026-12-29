@@ -1,34 +1,76 @@
-<app-search-toolbar />
+@if (state.selectedPlaylist(); as playlist) {
+    <app-playlist-view
+        [playlist]="playlist"
+        [tracks]="playlist.tracks"
+        [downloadedIds]="downloadedIds()"
+        [downloadingIds]="downloadingIds()"
+        (back)="state.closePlaylist()"
+    />
+} @else if (state.playlistPreview(); as preview) {
+    <app-playlist-view
+        [playlist]="preview"
+        [tracks]="[]"
+        [loading]="true"
+        [downloadedIds]="downloadedIds()"
+        [downloadingIds]="downloadingIds()"
+        (back)="state.closePlaylist()"
+    />
+} @else {
+    <app-search-toolbar />
 
-<app-list-view-shell [loading]="state.loading() && state.results().length === 0"
-    [hasResults]="state.results().length > 0" [empty]="isEmpty()" [initial]="isInitial()">
+    <app-list-view-shell [loading]="state.loading() && !hasResults()"
+        [hasResults]="hasResults()" [empty]="isEmpty()" [initial]="isInitial()">
 
-    <app-search-skeleton skeleton />
+        <app-search-skeleton skeleton />
 
-    <ng-container results>
-        <rx-virtual-scroll-viewport [itemSize]="82" scrollWindow (viewRange)="onViewRange($event)">
-            <app-search-result-item *rxVirtualFor="let track of state.results(); trackBy: 'id'" [track]="track"
-                [isPlaying]="player.isTrackPlaying(track.id)" [isLoadingStream]="player.loadingTrackId() === track.id"
-                [isDownloaded]="downloadedIds().has(track.id)" [isDownloading]="downloadingIds().has(track.id)"
-                (playTrack)="togglePlay($event)" (downloadTrack)="downloadTrack($event)" (deleteTrack)="deleteTrack($event)" />
-        </rx-virtual-scroll-viewport>
+        <ng-container results>
+            @if (state.isPlaylistMode()) {
+                <rx-virtual-scroll-viewport [itemSize]="82" scrollWindow (viewRange)="onViewRange($event)">
+                    <app-search-playlist-item *rxVirtualFor="let playlist of state.playlists(); trackBy: 'id'"
+                        [playlist]="playlist"
+                        [isActive]="isCurrentPlaylist(playlist)"
+                        (openPlaylist)="openPlaylist($event)" (playPlaylist)="playPlaylist($event)" />
+                </rx-virtual-scroll-viewport>
+            } @else {
+                <rx-virtual-scroll-viewport [itemSize]="82" scrollWindow (viewRange)="onViewRange($event)">
+                    <app-search-result-item *rxVirtualFor="let track of state.results(); trackBy: 'id'" [track]="track"
+                        [isPlaying]="player.isTrackPlaying(track.id)" [isLoadingStream]="player.loadingTrackId() === track.id"
+                        [isDownloaded]="downloadedIds().has(track.id)" [isDownloading]="downloadingIds().has(track.id)"
+                        (playTrack)="togglePlay($event)" (downloadTrack)="downloadTrack($event)"
+                        (downloadDirect)="downloadDirect($event)" (deleteTrack)="deleteTrack($event)" />
+                </rx-virtual-scroll-viewport>
+            }
 
-        @if (state.loading() && state.results().length > 0) {
-            <div class="load-more-indicator fade-in">
-                <mat-spinner diameter="22" />
-                <span>Loading more tracks...</span>
-            </div>
-        }
-    </ng-container>
+            @if (state.loading() && hasResults()) {
+                <div class="load-more-indicator fade-in">
+                    <mat-spinner diameter="22" />
+                    <span>{{ state.isPlaylistMode() ? 'Loading more playlists...' : 'Loading more tracks...' }}</span>
+                </div>
+            }
+        </ng-container>
 
-    <app-empty-pane empty icon="search_off" heading="No results found" description="Try a different search query" />
+        <ng-container empty>
+            @if (isYoutubePlaylistMode()) {
+                <app-empty-pane empty icon="queue_music" heading="YouTube playlist search unavailable"
+                    description="Paste a YouTube playlist link into search to open and play it." />
+            } @else {
+                <app-empty-pane empty icon="search_off" heading="No results found"
+                    description="Try a different search query" />
+            }
+        </ng-container>
 
-    <ng-container initial>
-        <app-empty-pane icon="travel_explore" heading="Search Tracks"
-            description="Find music across YouTube & SoundCloud to stream and download" accent />
-    </ng-container>
-</app-list-view-shell>
+        <ng-container initial>
+            @if (state.isPlaylistMode()) {
+                <app-empty-pane icon="queue_music" heading="Search Playlists"
+                    description="Find SoundCloud playlists or paste a SoundCloud / YouTube playlist link" accent />
+            } @else {
+                <app-empty-pane icon="travel_explore" heading="Search Tracks"
+                    description="Find music across YouTube & SoundCloud to stream and download" accent />
+            }
+        </ng-container>
+    </app-list-view-shell>
 
-@if (history.history().length > 0 && state.showHistory()) {
-    <app-search-history-panel animate.enter="history-enter" animate.leave="history-leave" (selectItem)="selectHistoryItem($event)" />
+    @if (history.history().length > 0 && state.showHistory()) {
+        <app-search-history-panel animate.enter="history-enter" animate.leave="history-leave" (selectItem)="selectHistoryItem($event)" />
+    }
 }

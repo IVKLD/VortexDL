@@ -30,8 +30,7 @@
 @if (form().fallbackProxies().value().length > 0) {
     <div class="proxy-items">
         @for (proxy of form().fallbackProxies().value(); track proxy) {
-            <div class="proxy-item" [class.item-success]="proxyStatuses()[proxy]?.valid === true"
-                 [class.item-failed]="proxyStatuses()[proxy]?.valid === false">
+            <div class="proxy-item">
                 <div class="proxy-url-container">
                     <mat-icon class="proxy-icon">network_ping</mat-icon>
                     <span class="proxy-url truncate" [title]="proxy">{{ proxy }}</span>

@@ -53,6 +53,32 @@
     flex-direction: column;
     gap: 24px;
   }
+
+  .switches {
+    display: flex;
+    flex-direction: column;
+
+    app-settings-switch-card + app-settings-switch-card {
+      border-top: 1px solid var(--vortex-divider);
+    }
+  }
+}
+
+mat-divider {
+  border-top-color: var(--vortex-divider);
+}
+
+.actions-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
 }
 
 .row {

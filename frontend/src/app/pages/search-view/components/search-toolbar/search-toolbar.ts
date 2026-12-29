@@ -7,6 +7,7 @@ import { SearchViewState } from '../../search-view.state';
 import {
     DURATION_OPTIONS,
     SORT_OPTIONS,
+    SearchContentKind,
     SearchDurationFilter,
     SearchProvider,
     SearchSortOption,
@@ -21,6 +22,7 @@ import {
 export class SearchToolbarComponent {
     protected readonly state = inject(SearchViewState);
     protected readonly SearchProvider = SearchProvider;
+    protected readonly SearchContentKind = SearchContentKind;
     protected readonly SearchDurationFilter = SearchDurationFilter;
     protected readonly SearchSortOption = SearchSortOption;
     protected readonly durationOptions = DURATION_OPTIONS;

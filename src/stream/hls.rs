@@ -59,49 +59,10 @@ impl HlsStreamer {
         }
 
         if playlist.total_size.is_none() {
-            Self::resolve_segment_metadata(client, &mut playlist).await?;
+            probe_segment_ranges(client, &mut playlist).await;
         }
 
         Ok(playlist)
-    }
-
-    async fn resolve_segment_metadata(
-        client: &Client,
-        playlist: &mut HlsPlaylist,
-    ) -> Result<(), ProviderError> {
-        let targets: Vec<(usize, String)> = playlist
-            .segments
-            .iter()
-            .enumerate()
-            .map(|(idx, seg)| (idx, seg.url.clone()))
-            .collect();
-
-        let mut results: Vec<(usize, Option<u64>, Option<String>)> = futures::stream::iter(targets)
-            .map(|(idx, url)| {
-                let client = client.clone();
-                async move {
-                    let (len, ct) = fetch_segment_head(&client, &url).await?;
-                    Ok::<_, ProviderError>((idx, len, ct))
-                }
-            })
-            .buffer_unordered(16)
-            .collect::<Vec<_>>()
-            .await
-            .into_iter()
-            .collect::<Result<Vec<_>, _>>()?;
-
-        results.sort_unstable_by_key(|(idx, _, _)| *idx);
-
-        if let Some((_, _, first_ct)) = results.first() {
-            playlist.content_type = first_ct.clone();
-        }
-
-        let sizes: Option<Vec<u64>> = results.into_iter().map(|(_, len, _)| len).collect();
-        if let Some(sizes) = sizes {
-            playlist.apply_segment_sizes(&sizes);
-        }
-
-        Ok(())
     }
 
     pub async fn stream(
@@ -123,6 +84,13 @@ impl HlsStreamer {
             None => (None, StatusCode::OK),
         };
 
+        let mp4_segments = self.playlist.segments.iter().any(|segment| {
+            let path = url::Url::parse(&segment.url)
+                .map(|url| url.path().to_ascii_lowercase())
+                .unwrap_or_default();
+            path.ends_with(".m4s") || path.ends_with(".mp4")
+        });
+
         let segments = match req_range {
             Some((start, end)) => self.playlist.segments_in_range(start, end),
             None => self.playlist.segments,
@@ -141,7 +109,7 @@ impl HlsStreamer {
             req_range,
         };
 
-        let first_chunk = match state.poll_first_chunk().await {
+        let mut first_chunk = match state.poll_first_chunk().await {
             Ok(Some(chunk)) => chunk,
             Ok(None) => Bytes::new(),
             Err(e)
@@ -153,17 +121,28 @@ impl HlsStreamer {
             Err(e) => return Err(e.into()),
         };
 
-        let first_chunk = match (initial_offset == 0, self.playlist.duration_seconds) {
-            (true, Some(dur)) => patch_fmp4_duration(first_chunk, dur),
-            _ => first_chunk,
-        };
+        if initial_offset == 0
+            && let Some(duration) = self.playlist.duration_seconds
+        {
+            first_chunk = match state.collect_mp4_init(first_chunk).await {
+                Ok(chunk) => chunk,
+                Err(e)
+                    if e.status()
+                        .is_some_and(|s| s.as_u16() == 403 || s.as_u16() == 401) =>
+                {
+                    return Err(ProviderError::HlsStreamExpired);
+                }
+                Err(e) => return Err(e.into()),
+            };
+            first_chunk = patch_fmp4_duration(first_chunk, duration);
+        }
 
         let content_type = self
             .playlist
             .content_type
             .as_deref()
             .unwrap_or_else(|| {
-                if first_chunk.get(4..8) == Some(b"ftyp") {
+                if first_chunk.get(4..8) == Some(b"ftyp") || mp4_segments {
                     "audio/mp4"
                 } else {
                     "audio/mpeg"
@@ -208,6 +187,33 @@ impl HlsStreamState {
         let first = stream.next().await.transpose()?;
         self.current_stream = Some(stream);
         Ok(first)
+    }
+
+    async fn collect_mp4_init(&mut self, mut buffer: Bytes) -> Result<Bytes, reqwest::Error> {
+        if buffer.get(4..8) != Some(b"ftyp") {
+            return Ok(buffer);
+        }
+
+        loop {
+            if mp4_init_status(&buffer) != Mp4InitStatus::NeedMore {
+                return Ok(buffer);
+            }
+            let Some(stream) = self.current_stream.as_mut() else {
+                return Ok(buffer);
+            };
+            let chunk = match stream.next().await {
+                Some(Ok(chunk)) => chunk,
+                Some(Err(e)) => return Err(e),
+                None => return Ok(buffer),
+            };
+            if chunk.is_empty() {
+                continue;
+            }
+            let mut merged = Vec::with_capacity(buffer.len() + chunk.len());
+            merged.extend_from_slice(&buffer);
+            merged.extend_from_slice(&chunk);
+            buffer = Bytes::from(merged);
+        }
     }
 
     fn into_response_stream(
@@ -281,35 +287,52 @@ impl HlsStreamState {
     }
 }
 
-async fn fetch_segment_head(
-    client: &Client,
-    url: &str,
-) -> Result<(Option<u64>, Option<String>), ProviderError> {
-    let res = client
-        .head(url)
-        .header(USER_AGENT, DEFAULT_USER_AGENT)
-        .send()
-        .await?;
-    let status = res.status();
-    if matches!(status.as_u16(), 401 | 403) {
-        return Err(ProviderError::HlsStreamExpired);
+const PROBE_CONCURRENCY: usize = 32;
+
+async fn probe_segment_ranges(client: &Client, playlist: &mut HlsPlaylist) {
+    if playlist.segments.is_empty() {
+        return;
     }
-    if !status.is_success() {
-        return Ok((None, None));
+
+    let urls: Vec<String> = playlist
+        .segments
+        .iter()
+        .map(|segment| segment.url.clone())
+        .collect();
+    let http = client.clone();
+    let probe = futures::stream::iter(urls.into_iter().map(|url| {
+        let http = http.clone();
+        async move {
+            let response = http
+                .head(&url)
+                .header(USER_AGENT, DEFAULT_USER_AGENT)
+                .send()
+                .await
+                .ok()?;
+            if !response.status().is_success() {
+                return None;
+            }
+            response.content_length().filter(|&size| size > 0)
+        }
+    }))
+    .buffered(PROBE_CONCURRENCY)
+    .collect::<Vec<Option<u64>>>();
+
+    let results = probe.await;
+    let sizes: Option<Vec<u64>> = results.into_iter().collect();
+    let Some(sizes) = sizes else {
+        return;
+    };
+
+    let mut offset = 0u64;
+    for (segment, size) in playlist.segments.iter_mut().zip(sizes) {
+        let start = offset;
+        let end = offset + size - 1;
+        segment.byte_range = Some((start, end));
+        segment.upstream_range = None;
+        offset += size;
     }
-    let len = res
-        .headers()
-        .get(CONTENT_LENGTH)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.parse::<u64>().ok())
-        .filter(|&n| n > 0);
-    let ct = res
-        .headers()
-        .get(CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .filter(|s| s.starts_with("audio/"))
-        .map(str::to_string);
-    Ok((len, ct))
+    playlist.total_size = Some(offset);
 }
 
 async fn fetch_segment_stream(
@@ -325,97 +348,596 @@ async fn fetch_segment_stream(
     Ok(Box::pin(res.bytes_stream()))
 }
 
-fn patch_fmp4_duration(chunk: Bytes, duration_seconds: f64) -> Bytes {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct BoxHeader {
+    kind: [u8; 4],
+    header_len: usize,
+    size: usize,
+    /// `size == 0`: the box extends to the end of the containing range.
+    to_end: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BoxRead {
+    Box(BoxHeader),
+    End,
+    Incomplete(Option<[u8; 4]>),
+    Invalid,
+}
+
+fn read_box(data: &[u8], offset: usize, end: usize) -> BoxRead {
+    if offset == end {
+        return BoxRead::End;
+    }
+    if offset > end || end > data.len() {
+        return BoxRead::Invalid;
+    }
+    let remaining = end - offset;
+    if remaining < 8 {
+        return BoxRead::Incomplete(None);
+    }
+    let size32 = u32::from_be_bytes([
+        data[offset],
+        data[offset + 1],
+        data[offset + 2],
+        data[offset + 3],
+    ]);
+    let kind = [
+        data[offset + 4],
+        data[offset + 5],
+        data[offset + 6],
+        data[offset + 7],
+    ];
+    match size32 {
+        0 => BoxRead::Box(BoxHeader {
+            kind,
+            header_len: 8,
+            size: remaining,
+            to_end: true,
+        }),
+        1 => {
+            if remaining < 16 {
+                return BoxRead::Incomplete(Some(kind));
+            }
+            let size64 = u64::from_be_bytes([
+                data[offset + 8],
+                data[offset + 9],
+                data[offset + 10],
+                data[offset + 11],
+                data[offset + 12],
+                data[offset + 13],
+                data[offset + 14],
+                data[offset + 15],
+            ]);
+            if size64 < 16 {
+                return BoxRead::Invalid;
+            }
+            let Ok(size) = usize::try_from(size64) else {
+                return BoxRead::Invalid;
+            };
+            if size > remaining {
+                return BoxRead::Incomplete(Some(kind));
+            }
+            BoxRead::Box(BoxHeader {
+                kind,
+                header_len: 16,
+                size,
+                to_end: false,
+            })
+        }
+        2..=7 => BoxRead::Invalid,
+        size => {
+            let size = size as usize;
+            if size > remaining {
+                return BoxRead::Incomplete(Some(kind));
+            }
+            BoxRead::Box(BoxHeader {
+                kind,
+                header_len: 8,
+                size,
+                to_end: false,
+            })
+        }
+    }
+}
+
+#[cfg(test)]
+pub(super) fn mp4_has_moov(data: &[u8]) -> bool {
+    let mut offset = 0usize;
+    while offset < data.len() {
+        let BoxRead::Box(header) = read_box(data, offset, data.len()) else {
+            return false;
+        };
+        if &header.kind == b"moov" {
+            return true;
+        }
+        offset += header.size;
+    }
+    false
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Mp4InitStatus {
+    NeedMore,
+    Ready,
+    Stop,
+}
+
+fn is_post_init_box(kind: &[u8; 4]) -> bool {
+    matches!(
+        kind,
+        b"moof" | b"mdat" | b"styp" | b"sidx" | b"mfra" | b"mfro" | b"emsg" | b"prft"
+    )
+}
+
+/// Structurally classifies the buffered init-segment prefix.
+///
+/// Collection stops as soon as a complete `moov` is available, or as soon as the
+/// top-level stream reaches boxes that follow the init segment in fragmented MP4
+/// (`styp`, `sidx`, `moof`, `mdat`, ...), an invalid box header, or a terminal
+/// `size == 0` box other than `moov`. This avoids draining the whole media stream
+/// when the init segment does not contain a `moov`.
+pub(super) fn mp4_init_status(data: &[u8]) -> Mp4InitStatus {
+    let mut offset = 0usize;
+    while offset < data.len() {
+        let header = match read_box(data, offset, data.len()) {
+            BoxRead::Box(header) => header,
+            BoxRead::Incomplete(kind) => {
+                if kind.is_some_and(|kind| is_post_init_box(&kind)) {
+                    return Mp4InitStatus::Stop;
+                }
+                return Mp4InitStatus::NeedMore;
+            }
+            BoxRead::Invalid => return Mp4InitStatus::Stop,
+            BoxRead::End => break,
+        };
+        if &header.kind == b"moov" {
+            return Mp4InitStatus::Ready;
+        }
+        if is_post_init_box(&header.kind) || header.to_end {
+            return Mp4InitStatus::Stop;
+        }
+        offset += header.size;
+    }
+    Mp4InitStatus::NeedMore
+}
+
+const U32_DURATION_LIMIT: f64 = 4_294_967_296.0; // 2^32
+const U64_DURATION_LIMIT: f64 = 18_446_744_073_709_551_616.0; // 2^64
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DurationEdit {
+    U32 { offset: usize, value: u32 },
+    U64 { offset: usize, value: u64 },
+}
+
+impl DurationEdit {
+    fn apply(self, data: &mut [u8]) {
+        match self {
+            Self::U32 { offset, value } => {
+                data[offset..offset + 4].copy_from_slice(&value.to_be_bytes());
+            }
+            Self::U64 { offset, value } => {
+                data[offset..offset + 8].copy_from_slice(&value.to_be_bytes());
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum DurationWidth {
+    U32,
+    U64,
+}
+
+/// Converts seconds to media timescale units without saturating on overflow.
+fn scaled_duration(duration_seconds: f64, timescale: u32, width: DurationWidth) -> Option<u64> {
+    if timescale == 0 {
+        return None;
+    }
+    let scaled = (duration_seconds * f64::from(timescale)).round();
+    if !scaled.is_finite() || scaled <= 0.0 {
+        return None;
+    }
+    let limit = match width {
+        DurationWidth::U32 => U32_DURATION_LIMIT,
+        DurationWidth::U64 => U64_DURATION_LIMIT,
+    };
+    // `< 2^bits` guarantees the cast below stays in range for both widths.
+    (scaled < limit).then_some(scaled as u64)
+}
+
+fn read_u32(data: &[u8], offset: usize) -> Result<u32, ()> {
+    let bytes = data.get(offset..offset + 4).ok_or(())?;
+    Ok(u32::from_be_bytes(bytes.try_into().map_err(|_| ())?))
+}
+
+fn read_i32(data: &[u8], offset: usize) -> Result<i32, ()> {
+    let bytes = data.get(offset..offset + 4).ok_or(())?;
+    Ok(i32::from_be_bytes(bytes.try_into().map_err(|_| ())?))
+}
+
+fn read_u64(data: &[u8], offset: usize) -> Result<u64, ()> {
+    let bytes = data.get(offset..offset + 8).ok_or(())?;
+    Ok(u64::from_be_bytes(bytes.try_into().map_err(|_| ())?))
+}
+
+fn read_i64(data: &[u8], offset: usize) -> Result<i64, ()> {
+    let bytes = data.get(offset..offset + 8).ok_or(())?;
+    Ok(i64::from_be_bytes(bytes.try_into().map_err(|_| ())?))
+}
+
+/// Patches zero duration fields in a fragmented MP4 init segment.
+///
+/// Firefox's mp4parse prefers the edit-list duration (`elst`) over `mdhd`/`tkhd`,
+/// and derives a provisional duration from buffered ranges when metadata duration
+/// is zero. All editable duration fields must therefore be patched together.
+/// Planning validates the full box tree first: if any field is already non-zero,
+/// a box is malformed/truncated, a version is unsupported, or scaling overflows,
+/// the original chunk is returned untouched (all-or-nothing).
+pub(super) fn patch_fmp4_duration(chunk: Bytes, duration_seconds: f64) -> Bytes {
     if chunk.get(4..8) != Some(b"ftyp") || !duration_seconds.is_finite() || duration_seconds <= 0.0
     {
         return chunk;
     }
 
+    let Ok(edits) = plan_mp4_duration(&chunk, duration_seconds) else {
+        return chunk;
+    };
+    if edits.is_empty() {
+        return chunk;
+    }
+
     let mut data = chunk.to_vec();
-    let end = data.len();
-    patch_mp4_boxes(&mut data, 0, end, duration_seconds, None);
+    for edit in edits {
+        edit.apply(&mut data);
+    }
     Bytes::from(data)
 }
 
-fn patch_mp4_boxes(
-    data: &mut [u8],
-    start: usize,
-    end: usize,
-    duration_seconds: f64,
-    movie_timescale: Option<u32>,
-) {
-    let mut i = start;
-    let mut mvhd_ts = movie_timescale;
-
-    while i + 8 <= end {
-        let size = u32::from_be_bytes([data[i], data[i + 1], data[i + 2], data[i + 3]]) as usize;
-        if size < 8 || i + size > end {
-            break;
+fn plan_mp4_duration(data: &[u8], duration_seconds: f64) -> Result<Vec<DurationEdit>, ()> {
+    let mut edits = Vec::new();
+    let mut seen_moov = false;
+    let mut offset = 0usize;
+    while offset < data.len() {
+        let BoxRead::Box(header) = read_box(data, offset, data.len()) else {
+            return Err(());
+        };
+        if &header.kind == b"moov" {
+            if seen_moov {
+                return Err(());
+            }
+            seen_moov = true;
+            plan_moov(data, offset, header, duration_seconds, &mut edits)?;
         }
-        let btype = [data[i + 4], data[i + 5], data[i + 6], data[i + 7]];
-        match &btype {
-            b"mvhd" | b"mdhd" => {
-                if let Some(ts) = patch_timed_box(&mut data[i..i + size], duration_seconds)
-                    && &btype == b"mvhd"
-                {
-                    mvhd_ts = Some(ts);
-                }
+        offset += header.size;
+    }
+    Ok(edits)
+}
+
+fn plan_moov(
+    data: &[u8],
+    start: usize,
+    header: BoxHeader,
+    duration_seconds: f64,
+    edits: &mut Vec<DurationEdit>,
+) -> Result<(), ()> {
+    let payload_start = start + header.header_len;
+    let end = start + header.size;
+
+    // Resolve the movie timescale first so `tkhd`/`elst` can use it regardless of
+    // child ordering, and reject duplicate `mvhd` boxes as malformed.
+    let mut movie_timescale = None;
+    let mut offset = payload_start;
+    while offset < end {
+        let BoxRead::Box(child) = read_box(data, offset, end) else {
+            return Err(());
+        };
+        if &child.kind == b"mvhd" {
+            if movie_timescale.is_some() {
+                return Err(());
             }
-            b"tkhd" => {
-                if let Some(ts) = mvhd_ts {
-                    patch_tkhd_box(&mut data[i..i + size], duration_seconds, ts);
-                }
-            }
-            b"moov" | b"trak" | b"mdia" => {
-                patch_mp4_boxes(data, i + 8, i + size, duration_seconds, mvhd_ts);
-            }
+            movie_timescale = Some(plan_timed_box(
+                data,
+                offset,
+                child,
+                duration_seconds,
+                edits,
+            )?);
+        }
+        offset += child.size;
+    }
+
+    offset = payload_start;
+    while offset < end {
+        let BoxRead::Box(child) = read_box(data, offset, end) else {
+            return Err(());
+        };
+        if &child.kind == b"trak" {
+            plan_trak(
+                data,
+                offset,
+                child,
+                movie_timescale,
+                duration_seconds,
+                edits,
+            )?;
+        }
+        offset += child.size;
+    }
+    Ok(())
+}
+
+fn plan_trak(
+    data: &[u8],
+    start: usize,
+    header: BoxHeader,
+    movie_timescale: Option<u32>,
+    duration_seconds: f64,
+    edits: &mut Vec<DurationEdit>,
+) -> Result<(), ()> {
+    let payload_start = start + header.header_len;
+    let end = start + header.size;
+    let mut offset = payload_start;
+    while offset < end {
+        let BoxRead::Box(child) = read_box(data, offset, end) else {
+            return Err(());
+        };
+        match &child.kind {
+            b"tkhd" => plan_tkhd(
+                data,
+                offset,
+                child,
+                movie_timescale,
+                duration_seconds,
+                edits,
+            )?,
+            b"edts" => plan_edts(
+                data,
+                offset,
+                child,
+                movie_timescale,
+                duration_seconds,
+                edits,
+            )?,
+            b"mdia" => plan_mdia(data, offset, child, duration_seconds, edits)?,
             _ => {}
         }
-        i += size;
+        offset += child.size;
+    }
+    Ok(())
+}
+
+fn plan_edts(
+    data: &[u8],
+    start: usize,
+    header: BoxHeader,
+    movie_timescale: Option<u32>,
+    duration_seconds: f64,
+    edits: &mut Vec<DurationEdit>,
+) -> Result<(), ()> {
+    let payload_start = start + header.header_len;
+    let end = start + header.size;
+    let mut offset = payload_start;
+    while offset < end {
+        let BoxRead::Box(child) = read_box(data, offset, end) else {
+            return Err(());
+        };
+        if &child.kind == b"elst" {
+            plan_elst(
+                data,
+                offset,
+                child,
+                movie_timescale,
+                duration_seconds,
+                edits,
+            )?;
+        }
+        offset += child.size;
+    }
+    Ok(())
+}
+
+fn plan_mdia(
+    data: &[u8],
+    start: usize,
+    header: BoxHeader,
+    duration_seconds: f64,
+    edits: &mut Vec<DurationEdit>,
+) -> Result<(), ()> {
+    let payload_start = start + header.header_len;
+    let end = start + header.size;
+    let mut offset = payload_start;
+    while offset < end {
+        let BoxRead::Box(child) = read_box(data, offset, end) else {
+            return Err(());
+        };
+        if &child.kind == b"mdhd" {
+            plan_timed_box(data, offset, child, duration_seconds, edits)?;
+        }
+        offset += child.size;
+    }
+    Ok(())
+}
+
+fn plan_timed_box(
+    data: &[u8],
+    start: usize,
+    header: BoxHeader,
+    duration_seconds: f64,
+    edits: &mut Vec<DurationEdit>,
+) -> Result<u32, ()> {
+    let payload_start = start + header.header_len;
+    let end = start + header.size;
+    if end - payload_start < 4 {
+        return Err(());
+    }
+    let version = data[payload_start];
+    match version {
+        0 => {
+            if end - payload_start < 20 {
+                return Err(());
+            }
+            let timescale = read_u32(data, payload_start + 12)?;
+            let duration = read_u32(data, payload_start + 16)?;
+            if timescale == 0 || duration != 0 {
+                return Err(());
+            }
+            let value =
+                scaled_duration(duration_seconds, timescale, DurationWidth::U32).ok_or(())?;
+            edits.push(DurationEdit::U32 {
+                offset: payload_start + 16,
+                value: value as u32,
+            });
+            Ok(timescale)
+        }
+        1 => {
+            if end - payload_start < 32 {
+                return Err(());
+            }
+            let timescale = read_u32(data, payload_start + 20)?;
+            let duration = read_u64(data, payload_start + 24)?;
+            if timescale == 0 || duration != 0 {
+                return Err(());
+            }
+            let value =
+                scaled_duration(duration_seconds, timescale, DurationWidth::U64).ok_or(())?;
+            edits.push(DurationEdit::U64 {
+                offset: payload_start + 24,
+                value,
+            });
+            Ok(timescale)
+        }
+        _ => Err(()),
     }
 }
 
-fn patch_timed_box(box_data: &mut [u8], duration_seconds: f64) -> Option<u32> {
-    let version = *box_data.get(8)?;
-    if version == 0 {
-        let ts = u32::from_be_bytes(box_data.get(20..24)?.try_into().ok()?);
-        let dur = u32::from_be_bytes(box_data.get(24..28)?.try_into().ok()?);
-        if dur == 0 && ts > 0 {
-            let new_dur = (duration_seconds * f64::from(ts)).round() as u32;
-            box_data[24..28].copy_from_slice(&new_dur.to_be_bytes());
+fn plan_tkhd(
+    data: &[u8],
+    start: usize,
+    header: BoxHeader,
+    movie_timescale: Option<u32>,
+    duration_seconds: f64,
+    edits: &mut Vec<DurationEdit>,
+) -> Result<(), ()> {
+    let timescale = movie_timescale.filter(|&ts| ts > 0).ok_or(())?;
+    let payload_start = start + header.header_len;
+    let end = start + header.size;
+    if end - payload_start < 4 {
+        return Err(());
+    }
+    match data[payload_start] {
+        0 => {
+            if end - payload_start < 24 {
+                return Err(());
+            }
+            let duration = read_u32(data, payload_start + 20)?;
+            if duration != 0 {
+                return Err(());
+            }
+            let value =
+                scaled_duration(duration_seconds, timescale, DurationWidth::U32).ok_or(())?;
+            edits.push(DurationEdit::U32 {
+                offset: payload_start + 20,
+                value: value as u32,
+            });
+            Ok(())
         }
-        Some(ts)
-    } else {
-        let ts = u32::from_be_bytes(box_data.get(28..32)?.try_into().ok()?);
-        let dur = u64::from_be_bytes(box_data.get(32..40)?.try_into().ok()?);
-        if dur == 0 && ts > 0 {
-            let new_dur = (duration_seconds * f64::from(ts)).round() as u64;
-            box_data[32..40].copy_from_slice(&new_dur.to_be_bytes());
+        1 => {
+            if end - payload_start < 36 {
+                return Err(());
+            }
+            let duration = read_u64(data, payload_start + 28)?;
+            if duration != 0 {
+                return Err(());
+            }
+            let value =
+                scaled_duration(duration_seconds, timescale, DurationWidth::U64).ok_or(())?;
+            edits.push(DurationEdit::U64 {
+                offset: payload_start + 28,
+                value,
+            });
+            Ok(())
         }
-        Some(ts)
+        _ => Err(()),
     }
 }
 
-fn patch_tkhd_box(box_data: &mut [u8], duration_seconds: f64, movie_timescale: u32) {
-    let Some(&version) = box_data.get(8) else {
-        return;
+fn plan_elst(
+    data: &[u8],
+    start: usize,
+    header: BoxHeader,
+    movie_timescale: Option<u32>,
+    duration_seconds: f64,
+    edits: &mut Vec<DurationEdit>,
+) -> Result<(), ()> {
+    let timescale = movie_timescale.filter(|&ts| ts > 0).ok_or(())?;
+    let payload_start = start + header.header_len;
+    let end = start + header.size;
+    if end - payload_start < 8 {
+        return Err(());
+    }
+    let version = data[payload_start];
+    let entry_size = match version {
+        0 => 12usize,
+        1 => 20usize,
+        _ => return Err(()),
     };
-    if movie_timescale == 0 {
-        return;
+    let count = read_u32(data, payload_start + 4)? as usize;
+    let entries_start = payload_start + 8;
+    let entries_end = count
+        .checked_mul(entry_size)
+        .and_then(|len| entries_start.checked_add(len))
+        .ok_or(())?;
+    if entries_end > end {
+        return Err(());
     }
-    if version == 0 {
-        if let Some(slice) = box_data.get_mut(28..32)
-            && u32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]]) == 0
-        {
-            let new_dur = (duration_seconds * f64::from(movie_timescale)).round() as u32;
-            slice.copy_from_slice(&new_dur.to_be_bytes());
+
+    let mut playable_entry = None;
+    for index in 0..count {
+        let entry = entries_start + index * entry_size;
+        let media_time = match version {
+            0 => i64::from(read_i32(data, entry + 4)?),
+            1 => read_i64(data, entry + 8)?,
+            _ => return Err(()),
+        };
+        match media_time {
+            -1 => {} // empty edit: keep untouched
+            media_time if media_time >= 0 => {
+                if playable_entry.is_some() {
+                    return Err(());
+                }
+                playable_entry = Some(entry);
+            }
+            _ => return Err(()),
         }
-    } else if let Some(slice) = box_data.get_mut(36..44)
-        && u64::from_be_bytes([
-            slice[0], slice[1], slice[2], slice[3], slice[4], slice[5], slice[6], slice[7],
-        ]) == 0
-    {
-        let new_dur = (duration_seconds * f64::from(movie_timescale)).round() as u64;
-        slice.copy_from_slice(&new_dur.to_be_bytes());
     }
+
+    let entry = playable_entry.ok_or(())?;
+    match version {
+        0 => {
+            if read_u32(data, entry)? != 0 {
+                return Err(());
+            }
+            let value =
+                scaled_duration(duration_seconds, timescale, DurationWidth::U32).ok_or(())?;
+            edits.push(DurationEdit::U32 {
+                offset: entry,
+                value: value as u32,
+            });
+        }
+        1 => {
+            if read_u64(data, entry)? != 0 {
+                return Err(());
+            }
+            let value =
+                scaled_duration(duration_seconds, timescale, DurationWidth::U64).ok_or(())?;
+            edits.push(DurationEdit::U64 {
+                offset: entry,
+                value,
+            });
+        }
+        _ => return Err(()),
+    }
+    Ok(())
 }

@@ -34,6 +34,11 @@ export class AudioEngineService {
         this.duration.set(Number.isFinite(raw) && raw > 0 ? raw : 0);
     }
 
+    private hasPlayedWholeTrack(): boolean {
+        const played = this._audio.played;
+        return played.length === 1 && played.start(0) <= 0;
+    }
+
     private listenToAudioEvents(): void {
         this.zone.runOutsideAngular(() => {
             this._audio.addEventListener('timeupdate', () => {
@@ -51,7 +56,12 @@ export class AudioEngineService {
                 this.isPlaying.set(false);
             });
 
-            this._audio.addEventListener('ended', () => this.zone.run(() => this.onEnded?.()));
+            this._audio.addEventListener('ended', () => {
+                if (!this.hasPlayedWholeTrack()) {
+                    return;
+                }
+                this.zone.run(() => this.onEnded?.());
+            });
             this._audio.addEventListener('error', () => {
                 const mediaError = this._audio.error;
                 this.zone.run(() => this.onError?.(mediaError));
@@ -76,11 +86,11 @@ export class AudioEngineService {
     }
 
     public seek(time: number): void {
-        if (!Number.isFinite(time) || time < 0) {
+        const max = this._audio.duration;
+        if (!Number.isFinite(time) || time < 0 || !Number.isFinite(max) || max <= 0) {
             return;
         }
-        const max = this._audio.duration;
-        this._audio.currentTime = Number.isFinite(max) && max > 0 ? Math.min(time, max) : time;
+        this._audio.currentTime = Math.min(time, max);
     }
 
     public pause(): void {

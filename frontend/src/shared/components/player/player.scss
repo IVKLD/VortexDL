@@ -34,4 +34,12 @@
       pointer-events: auto;
     }
   }
+
+  @media (max-height: 840px) {
+    padding: 14px 16px;
+  }
+
+  @media (max-height: 680px) {
+    padding: 10px 16px;
+  }
 }

@@ -1,9 +1,29 @@
-<form id="settings-form" [formRoot]="state.settingsForm" (focusout)="submitBtn.click()">
+<div [class]="'save-status ' + state.saveState()" role="status" aria-live="polite">
+    @switch (state.saveState()) {
+        @case ('saving') {
+            <mat-icon class="rotating">sync</mat-icon>
+            <span>Saving settings…</span>
+        }
+        @case ('saved') {
+            <mat-icon>cloud_done</mat-icon>
+            <span>Settings saved</span>
+        }
+        @case ('dirty') {
+            <mat-icon>edit</mat-icon>
+            <span>Unsaved changes</span>
+        }
+        @case ('error') {
+            <mat-icon>error_outline</mat-icon>
+            <span>Failed to save settings</span>
+        }
+    }
+</div>
+
+<form id="settings-form" [formRoot]="state.settingsForm" (focusout)="state.saveSettings()" (submit)="state.saveSettings()">
     <app-soundcloud-section [form]="state.settingsForm.soundcloud" />
     <app-downloads-section [downloadsForm]="state.settingsForm.downloads" [systemForm]="state.settingsForm.system" />
     <app-network-section [form]="state.settingsForm.network" />
     <app-adb-section [form]="state.settingsForm.adb" />
+    <app-library-sync-section [form]="state.settingsForm.librarySync" />
     <app-sync-section [form]="state.settingsForm.webdav" />
-
-    <button #submitBtn type="submit" style="display: none;"></button>
 </form>

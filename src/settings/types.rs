@@ -50,9 +50,8 @@ pub struct AdbDeviceSettings {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(default, rename_all = "camelCase")]
 pub struct AdbSettings {
-    pub enabled: bool,
     pub auto_sync: bool,
     pub devices: Vec<AdbDeviceSettings>,
 }
@@ -126,6 +125,37 @@ pub struct WebDavSettings {
     pub password: String,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, ToSchema)]
+#[serde(default, rename_all = "camelCase")]
+pub struct LibrarySyncSettings {
+    pub enabled: bool,
+    pub auto_sync: bool,
+    pub remote_url: String,
+    pub branch: String,
+    pub device_name: String,
+    /// SSH authentication mode: "system" (existing ssh-agent / ~/.ssh) or "app" (VortexDL-managed key).
+    pub ssh_auth_mode: String,
+    /// Username for HTTP(S) Git authentication.
+    pub username: String,
+    /// Password or access token for HTTP(S) Git authentication.
+    pub password: String,
+}
+
+impl Default for LibrarySyncSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            auto_sync: false,
+            remote_url: String::new(),
+            branch: "main".to_string(),
+            device_name: String::new(),
+            ssh_auth_mode: "system".to_string(),
+            username: String::new(),
+            password: String::new(),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Default, ToSchema)]
 #[serde(default, rename_all = "camelCase")]
 pub struct UserSettings {
@@ -141,4 +171,6 @@ pub struct UserSettings {
     pub system: SystemSettings,
     #[serde(default)]
     pub webdav: WebDavSettings,
+    #[serde(default)]
+    pub library_sync: LibrarySyncSettings,
 }

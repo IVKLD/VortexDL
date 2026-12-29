@@ -1,7 +1,7 @@
 :host {
   position: sticky;
-  top: 72px;
-  z-index: 10;
+  top: var(--vortex-header-height);
+  z-index: var(--vortex-z-header);
   width: fit-content;
   margin: 0 auto 1em auto;
   background: var(--mat-sys-surface);
@@ -68,6 +68,7 @@
   }
 }
 
+.kind-actions,
 .sort-actions {
   display: flex;
   align-items: center;

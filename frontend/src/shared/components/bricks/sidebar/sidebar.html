@@ -29,6 +29,11 @@
                     />
                 }
 
+                @if (tracking.activeOperations().length > 0) {
+                    <app-active-operations [items]="tracking.activeOperations()"
+                                           (dismiss)="tracking.dismissOperation($event)"/>
+                }
+
                 @if (tracking.activeDownloads().length > 0) {
                     <app-active-downloads [items]="tracking.activeDownloads()"
                                           (remove)="tracking.removeFromQueue($event)"/>
@@ -36,7 +41,9 @@
 
             </div>
 
-            <app-sidebar-notifications/>
+            @if (notifications.notifications().length > 0) {
+                <app-sidebar-notifications/>
+            }
         </div>
     </mat-sidenav>
 

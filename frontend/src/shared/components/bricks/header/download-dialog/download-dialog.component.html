@@ -16,7 +16,7 @@
         </mat-label>
         <input (keyup.enter)="onDownload()" [formField]="urlField" matInput/>
         @if (urlField().invalid()) {
-            <mat-error>{{ urlField().errors()[0]?.message }}</mat-error>
+            <mat-error>{{ urlField().errors()[0]?.message || 'Invalid value' }}</mat-error>
         }
         <mat-hint>SoundCloud or YouTube Track / Playlist URL</mat-hint>
     </mat-form-field>
@@ -41,5 +41,9 @@
 </mat-dialog-content>
 
 <mat-dialog-actions>
-    <button (click)="onDownload()" [disabled]="urlField().invalid()" mat-flat-button>Download</button>
+    <button (click)="onDownloadDirect()" [disabled]="urlField().invalid()" mat-stroked-button>
+        <mat-icon>save</mat-icon>
+        Download to browser
+    </button>
+    <button (click)="onDownload()" [disabled]="urlField().invalid() || isDownloading()" mat-flat-button>Download</button>
 </mat-dialog-actions>
