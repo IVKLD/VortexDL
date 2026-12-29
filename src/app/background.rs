@@ -8,7 +8,7 @@ use tokio::sync::mpsc;
 
 use crate::{
     app::AppError,
-    devices::DeviceService,
+    devices::{DeviceService, is_pulling},
     domain::AudioFormat,
     downloader::{DownloadQueue, MessageLevel, ServerEvent},
     infra::EventBus,
@@ -97,7 +97,11 @@ pub async fn start_library_watcher(
                     });
 
                     library.reindex().await;
-                    devices.sync_connected().await;
+                    if !is_pulling() {
+                        devices.sync_connected().await;
+                    } else {
+                        tracing::debug!("Library watcher: pull from device in progress, skipping reverse sync");
+                    }
 
                     events.publish(ServerEvent::Message {
                         message: "Library reindexing and sync completed".to_string(),

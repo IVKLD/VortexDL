@@ -43,6 +43,13 @@ export class SettingsService {
         );
     }
 
+    public pullFromDevice(deviceId: string, mirror: boolean) {
+        return this._http.post<{ pulled: number; deleted: number; failed: number }>(
+            `/devices/${deviceId}/pull`,
+            { mirror }
+        );
+    }
+
     public scanDevice(deviceId: string) {
         return this._http.post(`/devices/${deviceId}/scan`, {}).pipe(
             withNotification(
@@ -63,7 +70,7 @@ export class SettingsService {
         }).pipe(
             withNotification(
                 this._notification,
-                `Database snapshot ${actionLabel} successfully`,
+                `Configuration snapshot ${actionLabel} successfully`,
                 `Failed to ${failActionLabel} backup`
             )
         );

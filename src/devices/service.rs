@@ -6,7 +6,7 @@ use crate::{
         error::DeviceError,
         players,
         storage::{StorageInfo, StorageType, get_device_storages},
-        sync,
+        sync::{self, PullSyncResult},
     },
     library::LibraryService,
     settings::SettingsManager,
@@ -69,6 +69,22 @@ impl DeviceService {
         force: bool,
     ) -> Result<(), DeviceError> {
         sync::sync_device(device, remote_dir, self.library.clone(), force).await
+    }
+
+    pub async fn pull_from_device(
+        &self,
+        device: &str,
+        remote_dir: &str,
+        mirror: bool,
+    ) -> Result<PullSyncResult, DeviceError> {
+        sync::pull_from_device(
+            device,
+            remote_dir,
+            self.library.clone(),
+            self.settings.clone(),
+            mirror,
+        )
+        .await
     }
 
     pub async fn scan_device(&self, device: &str) -> Result<(), DeviceError> {

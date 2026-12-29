@@ -12,7 +12,8 @@ use axum::{
 };
 use handlers::{
     devices::{
-        devices_ws, get_device_storage_info, list_adb_devices, scan_adb_device, sync_adb_device,
+        PullSyncRequest, devices_ws, get_device_storage_info, list_adb_devices, pull_adb_device,
+        scan_adb_device, sync_adb_device,
     },
     download::{
         direct_download, download_events, get_download_queue, get_syncing_urls, remove_from_queue,
@@ -40,7 +41,7 @@ use crate::{
     app::AppState,
     backup::{BackupAction, BackupTarget, WebDavBackupConfig},
     cli::Args,
-    devices::{StorageInfo, StorageType},
+    devices::{PullSyncResult, StorageInfo, StorageType},
     domain::AudioFormat,
     downloader::{DownloadItem, DownloadStatus, MessageLevel},
     infra::db::DeletedTrackRecord,
@@ -71,6 +72,7 @@ use crate::{
         handlers::devices::ws::devices_ws,
         handlers::devices::list::get_device_storage_info,
         handlers::devices::sync::sync_adb_device,
+        handlers::devices::sync::pull_adb_device,
         handlers::devices::scan::scan_adb_device,
         handlers::settings::config::get_settings,
         handlers::settings::config::update_settings,
@@ -102,6 +104,8 @@ use crate::{
 
             // Storage & ADB
             StorageInfo,
+            PullSyncRequest,
+            PullSyncResult,
             StorageType,
 
             // Download Manager
@@ -195,6 +199,7 @@ fn devices_routes() -> Router<AppState> {
         .route("/ws", get(devices_ws))
         .route("/{device_id}/storage", get(get_device_storage_info))
         .route("/{device_id}/sync", post(sync_adb_device))
+        .route("/{device_id}/pull", post(pull_adb_device))
         .route("/{device_id}/scan", post(scan_adb_device))
 }
 

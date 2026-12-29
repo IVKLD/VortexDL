@@ -9,5 +9,7 @@ mod sync;
 
 pub use error::DeviceError;
 pub use players::PlayerScanner;
+pub use registry::is_pulling;
 pub use service::DeviceService;
 pub use storage::{StorageInfo, StorageType};
+pub use sync::PullSyncResult;

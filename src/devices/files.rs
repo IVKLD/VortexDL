@@ -27,6 +27,29 @@ pub async fn push(device: &str, local: &str, remote: &str) -> Result<(), DeviceE
     Ok(())
 }
 
+pub async fn pull(device: &str, remote: &str, local: &str) -> Result<(), DeviceError> {
+    adb::exec(device, &["pull", remote, local]).await?;
+    Ok(())
+}
+
+/// Pulls to a temporary `.part` file and renames atomically on success so an interrupted
+/// transfer never leaves a truncated audio file in the local library.
+pub async fn pull_atomic(device: &str, remote: &str, local: &str) -> Result<(), DeviceError> {
+    let tmp = format!("{local}.part");
+    if let Err(e) = pull(device, remote, &tmp).await {
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return Err(e);
+    }
+    if let Err(e) = tokio::fs::rename(&tmp, local).await {
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return Err(DeviceError::AdbIo {
+            operation: "rename pulled file",
+            source: e,
+        });
+    }
+    Ok(())
+}
+
 /// Pushes to a temporary `.part` name and renames on success, so an interrupted transfer
 /// never leaves a truncated file under the final name (which sync would treat as present).
 pub async fn push_atomic(device: &str, local: &str, remote: &str) -> Result<(), DeviceError> {

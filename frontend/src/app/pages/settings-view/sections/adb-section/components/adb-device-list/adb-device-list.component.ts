@@ -15,6 +15,8 @@ import { FieldTree, FormField, submit } from "@angular/forms/signals";
 import { AdbDeviceSettings } from "@app/pages/settings-view/models/settings-form.model";
 import { StorageInfo } from "@app/pages/settings-view/models/adb-storage.model";
 import { SettingsService } from "@app/pages/settings-view/settings.service";
+import { NotificationService } from "@app/services/notification.service";
+import { MusicTracksViewState } from "@app/pages/music-tracks-view/music-tracks-view.state";
 import { AsyncPipe } from "@angular/common";
 import { finalize, Observable, shareReplay, switchMap } from "rxjs";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -43,6 +45,8 @@ export class AdbDeviceListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly settingsService = inject(SettingsService);
+  private readonly notification = inject(NotificationService);
+  private readonly tracksState = inject(MusicTracksViewState);
   public readonly form = input.required<FieldTree<AdbDeviceSettings[]>>();
   public readonly connectedDevices = input<string[]>([]);
   private readonly _storagesCache = new Map<
@@ -97,6 +101,43 @@ export class AdbDeviceListComponent {
       .subscribe({
         error: (err) =>
           console.error(`Failed to sync/scan device ${deviceId}:`, err),
+      });
+  }
+
+  protected pullFromDevice(deviceId: string, mirror: boolean) {
+    if (
+      mirror &&
+      !window.confirm(
+        `Replace local library with tracks from ${deviceId}?\nLocal tracks not present on the player will be permanently deleted.`,
+      )
+    ) {
+      return;
+    }
+
+    this.toggleSyncing(deviceId, true);
+
+    this.settingsService
+      .pullFromDevice(deviceId, mirror)
+      .pipe(
+        finalize(() => this.toggleSyncing(deviceId, false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (res) => {
+          const msg = mirror
+            ? `Mirrored from ${deviceId}: ${res.pulled} imported, ${res.deleted} deleted`
+            : `Imported ${res.pulled} tracks from ${deviceId}`;
+          if (res.failed > 0) {
+            this.notification.error(`${msg} (${res.failed} failed)`);
+          } else {
+            this.notification.success(msg);
+          }
+          this.tracksState.refresh().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+        },
+        error: (err) => {
+          console.error(`Failed to pull from device ${deviceId}:`, err);
+          this.notification.error(`Failed to import from ${deviceId}`);
+        },
       });
   }
 

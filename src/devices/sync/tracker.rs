@@ -92,7 +92,9 @@ async fn run_device_tracker(
 
         for id in connected_diff {
             tracing::info!("ADB device connected: {id}");
-            if let Some(cfg) = adb_settings.find_enabled_device(&id) {
+            if adb_settings.auto_sync
+                && let Some(cfg) = adb_settings.find_enabled_device(&id)
+            {
                 spawn_sync(id, cfg.remote_music_dir.clone(), library.clone());
             }
         }

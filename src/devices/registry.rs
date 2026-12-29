@@ -10,6 +10,7 @@ use crate::infra::MutexExt;
 struct DeviceRegistryInner {
     connected: HashSet<String>,
     active_syncs: HashSet<String>,
+    active_pulls: usize,
     last_sync_times: HashMap<String, Instant>,
 }
 
@@ -74,5 +75,25 @@ impl SyncGuard {
 impl Drop for SyncGuard {
     fn drop(&mut self) {
         REGISTRY.lock_unpoisoned().active_syncs.remove(&self.0);
+    }
+}
+
+pub fn is_pulling() -> bool {
+    REGISTRY.lock_unpoisoned().active_pulls > 0
+}
+
+pub struct PullGuard;
+
+impl PullGuard {
+    pub fn acquire() -> Self {
+        REGISTRY.lock_unpoisoned().active_pulls += 1;
+        Self
+    }
+}
+
+impl Drop for PullGuard {
+    fn drop(&mut self) {
+        let mut inner = REGISTRY.lock_unpoisoned();
+        inner.active_pulls = inner.active_pulls.saturating_sub(1);
     }
 }

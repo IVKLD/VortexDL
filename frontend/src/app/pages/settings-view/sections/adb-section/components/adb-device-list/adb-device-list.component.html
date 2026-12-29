@@ -31,6 +31,30 @@
                 [disabled]="
                   isSyncing(device.deviceId) || !device.remoteMusicDir
                 "
+                (click)="pullFromDevice(device.deviceId, false)"
+                class="sync-btn"
+                mat-icon-button
+                type="button"
+                title="Import missing tracks from device to PC"
+              >
+                <mat-icon>download</mat-icon>
+              </button>
+              <button
+                [disabled]="
+                  isSyncing(device.deviceId) || !device.remoteMusicDir
+                "
+                (click)="pullFromDevice(device.deviceId, true)"
+                class="sync-btn"
+                mat-icon-button
+                type="button"
+                title="Replace local library from device (deletes local tracks not on player)"
+              >
+                <mat-icon>sync_alt</mat-icon>
+              </button>
+              <button
+                [disabled]="
+                  isSyncing(device.deviceId) || !device.remoteMusicDir
+                "
                 (click)="syncDevice(device.deviceId)"
                 class="sync-btn"
                 mat-icon-button
