@@ -30,4 +30,13 @@ export class MusicTracksService {
     public download(url: string): Observable<void> {
         return this._http.post<void>('/download', { url });
     }
+
+    public downloadDirect(url: string): void {
+        const link = document.createElement('a');
+        link.href = `/api/download/direct?url=${encodeURIComponent(url)}`;
+        link.download = '';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    }
 }

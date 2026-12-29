@@ -15,7 +15,8 @@ use handlers::{
         devices_ws, get_device_storage_info, list_adb_devices, scan_adb_device, sync_adb_device,
     },
     download::{
-        download_events, get_download_queue, get_syncing_urls, remove_from_queue, start_download,
+        direct_download, download_events, get_download_queue, get_syncing_urls, remove_from_queue,
+        start_download,
     },
     search::search_tracks,
     settings::{
@@ -54,6 +55,7 @@ use crate::{
 #[openapi(
     paths(
         handlers::download::queue::start_download,
+        handlers::download::direct::direct_download,
         handlers::download::queue::get_download_queue,
         handlers::download::queue::remove_from_queue,
         handlers::download::events::download_events,
@@ -166,6 +168,7 @@ pub fn build_router(state: AppState, embed_frontend: bool) -> Router {
 fn download_routes() -> Router<AppState> {
     Router::new()
         .route("/", post(start_download))
+        .route("/direct", get(direct_download))
         .route("/queue", get(get_download_queue))
         .route("/queue/{id}", delete(remove_from_queue))
         .route("/events", get(download_events))

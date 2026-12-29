@@ -41,5 +41,6 @@
 </mat-dialog-content>
 
 <mat-dialog-actions>
+    <button (click)="onDownloadDirect()" [disabled]="urlField().invalid()" mat-stroked-button>Download to browser</button>
     <button (click)="onDownload()" [disabled]="urlField().invalid()" mat-flat-button>Download</button>
 </mat-dialog-actions>

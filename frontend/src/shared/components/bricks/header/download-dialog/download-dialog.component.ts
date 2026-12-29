@@ -67,4 +67,13 @@ export class DownloadDialogComponent {
             error: (err) => console.error('Download failed', err),
         });
     }
+
+    protected onDownloadDirect() {
+        if (this.urlField().invalid()) return;
+        const url = this.urlField().value();
+
+        this._historyService.add(url);
+        this._trackService.downloadDirect(url);
+        this._dialogRef.close();
+    }
 }

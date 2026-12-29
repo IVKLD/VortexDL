@@ -90,6 +90,16 @@ export class SearchView {
         });
     }
 
+    protected downloadDirect(track: SearchTrackItemRdo) {
+        if (!track.permalinkUrl) {
+            this._notification.error('Cannot download: missing track URL');
+            return;
+        }
+
+        this._tracksService.downloadDirect(track.permalinkUrl);
+        this._notification.info(`Downloading "${track.artist} – ${track.title}" to browser...`);
+    }
+
     protected deleteTrack(track: SearchTrackItemRdo) {
         this._tracksService.delete([track.id]).subscribe({
             next: () => this._tracksState.removeTracks([track.id]),

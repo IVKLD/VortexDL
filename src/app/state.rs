@@ -50,11 +50,14 @@ impl AppState {
         }
     }
 
+    pub fn track_downloader(&self) -> TrackDownloader {
+        TrackDownloader::new(self.soundcloud_provider(), self.youtube_provider())
+    }
+
     pub fn download_service(&self) -> DownloadService {
-        let worker = TrackDownloader::new(self.soundcloud_provider(), self.youtube_provider());
         DownloadService::new(
             self.library.clone(),
-            worker,
+            self.track_downloader(),
             self.download_queue.clone(),
             self.settings.clone(),
         )
