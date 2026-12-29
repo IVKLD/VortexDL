@@ -35,8 +35,16 @@ export class SyncState {
 
     private isCurrentProviderValid(): boolean {
         switch (this.selectedProvider()) {
-            case SyncProviderType.WebDav:
-                return this._settingsState.settingsForm.webdav().valid();
+            case SyncProviderType.WebDav: {
+                const webdav = this._settingsState.settingsForm.webdav;
+                const val = webdav().value();
+                return (
+                    webdav().valid() &&
+                    val.baseUrl.trim().length > 0 &&
+                    val.username.trim().length > 0 &&
+                    val.password.trim().length > 0
+                );
+            }
             case SyncProviderType.Local:
                 return this.localPathForm().valid();
             case SyncProviderType.Url:

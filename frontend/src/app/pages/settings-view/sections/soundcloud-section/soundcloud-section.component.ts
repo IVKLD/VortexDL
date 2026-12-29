@@ -5,7 +5,6 @@ import { MatInput } from '@angular/material/input';
 import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import { SettingsFormModel } from '../../models/settings-form.model';
-import { SettingsSwitchCardComponent } from '../../components/settings-switch-card/settings-switch-card.component';
 import { MatTooltip } from '@angular/material/tooltip';
 import { SoundcloudState } from './soundcloud.state';
 
@@ -19,7 +18,6 @@ import { SoundcloudState } from './soundcloud.state';
         MatLabel,
         MatError,
         FormField,
-        SettingsSwitchCardComponent,
         MatTooltip,
         MatButton,
     ],

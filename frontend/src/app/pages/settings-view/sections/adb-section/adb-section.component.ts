@@ -1,4 +1,4 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, effect, inject, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconButton } from '@angular/material/button';
 import { MatDivider } from '@angular/material/divider';
@@ -26,9 +26,9 @@ export class AdbSectionComponent {
 
     public readonly form = input.required<FieldTree<SettingsFormModel['adb']>>();
 
-    // constructor() {
-    //     effect(() => {
-    //         this.state.syncDevicesWithConfig(this.form());
-    //     });
-    // }
+    constructor() {
+        effect(() => {
+            this.state.syncDevicesWithConfig(this.form());
+        });
+    }
 }
