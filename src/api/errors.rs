@@ -258,6 +258,7 @@ impl From<BackupError> for ApiError {
             BackupError::Network(e) => e.into(),
             BackupError::FileSystem(e) => e.into(),
             BackupError::Database(e) => e.into(),
+            BackupError::Settings(e) => e.into(),
             BackupError::Serialization(e) => Self::bad_request(e.to_string()),
             BackupError::InvalidExtension | BackupError::PathTraversal => {
                 Self::bad_request(err.to_string())

@@ -16,9 +16,11 @@ export class SyncState {
     public readonly selectedProvider = signal<SyncProviderType>(SyncProviderType.WebDav);
     public readonly localPath = signal<string>('');
     public readonly restoreUrl = signal<string>('');
+    public readonly restoreToken = signal<string>('');
 
     public readonly localPathForm = form(this.localPath, localPathSchema);
     public readonly restoreUrlForm = form(this.restoreUrl, restoreUrlSchema);
+    public readonly restoreTokenForm = form(this.restoreToken);
 
     public readonly canExport = computed(() => {
         if (this.isExporting() || this.isImporting()) return false;
@@ -61,12 +63,15 @@ export class SyncState {
                         path: this.localPath().trim(),
                     },
                 };
-            case SyncProviderType.Url:
+            case SyncProviderType.Url: {
+                const token = this.restoreToken().trim();
                 return {
                     url: {
                         url: this.restoreUrl().trim(),
+                        ...(token ? { token } : {}),
                     },
                 };
+            }
         }
     }
 

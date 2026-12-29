@@ -22,6 +22,7 @@ export type LocalProviderPayload = {
 
 export type UrlProviderPayload = {
     url: string;
+    token?: string;
 };
 
 export type SyncProviderPayload =

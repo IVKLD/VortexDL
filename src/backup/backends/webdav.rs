@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use reqwest::{
     Client, Method, StatusCode,
@@ -8,11 +10,13 @@ use tracing::debug;
 use crate::backup::error::BackupError;
 
 const SNAPSHOT_FILENAME: &str = "state.json";
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub struct WebDavBackend {
     client: Client,
+    base_url: String,
+    dir_segments: Vec<String>,
     file_url: String,
-    dir_url: String,
     auth_header: String,
 }
 
@@ -23,37 +27,55 @@ impl WebDavBackend {
         username: impl AsRef<str>,
         password: impl AsRef<str>,
     ) -> Result<Self, BackupError> {
-        let client = Client::builder().build()?;
+        let client = Client::builder().timeout(REQUEST_TIMEOUT).build()?;
 
         let credentials = format!("{}:{}", username.as_ref(), password.as_ref());
         let auth_header = format!("Basic {}", STANDARD.encode(credentials.as_bytes()));
 
-        let base = base_url.as_ref().trim_end_matches('/');
-        let dir = remote_dir.as_ref().trim_matches('/');
-        let dir_url = format!("{base}/{dir}");
-        let file_url = format!("{dir_url}/{SNAPSHOT_FILENAME}");
+        let base_url = base_url.as_ref().trim_end_matches('/').to_string();
+        let dir_segments: Vec<String> = remote_dir
+            .as_ref()
+            .split('/')
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .collect();
+
+        let file_url = if dir_segments.is_empty() {
+            format!("{base_url}/{SNAPSHOT_FILENAME}")
+        } else {
+            format!("{base_url}/{}/{SNAPSHOT_FILENAME}", dir_segments.join("/"))
+        };
 
         Ok(Self {
             client,
+            base_url,
+            dir_segments,
             file_url,
-            dir_url,
             auth_header,
         })
     }
 
     async fn ensure_dir(&self) -> Result<(), BackupError> {
-        let response = self
-            .client
-            .request(Method::from_bytes(b"MKCOL").unwrap(), &self.dir_url)
-            .header(AUTHORIZATION, &self.auth_header)
-            .send()
-            .await?;
+        let mut current = self.base_url.clone();
+        for segment in &self.dir_segments {
+            current.push('/');
+            current.push_str(segment);
+            let dir_url = format!("{current}/");
 
-        match response.status() {
-            s if s.is_success() => Ok(()),
-            StatusCode::METHOD_NOT_ALLOWED => Ok(()),
-            other => Err(Self::map_status(other)),
+            let response = self
+                .client
+                .request(Method::from_bytes(b"MKCOL").unwrap(), &dir_url)
+                .header(AUTHORIZATION, &self.auth_header)
+                .send()
+                .await?;
+
+            match response.status() {
+                s if s.is_success() => {}
+                StatusCode::METHOD_NOT_ALLOWED => {}
+                other => return Err(Self::map_status(other)),
+            }
         }
+        Ok(())
     }
 
     fn map_status(status: StatusCode) -> BackupError {

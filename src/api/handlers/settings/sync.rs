@@ -27,8 +27,10 @@ pub struct SnapshotResponse {
         (status = 200, description = "Get snapshot metadata", body = SnapshotResponse)
     )
 )]
-pub async fn get_snapshot_handler() -> Result<impl IntoResponse, BackupError> {
-    let snapshot = BackupService::create_snapshot()?;
+pub async fn get_snapshot_handler(
+    State(state): State<AppState>,
+) -> Result<impl IntoResponse, BackupError> {
+    let snapshot = BackupService::create_snapshot(&state.settings).await?;
     let response = SnapshotResponse {
         sync_records_count: snapshot.synced_ids.len(),
     };
@@ -44,9 +46,9 @@ pub async fn get_snapshot_handler() -> Result<impl IntoResponse, BackupError> {
     )
 )]
 pub async fn sync_handler(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Json(payload): Json<SyncRequest>,
 ) -> Result<StatusCode, BackupError> {
-    BackupService::execute_target(&payload.provider, payload.action).await?;
+    BackupService::execute_target(&state.settings, &payload.provider, payload.action).await?;
     Ok(StatusCode::OK)
 }

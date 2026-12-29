@@ -3,7 +3,7 @@ use std::io;
 use axum::response::{IntoResponse, Response};
 use thiserror::Error;
 
-use crate::{api::errors::ApiError, infra::DbError};
+use crate::{api::errors::ApiError, infra::DbError, settings::SettingsError};
 
 #[derive(Debug, Error)]
 pub enum BackupError {
@@ -27,6 +27,9 @@ pub enum BackupError {
 
     #[error(transparent)]
     Database(#[from] DbError),
+
+    #[error(transparent)]
+    Settings(#[from] SettingsError),
 
     #[error("Backup file must have a .json extension")]
     InvalidExtension,

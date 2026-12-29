@@ -79,8 +79,8 @@
                         Local Snapshot File Path
                     </mat-label>
                     <input [formField]="syncState.localPathForm" matInput
-                           placeholder="./backup/vortexdl.db" />
-                    <mat-hint>Absolute or relative file path for database snapshot backup/restore</mat-hint>
+                           placeholder="./backup/vortexdl.json" />
+                    <mat-hint>Absolute or relative .json file path for configuration snapshot backup/restore</mat-hint>
                 </mat-form-field>
             </div>
         }
@@ -93,8 +93,21 @@
                         Remote Snapshot Download URL
                     </mat-label>
                     <input [formField]="syncState.restoreUrlForm" matInput
-                           placeholder="https://example.com/backup/snapshot.db" />
-                    <mat-hint>Direct HTTP/HTTPS link to database snapshot (Restore only)</mat-hint>
+                           placeholder="https://example.com/backup/state.json" />
+                    <mat-hint>Direct HTTP/HTTPS link to JSON configuration snapshot (Restore only)</mat-hint>
+                </mat-form-field>
+
+                <mat-form-field>
+                    <mat-label>
+                        <mat-icon>key</mat-icon>
+                        Access Token (Optional)
+                    </mat-label>
+                    <input #urlToken="passwordToggle" [formField]="syncState.restoreTokenForm" appPasswordToggle matInput />
+                    <button (click)="urlToken.toggle()" mat-icon-button matSuffix type="button"
+                            [matTooltip]="urlToken.hide() ? 'Show token' : 'Hide token'">
+                        <mat-icon>{{ urlToken.hide() ? 'visibility_off' : 'visibility' }}</mat-icon>
+                    </button>
+                    <mat-hint>Bearer token for private Git/Forgejo raw links</mat-hint>
                 </mat-form-field>
             </div>
         }
@@ -106,7 +119,7 @@
                     [disabled]="!syncState.canExport()"
                     mat-flat-button
                     type="button"
-                    matTooltip="Save database snapshot">
+                    matTooltip="Save configuration snapshot">
                 <mat-icon [class.rotating]="syncState.isExporting()">{{ syncState.isExporting() ? 'sync' : 'cloud_upload' }}</mat-icon>
                 {{ syncState.selectedProvider() === SyncProviderType.Local ? 'Backup to File' : 'Backup to Cloud' }}
             </button>
@@ -116,7 +129,7 @@
                 [disabled]="!syncState.canImport()"
                 mat-stroked-button
                 type="button"
-                matTooltip="Restore database from snapshot">
+                matTooltip="Restore configuration from snapshot">
             <mat-icon [class.rotating]="syncState.isImporting()">{{ syncState.isImporting() ? 'sync' : 'cloud_download' }}</mat-icon>
             {{ syncState.selectedProvider() === SyncProviderType.Local ? 'Restore from File' : 'Restore from Cloud' }}
         </button>

@@ -32,6 +32,8 @@ pub enum BackupTarget {
     Url {
         #[schema(value_type = String)]
         url: Url,
+        #[serde(default)]
+        token: Option<String>,
     },
     WebDav(WebDavBackupConfig),
 }
