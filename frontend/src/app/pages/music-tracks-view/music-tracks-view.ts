@@ -2,8 +2,8 @@ import {Component, computed, inject} from '@angular/core';
 import { AudioFormat } from '@shared/models/audio-format.enum';
 import { MusicTrack } from '@shared/models/music-track.type';
 import {MusicCard} from '@shared/components/music-card/music-card';
-import {MusicTracksViewState} from './music-tracks-view.state';
-import {MusicDetailModalService} from './music-detail-modal/music-detail-modal.service';
+import {MusicLibraryState} from '@app/services/music-library.state';
+import {MusicDetailModalService} from '@app/services/music-detail-modal.service';
 import {PlayerService} from '@app/services/player.service';
 import {TrackActionsService} from '@app/services/track-actions.service';
 import {TrackRestrictionService} from '@app/services/track-restriction.service';
@@ -55,7 +55,7 @@ import {FormatBadgeComponent} from '@shared/components/format-badge/format-badge
 export class MusicTracksView {
     protected readonly actions = inject(TrackActionsService);
     protected readonly details = inject(MusicDetailModalService);
-    protected readonly state = inject(MusicTracksViewState);
+    protected readonly state = inject(MusicLibraryState);
     protected readonly player = inject(PlayerService);
     protected readonly restrictions = inject(TrackRestrictionService);
 

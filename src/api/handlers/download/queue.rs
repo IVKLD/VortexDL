@@ -8,7 +8,8 @@ use axum::{
 use crate::{
     api::types::{DownloadRequest, DownloadStartResponse},
     app::AppState,
-    downloader::{DownloadError, DownloadItem},
+    downloader::DownloadError,
+    events::DownloadItem,
 };
 
 #[utoipa::path(

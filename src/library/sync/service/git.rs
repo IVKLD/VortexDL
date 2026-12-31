@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
 
 use super::{LibrarySyncService, PeerInfo, PreparedSync};
-use crate::downloader::OperationKind;
-use crate::library::sync::{
-    error::LibrarySyncError,
-    git,
-    model::{
-        LibraryManifest, Resolution, SyncApplyRequest, SyncOutcomeDto, SyncPlanDto, merge_clock,
+use crate::{
+    events::{OperationEmitter, OperationKind},
+    library::sync::{
+        error::LibrarySyncError,
+        git,
+        model::{
+            LibraryManifest, Resolution, SyncApplyRequest, SyncOutcomeDto, SyncPlanDto, merge_clock,
+        },
     },
 };
 
@@ -108,13 +110,12 @@ impl LibrarySyncService {
         request: &SyncApplyRequest,
     ) -> Result<SyncOutcomeDto, LibrarySyncError> {
         let prepared = self.prepare_git(&request.resolutions).await?;
-        self.finish_apply(
+        let operation = OperationEmitter::for_kind(
+            &self.events,
             OperationKind::GitLibrarySync,
-            &prepared,
-            "library-git-sync",
             "Library sync (git)",
-            self.apply_git_inner(&prepared),
-        )
-        .await
+        );
+        self.finish_apply(&operation, &prepared, self.apply_git_inner(&prepared))
+            .await
     }
 }

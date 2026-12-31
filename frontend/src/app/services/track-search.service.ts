@@ -4,7 +4,7 @@ import { MusicTrack } from '@shared/models/music-track.type';
 import Fuse from 'fuse.js';
 
 @Injectable({ providedIn: 'root' })
-export class TrackSearch {
+export class TrackSearchService {
     private readonly _fuseCache = new WeakMap<MusicTrack[], Fuse<MusicTrack>>();
 
     public readonly query = signal<string>('');

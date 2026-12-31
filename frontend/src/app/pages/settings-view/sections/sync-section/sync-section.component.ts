@@ -14,7 +14,7 @@ import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form
 import { SyncProviderType } from '@app/pages/settings-view/models/sync-provider-type.enum';
 import { SyncState } from './sync.state';
 import { OperationId } from '@shared/models/operation-id.enum';
-import { OperationStatus } from '@app/services/models/operation-status.enum';
+import { OperationStatus } from '@shared/models/operation-status.enum';
 
 @Component({
     selector: 'app-sync-section',

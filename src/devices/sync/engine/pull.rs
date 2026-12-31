@@ -5,14 +5,14 @@ use std::{
 
 use tracing::{error, info, warn};
 
-use super::{ProgressEmitter, PullSyncResult, local_rel_key::local_rel_key};
+use super::{PullSyncResult, local_rel_key::local_rel_key};
 use crate::{
     devices::{
         DeviceError, files,
         registry::{self, SyncGuard},
     },
     domain::{self, AudioFormat},
-    downloader::OperationKind,
+    events::{OperationEmitter, OperationKind},
     infra::{EventBus, FileService},
     library::LibraryService,
     settings::SettingsManager,
@@ -34,12 +34,7 @@ pub async fn pull_from_device(
     } else {
         format!("Importing from {device}")
     };
-    let progress = ProgressEmitter::new(
-        events,
-        OperationKind::AdbPull,
-        format!("adb-pull:{device}"),
-        label,
-    );
+    let progress = OperationEmitter::for_scope(events, OperationKind::AdbPull, device, label);
     progress.update("Listing device files...", 0, None);
 
     let remote_files = match files::list_files(device, remote_dir).await {

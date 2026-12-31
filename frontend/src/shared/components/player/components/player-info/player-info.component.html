@@ -25,7 +25,7 @@
             }
             <img
                 [ngSrc]="currentTrack.artworkUrl"
-                [ngSrcset]="artworkSrcset(currentTrack.artworkUrl, 160) ?? '1x'"
+                ngSrcset="1x, 2x"
                 alt="Artwork"
                 height="160"
                 priority

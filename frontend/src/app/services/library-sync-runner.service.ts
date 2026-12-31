@@ -4,7 +4,7 @@ import { NotificationService } from '@app/services/notification.service';
 import { LibrarySyncService } from '@app/services/library-sync.service';
 import { LibrarySyncDialogsService } from '@app/pages/settings-view/sections/library-sync-section/library-sync-dialogs.service';
 import { type LibrarySyncRunRequest } from '@app/services/models/library-sync-run-request.type';
-import { Resolution } from '@app/services/models/resolution.enum';
+import { Resolution } from '@shared/models/resolution.enum';
 import { type SyncOutcomeDto } from '@app/services/models/sync-outcome-dto.type';
 import { SyncOutcomeStatus } from '@app/services/models/sync-outcome-status.enum';
 

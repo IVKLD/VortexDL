@@ -1,6 +1,6 @@
 import { AudioFormat } from '@shared/models/audio-format.enum';
 import { MusicTrack } from '@shared/models/music-track.type';
-import { DownloadItem } from '@app/services/models/download-item.type';
+import { DownloadItem } from '@shared/models/download-item.type';
 
 export function downloadItemToMusicTrack(item: DownloadItem): MusicTrack {
     return {

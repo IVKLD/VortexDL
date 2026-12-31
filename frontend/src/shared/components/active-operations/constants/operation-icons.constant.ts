@@ -1,4 +1,4 @@
-import { OperationKind } from '@app/services/models/operation-kind.enum';
+import { OperationKind } from '@shared/models/operation-kind.enum';
 
 export const OPERATION_ICONS: Record<OperationKind, string> = {
     [OperationKind.AdbPull]: 'download',

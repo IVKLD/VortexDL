@@ -1,7 +1,7 @@
 import {Component, inject} from '@angular/core';
 import {NotificationService} from '@app/services/notification.service';
 import {MatIcon} from '@angular/material/icon';
-import { NotificationType } from '@app/services/models/notification-type.enum';
+import { NotificationType } from '@shared/models/notification-type.enum';
 import { NOTIFICATION_ICONS } from './constants/notification-icons.constant';
 
 @Component({

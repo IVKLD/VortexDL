@@ -1,4 +1,4 @@
-import { ConflictReason } from '@app/services/models/conflict-reason.enum';
+import { ConflictReason } from '@shared/models/conflict-reason.enum';
 import { ManifestEntry } from '@app/services/models/manifest-entry.type';
 
 export interface ConflictDto {

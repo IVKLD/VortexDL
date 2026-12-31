@@ -80,11 +80,15 @@ impl TrackDownloader {
                     .as_ref()
                     .map(|u| u.as_str())
                     .unwrap_or("");
-                self.youtube.download(task, url_or_id, on_progress).await?;
+                self.youtube
+                    .download(&task.file_path, url_or_id, on_progress)
+                    .await?;
                 Ok(())
             }
             SourcePlatform::SoundCloud => {
-                self.soundcloud.download(task, on_progress).await?;
+                self.soundcloud
+                    .download(task.track.id, &task.file_path, on_progress)
+                    .await?;
                 Ok(())
             }
             SourcePlatform::Local => Err(DownloadError::LocalTrack {

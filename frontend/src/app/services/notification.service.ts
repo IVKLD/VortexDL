@@ -1,6 +1,6 @@
 import {Injectable, signal} from '@angular/core';
-import { NotificationType } from '@app/services/models/notification-type.enum';
-import { AppNotification } from '@app/services/models/app-notification.type';
+import { NotificationType } from '@shared/models/notification-type.enum';
+import { AppNotification } from '@shared/models/app-notification.type';
 
 @Injectable({
     providedIn: 'root'

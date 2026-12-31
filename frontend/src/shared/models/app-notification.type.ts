@@ -1,4 +1,4 @@
-import { NotificationType } from '@app/services/models/notification-type.enum';
+import { NotificationType } from '@shared/models/notification-type.enum';
 
 export interface AppNotification {
     id: string;

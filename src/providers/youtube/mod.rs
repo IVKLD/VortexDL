@@ -5,13 +5,12 @@ pub mod resolve;
 #[cfg(test)]
 mod tests;
 
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 pub use client::ClientBuilder;
 use yt_audio_downloader::{AudioFormat, Client};
 
 use crate::{
-    downloader::DownloadTask,
     providers::{ProgressCallback, ProviderError},
     settings::SettingsManager,
 };
@@ -29,17 +28,12 @@ impl YouTubeProvider {
 
     pub async fn download(
         &self,
-        task: &DownloadTask,
+        file_path: &Path,
         url_or_id: &str,
         on_progress: Option<ProgressCallback>,
     ) -> Result<(), ProviderError> {
         self.client
-            .download(
-                url_or_id,
-                &task.file_path,
-                AudioFormat::Mp3,
-                on_progress.as_ref(),
-            )
+            .download(url_or_id, file_path, AudioFormat::Mp3, on_progress.as_ref())
             .await?;
 
         Ok(())

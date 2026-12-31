@@ -12,6 +12,7 @@ import {MatButton, MatIconButton} from "@angular/material/button";
 
 import {PlatformChipComponent} from "@shared/components/platform-chip/platform-chip.component";
 import {PlatformPipe} from "@shared/pipes/platform.pipe";
+import {SUPPORTED_DOWNLOAD_URL_PATTERN} from "@shared/constants/supported-download-url-pattern.constant";
 
 @Component({
     selector: 'app-download-dialog',
@@ -48,7 +49,7 @@ export class DownloadDialogComponent {
     protected readonly history = this._historyService.history;
     protected readonly urlField = form(this._urlValue, (f) => {
         required(f, {message: 'URL is required'});
-        pattern(f, /^\s*https?:\/\/(?:(?:[^/\s]+\.)*(?:youtube\.com|soundcloud\.com|soundcloud\.cloud)|youtu\.be)\/.+\s*$/i, {message: 'Invalid SoundCloud or YouTube URL'});
+        pattern(f, SUPPORTED_DOWNLOAD_URL_PATTERN, {message: 'Invalid SoundCloud or YouTube URL'});
     });
 
     protected removeFromHistory(item: string) {

@@ -4,8 +4,6 @@ import { parseHttpUrl } from '@shared/utils/parse-http-url.util';
 
 const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
 const HTTP_SCHEME_PATTERN = /^https?:\/\//i;
-const KNOWN_HOST_PATTERN =
-    /^(?:(?:www|m)\.)?(?:soundcloud\.com|on\.soundcloud\.com|youtube\.com|youtu\.be)\//i;
 
 /**
  * Returns a normalized URL when the input points to a SoundCloud or YouTube playlist,
@@ -25,8 +23,12 @@ export function playlistUrlFromInput(input: string): string | null {
         return null;
     }
 
-    if (!hasHttpScheme && !KNOWN_HOST_PATTERN.test(candidate)) {
-        return null;
+    if (!hasHttpScheme) {
+        const host = candidate.split('/', 1)[0] ?? '';
+
+        if (!isSoundCloudHost(host) && !isYouTubeHost(host)) {
+            return null;
+        }
     }
 
     const url = parseHttpUrl(hasHttpScheme ? candidate : `https://${candidate}`);

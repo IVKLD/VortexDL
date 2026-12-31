@@ -5,7 +5,7 @@ use std::{
 
 use super::{LibrarySyncService, PreparedSync};
 use crate::{
-    downloader::OperationKind,
+    events::OperationEmitter,
     infra::db::apply_json_changes,
     library::{
         LibraryTrack,
@@ -73,10 +73,8 @@ impl PendingStateChanges {
 impl LibrarySyncService {
     pub(super) async fn finish_apply<Fut>(
         &self,
-        kind: OperationKind,
+        operation: &OperationEmitter<'_>,
         prepared: &PreparedSync,
-        op_id: &str,
-        label: &str,
         apply: Fut,
     ) -> Result<SyncOutcomeDto, LibrarySyncError>
     where
@@ -93,16 +91,9 @@ impl LibrarySyncService {
                 message: "Resolve conflicts before syncing".to_string(),
             });
         }
-        self.progress(
-            kind,
-            op_id,
-            label,
-            "Applying library changes...",
-            false,
-            None,
-        );
+        operation.start("Applying library changes...");
         if let Err(e) = apply.await {
-            self.progress(kind, op_id, label, &e.to_string(), true, Some(e.to_string()));
+            operation.fail(e.to_string());
             return Err(e);
         }
         let pulled = prepared.plan.to_local_write.len() as u64;
@@ -112,7 +103,7 @@ impl LibrarySyncService {
         let message = format!(
             "Synced: pulled {pulled}, deleted {deleted_local}, pushed {pushed}, removed {deleted_remote}"
         );
-        self.progress(kind, op_id, label, &message, true, None);
+        operation.finish(&message, 0, None);
         Ok(SyncOutcomeDto {
             status: SyncOutcomeDto::STATUS_APPLIED.to_string(),
             pulled,

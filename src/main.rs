@@ -10,6 +10,7 @@ pub mod cli;
 pub mod devices;
 pub mod domain;
 pub mod downloader;
+pub mod events;
 pub mod infra;
 pub mod library;
 pub mod providers;

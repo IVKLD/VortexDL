@@ -1,5 +1,5 @@
-import { OperationKind } from '@app/services/models/operation-kind.enum';
-import { OperationStatus } from '@app/services/models/operation-status.enum';
+import { OperationKind } from '@shared/models/operation-kind.enum';
+import { OperationStatus } from '@shared/models/operation-status.enum';
 
 export interface OperationProgress {
     kind: OperationKind;

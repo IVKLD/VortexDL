@@ -3,7 +3,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatIconButton } from '@angular/material/button';
 import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { LastPlaylist } from '@app/services/models/last-playlist.type';
+import { LastPlaylist } from '@shared/models/last-playlist.type';
 
 @Component({
     selector: 'app-sidebar-playlist-card',

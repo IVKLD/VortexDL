@@ -1,5 +1,5 @@
 import { Observable } from 'rxjs';
-import { type Resolution } from '@app/services/models/resolution.enum';
+import { type Resolution } from '@shared/models/resolution.enum';
 import { type SyncOutcomeDto } from '@app/services/models/sync-outcome-dto.type';
 import { type SyncPlanDto } from '@app/services/models/sync-plan-dto.type';
 

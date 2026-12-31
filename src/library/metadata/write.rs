@@ -26,7 +26,7 @@ pub struct SaveTrackArgs<'a> {
 }
 
 /// What: Writes ID3v2.3 tags and embedded cover artwork into an audio file.
-/// Flow: Called by `finalize_single_track` after downloading completes.
+/// Flow: Called by `LibraryService::register_downloaded_track` after downloading completes.
 /// Why:  Ensures downloaded tracks have consistent artist/title tags, embedded album artwork,
 ///       and custom metadata (like track ID) so VortexDL can recognize them on future rescans.
 pub fn save_track_info(args: SaveTrackArgs) -> Result<(), MetadataError> {

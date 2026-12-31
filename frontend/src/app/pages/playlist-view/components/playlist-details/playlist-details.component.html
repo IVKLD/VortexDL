@@ -15,7 +15,7 @@
             @if (artwork) {
                 <img
                     [ngSrc]="artwork"
-                    [ngSrcset]="artworkSrcset(artwork, 96) ?? '1x'"
+                    ngSrcset="1x, 2x"
                     [alt]="playlist.title"
                     height="96"
                     priority

@@ -9,8 +9,8 @@ import {
     RxVirtualScrollViewportComponent,
     RxVirtualScrollWindowDirective
 } from '@rx-angular/template/virtual-scrolling';
-import { PlaylistSummary } from '@app/pages/search-view/models/playlist-summary.type';
-import { SearchTrackItemRdo } from '@app/pages/search-view/models/search-track-item-rdo.type';
+import { PlaylistSummary } from '@shared/models/playlist-summary.type';
+import { SearchTrackItemRdo } from '@shared/models/search-track-item-rdo.type';
 import { SearchSkeletonComponent } from './components/search-skeleton/search-skeleton';
 import { SearchHistoryPanelComponent } from './components/search-history-panel/search-history-panel';
 import { SearchResultItemComponent } from './components/search-result-item/search-result-item';

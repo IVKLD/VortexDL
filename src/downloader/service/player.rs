@@ -2,14 +2,9 @@ use url::Url;
 
 use crate::{
     api::types::DownloadStartResponse,
-    downloader::{
-        DownloadError,
-        service::DownloadService,
-        types::{OperationKind, ServerEvent},
-    },
+    downloader::{DownloadError, service::DownloadService},
+    events::{OperationEmitter, OperationKind, ServerEvent},
 };
-
-const PLAYER_SYNC_OPERATION: &str = "send-to-player";
 
 impl DownloadService {
     pub(crate) async fn download_url_contents(&self, url: &Url) -> Result<(), DownloadError> {
@@ -38,30 +33,23 @@ impl DownloadService {
 
         self.spawn_download_job(&url, |service, target_url| async move {
             service.download_url_contents(&target_url).await?;
+            let operation = OperationEmitter::for_kind(
+                service.queue.events(),
+                OperationKind::SendToPlayer,
+                "Sending to player",
+            );
             match service.device_service.sync_connected_players().await {
                 Ok(devices) => {
                     let message = format!("Sent to player(s): {}", devices.join(", "));
                     tracing::info!("{message}");
-                    service.queue.publish(ServerEvent::operation_finished(
-                        OperationKind::SendToPlayer,
-                        PLAYER_SYNC_OPERATION,
-                        "Sending to player",
-                        &message,
-                        1,
-                        Some(1),
-                    ));
+                    operation.finish(&message, 1, Some(1));
                 }
                 Err(e) => {
                     let message = format!("Failed to send to player: {e}");
                     service.queue.publish(ServerEvent::Error {
                         message: message.clone(),
                     });
-                    service.queue.publish(ServerEvent::operation_failed(
-                        OperationKind::SendToPlayer,
-                        PLAYER_SYNC_OPERATION,
-                        "Sending to player",
-                        message,
-                    ));
+                    operation.fail(message);
                 }
             }
             Ok(())

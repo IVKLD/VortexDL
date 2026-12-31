@@ -41,7 +41,7 @@ fn extract_track_id(tag: Option<&Tag>, source_url: Option<&str>, path: &Path) ->
 }
 
 /// What: Extracts artist, title, source URL, and custom metadata from an audio file on disk.
-/// Flow: Called by `Library::scan_library` for new or modified audio files.
+/// Flow: Called by the library scanner when indexing new or modified audio files.
 /// Why:  Inspects ID3v2 tags (including custom TXXX user frames for track ID, source URL, artwork URL),
 ///       falling back to filename heuristics and stable hash generation for non-tagged local files.
 pub fn extract_track_metadata(path: impl AsRef<Path>) -> Option<TrackMetadata> {

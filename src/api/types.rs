@@ -11,7 +11,7 @@ pub struct DownloadRequest {
     pub url: Url,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, ToSchema)]
+#[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum ApiStatus {
     Queued,

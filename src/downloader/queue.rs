@@ -8,7 +8,7 @@ use url::Url;
 
 use crate::{
     domain::{AudioFormat, DiscoveredTrack},
-    downloader::types::{DownloadItem, DownloadStatus, ServerEvent},
+    events::{DownloadItem, DownloadStatus, ServerEvent},
     infra::{EventBus, MutexExt},
 };
 
@@ -23,12 +23,6 @@ struct QueueState {
 pub struct DownloadQueue {
     state: Mutex<QueueState>,
     events: EventBus,
-}
-
-impl Default for DownloadQueue {
-    fn default() -> Self {
-        Self::new(EventBus::default())
-    }
 }
 
 impl DownloadQueue {
@@ -108,18 +102,17 @@ impl DownloadQueue {
             .collect()
     }
 
-    pub fn add_task(&self, task: DiscoveredTrack) -> watch::Receiver<bool> {
+    pub fn add_task(&self, task: DiscoveredTrack) {
         let id = task.id;
         let item = DownloadItem::from(task);
         let mut state = self.state.lock_unpoisoned();
         state.canceled_ids.remove(&id);
-        let (tx, rx) = watch::channel(false);
+        let (tx, _rx) = watch::channel(false);
         state.cancel_senders.insert(id, tx);
         state.tasks.insert(id, item.clone());
         drop(state);
 
         self.publish_track_update(item);
-        rx
     }
 
     pub fn get_cancel_receiver(&self, id: i64) -> Option<watch::Receiver<bool>> {

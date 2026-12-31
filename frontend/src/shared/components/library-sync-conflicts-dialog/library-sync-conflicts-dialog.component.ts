@@ -9,8 +9,8 @@ import {
     MatDialogTitle,
 } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
-import { ConflictReason } from '@app/services/models/conflict-reason.enum';
-import { Resolution } from '@app/services/models/resolution.enum';
+import { ConflictReason } from '@shared/models/conflict-reason.enum';
+import { Resolution } from '@shared/models/resolution.enum';
 import { LibrarySyncConflictsDialogData } from '@shared/components/library-sync-conflicts-dialog/models/library-sync-conflicts-dialog-data.type';
 import { ConflictSideComponent } from '@shared/components/library-sync-conflicts-dialog/components/conflict-side/conflict-side.component';
 import { CONFLICT_REASON_LABELS } from '@shared/components/library-sync-conflicts-dialog/constants/conflict-reason-labels.constant';

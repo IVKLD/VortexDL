@@ -134,16 +134,12 @@ impl From<DownloadError> for ApiError {
 impl From<DeviceError> for ApiError {
     fn from(err: DeviceError) -> Self {
         match err {
-            DeviceError::AlreadyInProgress => Self::conflict("Device is currently syncing")
-                .with_code(ErrorCode::AlreadyProcessing),
             DeviceError::NotAvailable => Self::new(
                 StatusCode::SERVICE_UNAVAILABLE,
                 ErrorCode::DeviceError,
                 "ADB binary not found in PATH",
             ),
-            DeviceError::AdbDisabled | DeviceError::NotConfigured => {
-                Self::bad_request(err.to_string())
-            }
+            DeviceError::NotConfigured => Self::bad_request(err.to_string()),
             DeviceError::NoConnectedPlayer => Self::conflict(err.to_string()),
             _ => Self::internal_with_code(ErrorCode::DeviceError, err.to_string()),
         }

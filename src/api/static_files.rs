@@ -1,10 +1,10 @@
 use axum::{
-    Json,
     http::{StatusCode, Uri, header},
     response::{Html, IntoResponse, Response},
 };
 use rust_embed::RustEmbed;
-use serde_json::json;
+
+use crate::api::errors::ApiError;
 
 #[derive(RustEmbed)]
 #[folder = "frontend/dist/voltexdl/browser/"]
@@ -14,14 +14,7 @@ pub async fn static_handler(uri: Uri) -> impl IntoResponse {
     let path = uri.path().trim_start_matches('/');
 
     if path.starts_with("api/") || path == "api" {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({
-                "status": "error",
-                "message": format!("Endpoint not found: {}", uri.path())
-            })),
-        )
-            .into_response();
+        return ApiError::not_found(format!("Endpoint not found: {}", uri.path())).into_response();
     }
 
     if path.is_empty() {

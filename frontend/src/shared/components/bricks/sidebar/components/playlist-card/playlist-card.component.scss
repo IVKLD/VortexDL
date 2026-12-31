@@ -1,10 +1,8 @@
+@use '../../styles/card';
+
 :host {
+  @include card.card;
   display: block;
-  box-sizing: border-box;
-  padding: 10px 12px;
-  border-radius: 16px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container-low);
   transition: border-color 150ms ease;
 }
 
@@ -16,10 +14,7 @@
   margin-bottom: 4px;
 
   .label {
-    font-size: .68rem;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    color: var(--mat-sys-on-surface-variant);
+    @include card.label;
   }
 
   .close {

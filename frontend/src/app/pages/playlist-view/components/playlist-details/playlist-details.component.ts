@@ -19,10 +19,9 @@ import { PlatformChipComponent } from '@shared/components/platform-chip/platform
 import { DurationPipe } from '@shared/pipes/duration.pipe';
 import { PlatformPipe } from '@shared/pipes/platform.pipe';
 import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
-import { artworkSrcset } from '@shared/utils/artwork-srcset.util';
-import { PlaylistDetails } from '@app/pages/search-view/models/playlist-details.type';
-import { PlaylistSummary } from '@app/pages/search-view/models/playlist-summary.type';
-import { SearchTrackItemRdo } from '@app/pages/search-view/models/search-track-item-rdo.type';
+import { PlaylistDetails } from '@shared/models/playlist-details.type';
+import { PlaylistSummary } from '@shared/models/playlist-summary.type';
+import { SearchTrackItemRdo } from '@shared/models/search-track-item-rdo.type';
 import { SearchViewService } from '@app/pages/search-view/search-view.service';
 import { SEARCH_ROW_HEIGHT } from '@app/pages/search-view/constants/search-row-height.constant';
 import { SearchResultItemComponent } from '@app/pages/search-view/components/search-result-item/search-result-item';
@@ -69,7 +68,6 @@ export class PlaylistDetailsComponent implements OnInit {
         const total = tracks.reduce((sum, track) => sum + (track.duration ?? 0), 0);
         return total > 0 ? total : (this.playlist()?.durationMs ?? 0);
     });
-    protected readonly artworkSrcset = artworkSrcset;
     public readonly loading = this._loading.asReadonly();
     public readonly tracks = this._tracks.asReadonly();
     public readonly playlist = computed(() => this._resolvedPlaylist() ?? this.preview());

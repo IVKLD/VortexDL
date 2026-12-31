@@ -4,9 +4,8 @@ use url::Url;
 
 use crate::{
     api::types::{ApiStatus, DownloadStartResponse},
-    downloader::{
-        DownloadError, queue::DownloadQueue, service::DownloadService, types::ServerEvent,
-    },
+    downloader::{DownloadError, queue::DownloadQueue, service::DownloadService},
+    events::ServerEvent,
 };
 
 pub(super) struct ReservedUrlGuard {

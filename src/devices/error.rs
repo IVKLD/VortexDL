@@ -7,12 +7,6 @@ pub enum DeviceError {
     #[error("adb binary not found in PATH")]
     NotAvailable,
 
-    #[error("Sync already in progress")]
-    AlreadyInProgress,
-
-    #[error("ADB is disabled in settings. Please enable it in settings to sync.")]
-    AdbDisabled,
-
     #[error("Failed to run adb {command}: {source}")]
     AdbSpawn {
         command: String,
@@ -63,9 +57,6 @@ pub enum DeviceError {
         "No configured and enabled ADB player is connected. Connect a player and enable it in Settings → ADB."
     )]
     NoConnectedPlayer,
-
-    #[error("Failed to push {failed} track(s) to the device")]
-    PushFailed { failed: u64 },
 
     #[error(
         "Library synchronization failed: Library sync with {device_id} has {conflicts} unresolved conflict(s)"

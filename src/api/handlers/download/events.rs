@@ -9,7 +9,7 @@ use tokio::sync::broadcast::error::RecvError;
 
 use crate::{
     app::AppState,
-    downloader::{MessageLevel, ServerEvent},
+    events::{MessageLevel, ServerEvent},
 };
 
 async fn send_event(socket: &mut WebSocket, event: &ServerEvent) -> bool {

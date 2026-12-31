@@ -19,7 +19,7 @@ import { StatusBadgeComponent } from "@shared/components/status-badge/status-bad
 import { StatusBadgeVariant } from "@shared/components/status-badge/models/status-badge-variant.enum";
 import { OperationProgressComponent } from '@shared/components/operation-progress/operation-progress.component';
 import { EmptyPaneComponent } from "@shared/components/empty-pane/empty-pane";
-import { OperationStatus } from '@app/services/models/operation-status.enum';
+import { OperationStatus } from '@shared/models/operation-status.enum';
 
 @Component({
   selector: "app-adb-device-list",

@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, map } from 'rxjs';
 import { LastPlaylistService } from '@app/services/last-playlist.service';
-import { PlaylistSummary } from '@app/pages/search-view/models/playlist-summary.type';
+import { PlaylistSummary } from '@shared/models/playlist-summary.type';
 import { EmptyPaneComponent } from '@shared/components/empty-pane/empty-pane';
 import { PlaylistDetailsComponent } from './components/playlist-details/playlist-details.component';
 import { PlaylistNavigationState } from './models/playlist-navigation-state.type';

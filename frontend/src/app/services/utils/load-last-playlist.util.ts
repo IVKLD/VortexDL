@@ -1,5 +1,5 @@
-import { PlaylistSummary } from '@app/pages/search-view/models/playlist-summary.type';
-import { LastPlaylist } from '@app/services/models/last-playlist.type';
+import { PlaylistSummary } from '@shared/models/playlist-summary.type';
+import { LastPlaylist } from '@shared/models/last-playlist.type';
 import { LAST_PLAYLIST_STORAGE_KEY } from '@app/services/constants/last-playlist-storage-key.constant';
 
 export function loadLastPlaylist(): LastPlaylist | null {

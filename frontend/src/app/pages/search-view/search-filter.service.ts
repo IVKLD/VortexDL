@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { SearchTrackItemRdo } from '@app/pages/search-view/models/search-track-item-rdo.type';
+import { SearchTrackItemRdo } from '@shared/models/search-track-item-rdo.type';
 import { SearchDurationFilter } from '@app/pages/search-view/models/search-duration-filter.enum';
 import { DURATION_MATCHERS } from '@app/pages/search-view/constants/duration-matchers.constant';
 

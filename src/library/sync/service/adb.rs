@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use super::{LibrarySyncService, PeerInfo, PreparedSync};
 use crate::{
     devices::{adb, files},
-    downloader::OperationKind,
+    events::{OperationEmitter, OperationKind},
     infra::FileService,
     library::sync::{
         error::LibrarySyncError,
@@ -106,13 +106,15 @@ impl LibrarySyncService {
         let prepared = self
             .prepare_adb(device, remote_dir, &request.resolutions)
             .await?;
-        let op_id = format!("adb-library-sync:{device}");
-        let label = format!("Syncing library with {device}");
-        self.finish_apply(
+        let operation = OperationEmitter::for_scope(
+            &self.events,
             OperationKind::AdbLibrarySync,
+            device,
+            format!("Syncing library with {device}"),
+        );
+        self.finish_apply(
+            &operation,
             &prepared,
-            &op_id,
-            &label,
             self.apply_adb_inner(device, remote_dir, &prepared),
         )
         .await

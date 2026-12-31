@@ -1,21 +1,18 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, firstValueFrom } from 'rxjs';
+import { finalize } from 'rxjs';
 import { AdbService } from './adb.service';
 import { NotificationService } from '@app/services/notification.service';
 import { DownloadTrackingService } from '@app/services/download-tracking.service';
-import { OperationProgress } from '@app/services/models/operation-progress.type';
-import { OperationStatus } from '@app/services/models/operation-status.enum';
+import { OperationProgress } from '@shared/models/operation-progress.type';
+import { OperationStatus } from '@shared/models/operation-status.enum';
 import { LibrarySyncService } from '@app/services/library-sync.service';
 import { LibrarySyncRunnerService } from '@app/services/library-sync-runner.service';
 import { SyncOutcomeStatus } from '@app/services/models/sync-outcome-status.enum';
 import { OperationId } from '@shared/models/operation-id.enum';
-import { MusicTracksViewState } from '@app/pages/music-tracks-view/music-tracks-view.state';
-import { ConfirmDialogComponent } from '@shared/components/dialogs/confirm/confirm-dialog.component';
-import { type ConfirmDialogData } from '@shared/components/dialogs/confirm/models/confirm-dialog-data.type';
+import { MusicLibraryState } from '@app/services/music-library.state';
+import { ConfirmDialogService } from '@shared/components/dialogs/confirm/confirm-dialog.service';
 import { updateSet } from '@shared/utils/update-set.util';
-import { DialogResult } from '@shared/models/dialog-result.enum';
 
 @Injectable()
 export class AdbDeviceActionsService {
@@ -23,8 +20,8 @@ export class AdbDeviceActionsService {
     private readonly _librarySync = inject(LibrarySyncService);
     private readonly _syncRunner = inject(LibrarySyncRunnerService);
     private readonly _notification = inject(NotificationService);
-    private readonly _dialog = inject(MatDialog);
-    private readonly _tracksState = inject(MusicTracksViewState);
+    private readonly _confirm = inject(ConfirmDialogService);
+    private readonly _tracksState = inject(MusicLibraryState);
     private readonly _tracking = inject(DownloadTrackingService);
     private readonly _destroyRef = inject(DestroyRef);
 
@@ -41,23 +38,17 @@ export class AdbDeviceActionsService {
             .subscribe();
     }
 
-    private async confirmMirror(deviceId: string): Promise<boolean> {
-        const ref = this._dialog.open<ConfirmDialogComponent, ConfirmDialogData, DialogResult>(
-            ConfirmDialogComponent,
+    private confirmMirror(deviceId: string): Promise<boolean> {
+        return this._confirm.open(
             {
-                data: {
-                    title: 'Replace local library?',
-                    message: `Replace local library with tracks from ${deviceId}?\nLocal tracks not present on the player will be permanently deleted.`,
-                    confirmLabel: 'Replace library',
-                    icon: 'sync_alt',
-                    danger: true,
-                },
-                width: '480px',
-                maxWidth: '95vw',
+                title: 'Replace local library?',
+                message: `Replace local library with tracks from ${deviceId}?\nLocal tracks not present on the player will be permanently deleted.`,
+                confirmLabel: 'Replace library',
+                icon: 'sync_alt',
+                danger: true,
             },
+            '480px',
         );
-
-        return (await firstValueFrom(ref.afterClosed())) === DialogResult.Confirmed;
     }
 
     public getDeviceOperation(deviceId: string): OperationProgress | undefined {

@@ -1,7 +1,7 @@
-import { ServerEventType } from '@app/services/models/server-event-type.enum';
-import { DownloadItem } from '@app/services/models/download-item.type';
-import { OperationProgress } from '@app/services/models/operation-progress.type';
-import { MessageLevel } from '@app/services/models/message-level.enum';
+import { ServerEventType } from '@shared/models/server-event-type.enum';
+import { DownloadItem } from '@shared/models/download-item.type';
+import { OperationProgress } from '@shared/models/operation-progress.type';
+import { MessageLevel } from '@shared/models/message-level.enum';
 
 export type ServerEvent =
     | { type: ServerEventType.TrackUpdate; item: DownloadItem }

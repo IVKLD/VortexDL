@@ -1,6 +1,6 @@
 use tokio::sync::broadcast;
 
-use crate::downloader::ServerEvent;
+use crate::events::ServerEvent;
 
 #[derive(Clone, Debug)]
 pub struct EventBus {

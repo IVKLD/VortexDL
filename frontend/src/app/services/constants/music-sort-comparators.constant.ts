@@ -1,4 +1,4 @@
-import { MusicSortOption } from '@app/pages/music-tracks-view/models/music-sort-option.enum';
+import { MusicSortOption } from '@app/services/models/music-sort-option.enum';
 import { MusicTrack } from '@shared/models/music-track.type';
 import { SortComparator } from '@shared/models/sort-comparator.type';
 

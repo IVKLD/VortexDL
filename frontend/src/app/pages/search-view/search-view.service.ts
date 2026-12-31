@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { PlaylistDetails } from '@app/pages/search-view/models/playlist-details.type';
+import { PlaylistDetails } from '@shared/models/playlist-details.type';
 import { PlaylistSearchRdo } from '@app/pages/search-view/models/playlist-search-rdo.type';
 import { SearchRdo } from '@app/pages/search-view/models/search-rdo.type';
 import { SearchDurationFilter } from '@app/pages/search-view/models/search-duration-filter.enum';

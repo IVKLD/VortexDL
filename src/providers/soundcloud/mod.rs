@@ -9,13 +9,12 @@ mod tests;
 pub mod transcoding;
 pub mod waveform;
 
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 pub use client::ClientBuilder;
 use soundcloud_rs::{Client, StreamSource, Tracks, TracksQuery};
 
 use crate::{
-    downloader::DownloadTask,
     infra::net::HttpClientPool,
     providers::{ProgressCallback, ProviderError},
     settings::SettingsManager,
@@ -72,21 +71,23 @@ impl SoundCloudProvider {
 
     pub async fn download(
         &self,
-        task: &DownloadTask,
+        track_id: i64,
+        file_path: &Path,
         on_progress: Option<ProgressCallback>,
     ) -> Result<(), ProviderError> {
-        let stream = self.resolve_stream(None, task.track.id).await?;
-        self.download_resolved(task, &stream, on_progress).await
+        let stream = self.resolve_stream(None, track_id).await?;
+        self.download_resolved(file_path, &stream, on_progress)
+            .await
     }
 
     async fn download_resolved(
         &self,
-        task: &DownloadTask,
+        file_path: &Path,
         stream: &StreamSource,
         on_progress: Option<ProgressCallback>,
     ) -> Result<(), ProviderError> {
         self.client
-            .download_stream(stream, &task.file_path, on_progress.as_ref())
+            .download_stream(stream, file_path, on_progress.as_ref())
             .await?;
         Ok(())
     }

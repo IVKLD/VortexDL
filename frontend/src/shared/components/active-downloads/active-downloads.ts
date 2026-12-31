@@ -4,7 +4,7 @@ import {
     RxVirtualFor,
     RxVirtualScrollViewportComponent,
 } from '@rx-angular/template/virtual-scrolling';
-import { DownloadItem } from '@app/services/models/download-item.type';
+import { DownloadItem } from '@shared/models/download-item.type';
 import {ActiveDownloadItemComponent} from './components/active-download-item/active-download-item.component';
 
 @Component({

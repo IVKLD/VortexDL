@@ -3,9 +3,9 @@ import { HeaderFeature } from '@shared/components/bricks/header/models/header-fe
 import { HeaderSortOption } from '@shared/components/bricks/header/models/header-sort-option.type';
 import { DashboardView } from './pages/dashboard-view/dashboard-view';
 import { MusicTracksView } from './pages/music-tracks-view/music-tracks-view';
-import { MusicSortOption } from '@app/pages/music-tracks-view/models/music-sort-option.enum';
-import { MusicTracksViewState } from './pages/music-tracks-view/music-tracks-view.state';
-import { TrackSearch } from './pages/music-tracks-view/track-search.service';
+import { MusicSortOption } from '@app/services/models/music-sort-option.enum';
+import { MusicLibraryState } from '@app/services/music-library.state';
+import { TrackSearchService } from '@app/services/track-search.service';
 import { SearchView } from './pages/search-view/search-view';
 import { SearchViewState } from './pages/search-view/search-view.state';
 import { PlaylistView } from './pages/playlist-view/playlist-view';
@@ -29,10 +29,10 @@ export const routes: CustomRoute[] = [
         title: 'Musics',
         resolve: {
             headerSearch: () => ({
-                formField: inject(TrackSearch).form,
+                formField: inject(TrackSearchService).form,
             }),
             headerSort: () => {
-                const state = inject(MusicTracksViewState);
+                const state = inject(MusicLibraryState);
                 return {
                     value: state.sortOption,
                     onSortChange: (sort: MusicSortOption) => state.setSortOption(sort),

@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { PlayableTrack } from '@shared/models/playable-track.type';
-import { MusicDetailModal } from './music-detail-modal';
+import { MusicDetailModal } from '@shared/components/music-detail-modal/music-detail-modal';
 
 @Injectable({ providedIn: 'root' })
 export class MusicDetailModalService {

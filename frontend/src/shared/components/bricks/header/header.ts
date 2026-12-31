@@ -6,7 +6,7 @@ import { HeaderSearchBind } from '@shared/components/bricks/header/models/header
 import { HeaderSortBind } from '@shared/components/bricks/header/models/header-sort-bind.type';
 import {filter} from 'rxjs';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {MusicTracksViewState} from '@app/pages/music-tracks-view/music-tracks-view.state';
+import {MusicLibraryState} from '@app/services/music-library.state';
 
 import {MatFormField, MatPrefix} from '@angular/material/form-field';
 import {MatInput} from '@angular/material/input';
@@ -36,7 +36,7 @@ export class Header {
     private readonly _router = inject(Router);
     private readonly _route = inject(ActivatedRoute);
 
-    private readonly _musicState = inject(MusicTracksViewState);
+    private readonly _musicState = inject(MusicLibraryState);
 
     private readonly _dialog = inject(MatDialog);
     private readonly _downloadTracking = inject(DownloadTrackingService);

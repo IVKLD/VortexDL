@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
-import { PlaylistSummary } from '@app/pages/search-view/models/playlist-summary.type';
-import { LastPlaylist } from '@app/services/models/last-playlist.type';
+import { PlaylistSummary } from '@shared/models/playlist-summary.type';
+import { LastPlaylist } from '@shared/models/last-playlist.type';
 import { clearLastPlaylist } from '@app/services/utils/clear-last-playlist.util';
 import { loadLastPlaylist } from '@app/services/utils/load-last-playlist.util';
 import { saveLastPlaylist } from '@app/services/utils/save-last-playlist.util';

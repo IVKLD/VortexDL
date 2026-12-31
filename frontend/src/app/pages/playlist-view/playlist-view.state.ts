@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { PlaylistSummary } from '@app/pages/search-view/models/playlist-summary.type';
+import { PlaylistSummary } from '@shared/models/playlist-summary.type';
 
 @Injectable()
 export class PlaylistViewState {

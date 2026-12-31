@@ -1,5 +1,5 @@
 use crate::{
-    downloader::{OperationKind, ServerEvent},
+    events::{OperationEmitter, OperationKind},
     infra::EventBus,
     library::{
         LibraryService,
@@ -13,12 +13,9 @@ pub async fn reindex_library_with_events(
     events: &EventBus,
     on_reconcile_error: impl FnOnce(LibrarySyncError),
 ) -> ReconcileSummary {
-    events.publish(ServerEvent::operation_started(
-        OperationKind::LibraryReindex,
-        "library-reindex",
-        "Reindexing library",
-        "Scanning music directory...",
-    ));
+    let operation =
+        OperationEmitter::for_kind(events, OperationKind::LibraryReindex, "Reindexing library");
+    operation.start("Scanning music directory...");
     let count = library.reindex().await;
     let summary = match sync_service.reconcile_local().await {
         Ok(summary) => summary,
@@ -27,13 +24,7 @@ pub async fn reindex_library_with_events(
             ReconcileSummary::default()
         }
     };
-    events.publish(ServerEvent::operation_finished(
-        OperationKind::LibraryReindex,
-        "library-reindex",
-        "Reindexing library",
-        format!("Indexed {count} tracks"),
-        count as u64,
-        Some(count as u64),
-    ));
+    let indexed = count as u64;
+    operation.finish(format!("Indexed {count} tracks"), indexed, Some(indexed));
     summary
 }

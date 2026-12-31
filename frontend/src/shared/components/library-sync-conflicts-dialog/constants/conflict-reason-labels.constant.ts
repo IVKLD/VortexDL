@@ -1,4 +1,4 @@
-import { ConflictReason } from '@app/services/models/conflict-reason.enum';
+import { ConflictReason } from '@shared/models/conflict-reason.enum';
 
 export const CONFLICT_REASON_LABELS: Record<ConflictReason, string> = {
     [ConflictReason.BothModified]: 'Both modified',

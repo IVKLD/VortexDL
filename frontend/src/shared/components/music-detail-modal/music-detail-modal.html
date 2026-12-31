@@ -17,7 +17,7 @@
             <img
                 [alt]="track.title"
                 [ngSrc]="track.artworkUrl"
-                [ngSrcset]="artworkSrcset(track.artworkUrl, 240) ?? '1x'"
+                ngSrcset="1x, 2x"
                 height="240"
                 priority
                 width="240"

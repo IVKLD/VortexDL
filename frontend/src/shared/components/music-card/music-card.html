@@ -9,7 +9,7 @@
         <img
             [alt]="data.title"
             [ngSrc]="data.artworkUrl"
-            [ngSrcset]="artworkSrcset(data.artworkUrl, 48) ?? '1x'"
+            ngSrcset="1x, 2x"
             height="48"
             width="48"
         />

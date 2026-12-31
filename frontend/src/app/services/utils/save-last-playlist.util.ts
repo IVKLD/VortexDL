@@ -1,4 +1,4 @@
-import { LastPlaylist } from '@app/services/models/last-playlist.type';
+import { LastPlaylist } from '@shared/models/last-playlist.type';
 import { LAST_PLAYLIST_STORAGE_KEY } from '@app/services/constants/last-playlist-storage-key.constant';
 
 export function saveLastPlaylist(lastPlaylist: LastPlaylist) {

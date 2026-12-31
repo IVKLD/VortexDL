@@ -1,11 +1,10 @@
 import { inject, Injectable, signal } from "@angular/core";
-import { MatDialog } from "@angular/material/dialog";
-import { MusicTracksViewState } from "@app/pages/music-tracks-view/music-tracks-view.state";
-import { MusicTracksService } from "@app/pages/music-tracks-view/music-tracks.service";
+import { MusicLibraryState } from "@app/services/music-library.state";
+import { MusicTracksService } from "@app/services/music-tracks.service";
 import { NotificationService } from "@app/services/notification.service";
 import { PlayerService } from "@app/services/player.service";
 import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
-import { ConfirmDialogComponent } from '@shared/components/dialogs/confirm/confirm-dialog.component';
+import { ConfirmDialogService } from '@shared/components/dialogs/confirm/confirm-dialog.service';
 import { type ConfirmDialogData } from '@shared/components/dialogs/confirm/models/confirm-dialog-data.type';
 import { AudioFormat } from '@shared/models/audio-format.enum';
 import { PlayableTrack } from '@shared/models/playable-track.type';
@@ -14,16 +13,15 @@ import { triggerBrowserDownload } from '@shared/utils/trigger-browser-download.u
 import { updateSet } from '@shared/utils/update-set.util';
 import { type DownloadOptions } from '@app/services/models/download-options.type';
 import { buildDirectDownloadUrl } from '@app/services/utils/build-direct-download-url.util';
-import { DialogResult } from '@shared/models/dialog-result.enum';
 import { finalize } from 'rxjs';
 
 @Injectable({
   providedIn: "root",
 })
 export class TrackActionsService {
-  private readonly _dialog = inject(MatDialog);
+  private readonly _confirm = inject(ConfirmDialogService);
   private readonly _api = inject(MusicTracksService);
-  private readonly _tracksState = inject(MusicTracksViewState);
+  private readonly _tracksState = inject(MusicLibraryState);
   private readonly _notification = inject(NotificationService);
   private readonly _player = inject(PlayerService);
   private readonly _pending = signal<ReadonlySet<number>>(new Set());
@@ -164,16 +162,9 @@ export class TrackActionsService {
       danger: true,
     };
 
-    this._dialog
-      .open<ConfirmDialogComponent, ConfirmDialogData, DialogResult>(ConfirmDialogComponent, {
-        data: dialogData,
-        width: '420px',
-        maxWidth: '95vw',
-      })
-      .afterClosed()
-      .subscribe((result) => {
-        if (result === DialogResult.Confirmed) this.delete([data.id]);
-      });
+    this._confirm.open(dialogData, '420px').then((confirmed) => {
+      if (confirmed) this.delete([data.id]);
+    });
   }
 
   public openSource(url: string) {

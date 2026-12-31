@@ -1,22 +1,22 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { MusicTracksService } from '@app/pages/music-tracks-view/music-tracks.service';
+import { MusicTracksService } from '@app/services/music-tracks.service';
 import { DownloadTrackingService } from '@app/services/download-tracking.service';
 import { LoadingService } from '@app/services/loading.service';
 import { MusicTrack } from '@shared/models/music-track.type';
 import { Observable, tap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MusicSortOption } from '@app/pages/music-tracks-view/models/music-sort-option.enum';
-import { MUSIC_SORT_COMPARATORS } from '@app/pages/music-tracks-view/constants/music-sort-comparators.constant';
+import { MusicSortOption } from '@app/services/models/music-sort-option.enum';
+import { MUSIC_SORT_COMPARATORS } from '@app/services/constants/music-sort-comparators.constant';
 import { SortModule } from '@shared/utils/sort-module.util';
-import { TrackSearch } from './track-search.service';
-import { TrackSelection } from './track-selection.service';
+import { TrackSearchService } from './track-search.service';
+import { TrackSelectionService } from './track-selection.service';
 
 @Injectable({ providedIn: 'root' })
-export class MusicTracksViewState {
+export class MusicLibraryState {
     private readonly _api = inject(MusicTracksService);
     private readonly _tracking = inject(DownloadTrackingService);
-    public readonly selection = inject(TrackSelection);
-    public readonly search = inject(TrackSearch);
+    public readonly selection = inject(TrackSelectionService);
+    public readonly search = inject(TrackSearchService);
 
     private readonly _tracks = signal<MusicTrack[]>([]);
     private readonly _sortOption = signal<MusicSortOption>(MusicSortOption.DATE_DESC);

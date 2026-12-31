@@ -12,7 +12,4 @@ pub enum LibraryError {
 
     #[error("Background task error: {0}")]
     TaskJoin(#[from] tokio::task::JoinError),
-
-    #[error("Track not found: {0}")]
-    TrackNotFound(i64),
 }

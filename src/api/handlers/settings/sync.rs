@@ -1,11 +1,11 @@
-use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
+use axum::{Json, extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
     app::AppState,
     backup::{BackupAction, BackupError, BackupService, BackupTarget},
-    downloader::{OperationKind, ServerEvent},
+    events::{OperationEmitter, OperationKind},
 };
 
 #[derive(Deserialize, ToSchema)]
@@ -30,12 +30,12 @@ pub struct SnapshotResponse {
 )]
 pub async fn get_snapshot_handler(
     State(state): State<AppState>,
-) -> Result<impl IntoResponse, BackupError> {
+) -> Result<Json<SnapshotResponse>, BackupError> {
     let snapshot = BackupService::create_snapshot(&state.settings).await?;
     let response = SnapshotResponse {
         sync_records_count: snapshot.synced_ids.len(),
     };
-    Ok((StatusCode::OK, Json(response)))
+    Ok(Json(response))
 }
 
 #[utoipa::path(
@@ -50,42 +50,28 @@ pub async fn sync_handler(
     State(state): State<AppState>,
     Json(payload): Json<SyncRequest>,
 ) -> Result<StatusCode, BackupError> {
-    let (kind, id, label, phase) = match payload.action {
+    let (kind, label, phase) = match payload.action {
         BackupAction::Export => (
             OperationKind::BackupExport,
-            "backup-export",
             "Exporting configuration",
             "Uploading configuration snapshot...",
         ),
         BackupAction::Import => (
             OperationKind::BackupImport,
-            "backup-import",
             "Importing configuration",
             "Downloading configuration snapshot...",
         ),
     };
-
-    state
-        .events
-        .publish(ServerEvent::operation_started(kind, id, label, phase));
+    let operation = OperationEmitter::for_kind(&state.events, kind, label);
+    operation.start(phase);
 
     match BackupService::execute_target(&state.settings, &payload.provider, payload.action).await {
         Ok(()) => {
-            state.events.publish(ServerEvent::operation_finished(
-                kind,
-                id,
-                label,
-                "Completed",
-                1,
-                Some(1),
-            ));
+            operation.finish("Completed", 1, Some(1));
             Ok(StatusCode::OK)
         }
         Err(e) => {
-            let msg = e.to_string();
-            state
-                .events
-                .publish(ServerEvent::operation_failed(kind, id, label, msg));
+            operation.fail(e.to_string());
             Err(e)
         }
     }

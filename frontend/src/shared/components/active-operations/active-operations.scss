@@ -1,12 +1,10 @@
+@use '../bricks/sidebar/styles/card';
+
 :host {
-  box-sizing: border-box;
+  @include card.card;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
-  border-radius: 16px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container-low);
 }
 
 header {
@@ -16,11 +14,7 @@ header {
   gap: .5em;
 
   span {
-    font-size: .68rem;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    color: var(--mat-sys-on-surface-variant);
-    font-weight: 500;
+    @include card.label;
   }
 
   mark {

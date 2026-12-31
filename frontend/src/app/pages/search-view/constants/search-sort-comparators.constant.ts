@@ -1,5 +1,5 @@
 import { SearchSortOption } from '@app/pages/search-view/models/search-sort-option.enum';
-import { SearchTrackItemRdo } from '@app/pages/search-view/models/search-track-item-rdo.type';
+import { SearchTrackItemRdo } from '@shared/models/search-track-item-rdo.type';
 import { SortComparator } from '@shared/models/sort-comparator.type';
 
 export const SEARCH_SORT_COMPARATORS: Record<SearchSortOption, SortComparator<SearchTrackItemRdo>> = {

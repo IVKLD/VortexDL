@@ -1,7 +1,7 @@
 import { computed, Injectable, signal } from '@angular/core';
 
 @Injectable({ providedIn: 'root' })
-export class TrackSelection {
+export class TrackSelectionService {
     private readonly _ids = signal<number[]>([]);
 
     public readonly ids = this._ids.asReadonly();

@@ -9,13 +9,13 @@ import { DurationPipe } from '@shared/pipes/duration.pipe';
 import { CompactNumberPipe } from '@shared/pipes/compact-number.pipe';
 import { PlatformChipComponent } from '@shared/components/platform-chip/platform-chip.component';
 import { PlatformPipe } from '@shared/pipes/platform.pipe';
-import { SearchTrackItemRdo } from '@app/pages/search-view/models/search-track-item-rdo.type';
+import { SearchTrackItemRdo } from '@shared/models/search-track-item-rdo.type';
 import { TrackRestrictionService } from '@app/services/track-restriction.service';
 import { PlayerService } from '@app/services/player.service';
 import { DownloadTrackingService } from '@app/services/download-tracking.service';
 import { TrackActionsService } from '@app/services/track-actions.service';
-import { MusicTracksViewState } from '@app/pages/music-tracks-view/music-tracks-view.state';
-import { MusicDetailModalService } from '@app/pages/music-tracks-view/music-detail-modal/music-detail-modal.service';
+import { MusicLibraryState } from '@app/services/music-library.state';
+import { MusicDetailModalService } from '@app/services/music-detail-modal.service';
 import { isSameTrackId } from '@shared/utils/is-same-track-id.util';
 import { trackRestrictionTooltip } from '@shared/utils/track-restriction-tooltip.util';
 import { SearchProvider } from '@app/pages/search-view/models/search-provider.enum';
@@ -40,7 +40,7 @@ import { SearchProvider } from '@app/pages/search-view/models/search-provider.en
 export class SearchResultItemComponent {
     private readonly _player = inject(PlayerService);
     private readonly _restrictions = inject(TrackRestrictionService);
-    private readonly _state = inject(MusicTracksViewState);
+    private readonly _state = inject(MusicLibraryState);
     private readonly _tracking = inject(DownloadTrackingService);
     private readonly _actions = inject(TrackActionsService);
     private readonly _details = inject(MusicDetailModalService);

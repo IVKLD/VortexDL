@@ -4,7 +4,7 @@ use tokio::task::JoinHandle;
 
 use crate::{
     devices::{adb, apply_target, enabled_targets, error::DeviceError, registry},
-    downloader::{MessageLevel, ServerEvent},
+    events::{MessageLevel, ServerEvent},
     infra::EventBus,
     library::{LibraryService, sync::LibrarySyncService},
     settings::SettingsManager,

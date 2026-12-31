@@ -112,9 +112,6 @@ impl From<LibraryError> for ApiError {
             LibraryError::Metadata(e) => Self::internal(e.to_string()),
             LibraryError::Database(e) => e.into(),
             LibraryError::TaskJoin(e) => Self::internal(e.to_string()),
-            LibraryError::TrackNotFound(id) => {
-                Self::not_found(format!("Track {id} not found")).with_code(ErrorCode::TrackNotFound)
-            }
         }
     }
 }

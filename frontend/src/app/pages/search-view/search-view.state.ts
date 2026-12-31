@@ -6,13 +6,13 @@ import { SettingsState } from '@app/pages/settings-view/settings.state';
 import { DEFAULT_SEARCH_SETTINGS } from '@app/pages/search-view/constants/default-search-settings.constant';
 import { DURATION_OPTIONS } from '@app/pages/search-view/constants/duration-options.constant';
 import { SORT_OPTIONS } from '@app/pages/search-view/constants/sort-options.constant';
-import { PlaylistSummary } from '@app/pages/search-view/models/playlist-summary.type';
+import { PlaylistSummary } from '@shared/models/playlist-summary.type';
 import { SearchContentKind } from '@app/pages/search-view/models/search-content-kind.enum';
 import { SearchDurationFilter } from '@app/pages/search-view/models/search-duration-filter.enum';
 import { SearchProvider } from '@app/pages/search-view/models/search-provider.enum';
 import { SearchSettingsModel } from '@app/pages/search-view/models/search-settings-model.type';
 import { SearchSortOption } from '@app/pages/search-view/models/search-sort-option.enum';
-import { SearchTrackItemRdo } from '@app/pages/search-view/models/search-track-item-rdo.type';
+import { SearchTrackItemRdo } from '@shared/models/search-track-item-rdo.type';
 import { appendUnique } from '@app/pages/search-view/utils/append-unique.util';
 import { playlistUrlFromInput } from '@app/pages/search-view/utils/playlist-url-from-input.util';
 import { SEARCH_SORT_COMPARATORS } from '@app/pages/search-view/constants/search-sort-comparators.constant';
@@ -152,9 +152,9 @@ export class SearchViewState {
 
     public async search(query: string): Promise<void> {
         const trimmed = query.trim();
+        this._searchRequestId++;
 
         if (!trimmed) {
-            this._searchRequestId++;
             this._submittedQuery = '';
             this.query.set('');
             this.hasSearched.set(false);

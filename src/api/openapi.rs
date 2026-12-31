@@ -15,7 +15,7 @@ use crate::{
     backup::{BackupAction, BackupTarget, WebDavBackupConfig},
     devices::{PullSyncResult, StorageInfo, StorageType},
     domain::{AudioFormat, TrackRestriction},
-    downloader::{DownloadItem, DownloadStatus, MessageLevel},
+    events::{DownloadItem, DownloadStatus, MessageLevel},
     infra::{db::DeletedTrackRecord, net::ProxyHealthResult},
     library::{
         LibraryStats,

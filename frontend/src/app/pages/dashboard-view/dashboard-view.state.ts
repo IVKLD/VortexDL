@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { MusicTracksViewState } from '@app/pages/music-tracks-view/music-tracks-view.state';
+import { MusicLibraryState } from '@app/services/music-library.state';
 import { DownloadTrackingService } from '@app/services/download-tracking.service';
 import { NotificationService } from '@app/services/notification.service';
 import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
@@ -16,7 +16,7 @@ import { bucketTimestampsByDays } from '@app/pages/dashboard-view/utils/bucket-t
 @Injectable({ providedIn: 'root' })
 export class DashboardViewState {
     private readonly _api = inject(DashboardViewService);
-    private readonly _musicState = inject(MusicTracksViewState);
+    private readonly _musicState = inject(MusicLibraryState);
     private readonly _notification = inject(NotificationService);
     private readonly _tracking = inject(DownloadTrackingService);
     private readonly _fileSize = new FileSizePipe();

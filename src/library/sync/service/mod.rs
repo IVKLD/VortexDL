@@ -9,7 +9,6 @@ mod reconcile;
 use std::collections::{BTreeMap, HashMap};
 
 use crate::{
-    downloader::{OperationKind, ServerEvent},
     infra::{EventBus, hostname_or, now_ms},
     library::{
         LibraryService, LibraryTrack,
@@ -77,28 +76,6 @@ impl LibrarySyncService {
             settings,
             events,
         }
-    }
-
-    fn progress(
-        &self,
-        kind: OperationKind,
-        id: &str,
-        label: &str,
-        phase: &str,
-        done: bool,
-        error: Option<String>,
-    ) {
-        if let Some(error) = error {
-            self.events
-                .publish(ServerEvent::operation_failed(kind, id, label, error));
-            return;
-        }
-        let event = if done {
-            ServerEvent::operation_finished(kind, id, label, phase, 0, None)
-        } else {
-            ServerEvent::operation_started(kind, id, label, phase)
-        };
-        self.events.publish(event);
     }
 
     async fn device_name(&self) -> String {

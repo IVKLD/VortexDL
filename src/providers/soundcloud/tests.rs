@@ -5,8 +5,6 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use super::{SoundCloudProvider, waveform::normalize_waveform};
 use crate::{
-    domain::DiscoveredTrack,
-    downloader::DownloadTask,
     infra::{FileService, net::HttpClientPool},
     settings::{SettingsManager, UserSettings},
 };
@@ -49,17 +47,6 @@ async fn download_resolved_keeps_missing_permalink_url() {
         HttpClientPool::default(),
     );
     let file_path = FileService::unique_temp_path("vortexdl-sc-download", ".mp3");
-    let task = DownloadTask {
-        track: DiscoveredTrack {
-            id: 42,
-            title: "Track".to_string(),
-            artist: "Artist".to_string(),
-            artwork_url: None,
-            permalink_url: None,
-            duration_ms: None,
-        },
-        file_path: file_path.clone(),
-    };
     let stream = StreamSource {
         url: format!("http://{addr}/track.mp3"),
         stream_type: StreamType::Progressive,
@@ -67,11 +54,10 @@ async fn download_resolved_keeps_missing_permalink_url() {
     };
 
     provider
-        .download_resolved(&task, &stream, None)
+        .download_resolved(&file_path, &stream, None)
         .await
         .expect("download");
 
-    assert!(task.track.permalink_url.is_none());
     assert_eq!(
         tokio::fs::read(&file_path).await.expect("read file"),
         payload

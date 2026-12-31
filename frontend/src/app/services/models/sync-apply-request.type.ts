@@ -1,4 +1,4 @@
-import { Resolution } from '@app/services/models/resolution.enum';
+import { Resolution } from '@shared/models/resolution.enum';
 
 export interface SyncApplyRequest {
     resolutions: Record<string, Resolution>;
