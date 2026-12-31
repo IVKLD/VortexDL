@@ -1,19 +1,6 @@
 import {Injectable, signal} from '@angular/core';
-
-export enum NotificationType {
-    Info = 'info',
-    Success = 'success',
-    Error = 'error'
-}
-
-export interface AppNotification {
-    id: string;
-    message: string;
-    type: NotificationType;
-    dismissing?: boolean;
-    shaking?: boolean;
-    expanded?: boolean;
-}
+import { NotificationType } from '@app/services/models/notification-type.enum';
+import { AppNotification } from '@app/services/models/app-notification.type';
 
 @Injectable({
     providedIn: 'root'

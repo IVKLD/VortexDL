@@ -1,5 +1,5 @@
 import { required, schema } from '@angular/forms/signals';
-import { LibrarySyncSettings } from '../../models/settings-form.model';
+import { LibrarySyncSettings } from '@app/pages/settings-view/models/library-sync-settings.type';
 
 export const librarySyncSchema = schema<LibrarySyncSettings>((f) => {
     required(f.remoteUrl, {

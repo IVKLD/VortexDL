@@ -1,7 +1,6 @@
-use axum::response::{IntoResponse, Response};
 use thiserror::Error;
 
-use crate::{api::errors::ApiError, infra::DbError};
+use crate::infra::DbError;
 
 #[derive(Debug, Error)]
 pub enum SettingsError {
@@ -10,10 +9,4 @@ pub enum SettingsError {
 
     #[error(transparent)]
     Database(#[from] DbError),
-}
-
-impl IntoResponse for SettingsError {
-    fn into_response(self) -> Response {
-        ApiError::from(self).into_response()
-    }
 }

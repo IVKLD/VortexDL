@@ -4,7 +4,8 @@ import { WebSocketService } from '@app/services/websocket.service';
 import { finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FieldTree } from '@angular/forms/signals';
-import { AdbDeviceSettings, SettingsFormModel } from '../../models/settings-form.model';
+import { AdbDeviceSettings } from '@app/pages/settings-view/models/adb-device-settings.type';
+import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
 
 @Injectable()
 export class AdbState {

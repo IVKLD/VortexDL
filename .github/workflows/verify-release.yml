@@ -42,5 +42,8 @@ jobs:
       - name: Lint
         run: just lint
 
+      - name: Test
+        run: just test
+
       - name: Build
         run: just build

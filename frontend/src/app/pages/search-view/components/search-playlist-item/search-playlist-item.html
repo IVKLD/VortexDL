@@ -1,7 +1,7 @@
 <app-music-card
     [track]="card()"
     [isActive]="isActive()"
-    (playTrack)="playPlaylist.emit(playlist())"
+    [showPlayOverlay]="false"
     (click)="openPlaylist.emit(playlist())"
     [matContextMenuTriggerFor]="cardMenu"
 >
@@ -43,10 +43,5 @@
     <button mat-menu-item (click)="openPlaylist.emit(playlist())">
         <mat-icon>queue_music</mat-icon>
         <span>Open playlist</span>
-    </button>
-
-    <button mat-menu-item (click)="playPlaylist.emit(playlist())">
-        <mat-icon>play_arrow</mat-icon>
-        <span>Play all</span>
     </button>
 </mat-menu>

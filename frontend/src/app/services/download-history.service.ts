@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BaseStorageHistoryService } from '@shared/utils/search-history.utils';
+import { BaseStorageHistoryService } from '@shared/services/base-storage-history.service';
 
 @Injectable({ providedIn: 'root' })
 export class DownloadHistoryService extends BaseStorageHistoryService {

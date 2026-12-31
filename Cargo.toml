@@ -40,7 +40,7 @@ sha2 = "0.11.3"
 
 [profile.release]
 strip = true
-opt-level = "z"     # Optimize for size
+opt-level = 3       # Optimize for runtime performance
 lto = true          # Full LTO
 codegen-units = 1   # Maximum optimization
 panic = "abort"     # Remove unwinding code
@@ -49,3 +49,6 @@ panic = "abort"     # Remove unwinding code
 inherits = "release"
 lto = true
 codegen-units = 1
+
+[lints.clippy]
+too_many_lines = "deny"

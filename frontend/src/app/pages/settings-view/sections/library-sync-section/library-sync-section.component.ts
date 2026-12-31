@@ -8,10 +8,10 @@ import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { MatTooltip } from '@angular/material/tooltip';
-import type { SyncRelation } from '@app/services/library-sync.service';
+import { type SyncRelation } from '@app/services/models/sync-relation.type';
 import { PasswordToggleDirective } from '@shared/directives/password-toggle.directive';
 import { SettingsSwitchCardComponent } from '../../components/settings-switch-card/settings-switch-card.component';
-import { SettingsFormModel } from '../../models/settings-form.model';
+import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
 import { LibrarySyncState } from './library-sync.state';
 
 @Component({

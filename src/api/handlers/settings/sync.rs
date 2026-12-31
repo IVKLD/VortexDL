@@ -5,7 +5,7 @@ use utoipa::ToSchema;
 use crate::{
     app::AppState,
     backup::{BackupAction, BackupError, BackupService, BackupTarget},
-    downloader::{OperationProgress, ServerEvent},
+    downloader::ServerEvent,
 };
 
 #[derive(Deserialize, ToSchema)]
@@ -63,46 +63,34 @@ pub async fn sync_handler(
         ),
     };
 
-    state.events.publish(ServerEvent::OperationProgress {
-        operation: OperationProgress {
-            id: id.to_string(),
-            label: label.to_string(),
-            phase: phase.to_string(),
-            current: 0,
-            total: None,
-            done: false,
-            error: None,
-        },
-    });
+    state.events.publish(ServerEvent::operation(
+        id, label, phase, 0, None, false, None,
+    ));
 
     match BackupService::execute_target(&state.settings, &payload.provider, payload.action).await {
         Ok(()) => {
-            state.events.publish(ServerEvent::OperationProgress {
-                operation: OperationProgress {
-                    id: id.to_string(),
-                    label: label.to_string(),
-                    phase: "Completed".to_string(),
-                    current: 1,
-                    total: Some(1),
-                    done: true,
-                    error: None,
-                },
-            });
+            state.events.publish(ServerEvent::operation(
+                id,
+                label,
+                "Completed",
+                1,
+                Some(1),
+                true,
+                None,
+            ));
             Ok(StatusCode::OK)
         }
         Err(e) => {
             let msg = e.to_string();
-            state.events.publish(ServerEvent::OperationProgress {
-                operation: OperationProgress {
-                    id: id.to_string(),
-                    label: label.to_string(),
-                    phase: msg.clone(),
-                    current: 0,
-                    total: None,
-                    done: true,
-                    error: Some(msg),
-                },
-            });
+            state.events.publish(ServerEvent::operation(
+                id,
+                label,
+                msg.clone(),
+                0,
+                None,
+                true,
+                Some(msg),
+            ));
             Err(e)
         }
     }

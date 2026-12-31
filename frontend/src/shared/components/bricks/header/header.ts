@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import {ActivatedRoute, NavigationEnd, Router} from '@angular/router';
-import {HeaderFeature} from './header.types';
+import { HeaderFeature } from '@shared/components/bricks/header/models/header-feature.enum';
 import {filter, finalize} from 'rxjs';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {MusicTracksViewState} from '@app/pages/music-tracks-view/music-tracks-view.state';
@@ -21,7 +21,7 @@ import {MusicTracksService} from '@app/pages/music-tracks-view/music-tracks.serv
 import {NotificationService} from '@app/services/notification.service';
 import {DownloadTrackingService} from '@app/services/download-tracking.service';
 import {DownloadDialogComponent} from './download-dialog/download-dialog.component';
-import {parseErrorMessage} from '@shared/error-utils';
+import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
 import packageJson from '@package';
 
 @Component({

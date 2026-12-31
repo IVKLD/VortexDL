@@ -126,16 +126,14 @@ async fn resolve_remote_music_dir(
     state: &AppState,
     device_id: &str,
 ) -> Result<String, LibrarySyncError> {
-    let settings = state.settings.read().await;
-    let device_cfg = settings
+    state
+        .settings
+        .read()
+        .await
         .adb
-        .devices
-        .iter()
-        .find(|d| d.device_id == device_id);
-    match device_cfg {
-        Some(cfg) if !cfg.remote_music_dir.is_empty() => Ok(cfg.remote_music_dir.clone()),
-        _ => Err(LibrarySyncError::Device(DeviceError::NotConfigured)),
-    }
+        .remote_music_dir_for(device_id)
+        .map(str::to_string)
+        .ok_or(LibrarySyncError::Device(DeviceError::NotConfigured))
 }
 
 #[utoipa::path(

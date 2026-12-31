@@ -10,13 +10,9 @@ import {
 } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { FileSizePipe } from '@shared/pipes/file-size.pipe';
-import type { ConflictDto, ConflictReason, Resolution } from '@app/services/library-sync.service';
-
-export interface LibrarySyncConflictsDialogData {
-    conflicts: ConflictDto[];
-    peerName: string;
-    localDeviceName?: string;
-}
+import { type ConflictReason } from '@app/services/models/conflict-reason.type';
+import { type Resolution } from '@app/services/models/resolution.type';
+import { LibrarySyncConflictsDialogData } from '@shared/components/library-sync-conflicts-dialog/models/library-sync-conflicts-dialog-data.type';
 
 @Component({
     selector: 'app-library-sync-conflicts-dialog',

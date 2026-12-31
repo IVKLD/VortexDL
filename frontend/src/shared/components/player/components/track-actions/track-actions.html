@@ -5,8 +5,14 @@
     <mat-icon>shuffle</mat-icon>
 </button>
 
-<button (click)="downloadTrack.emit(currentTrack)" mat-icon-button matTooltip="Download" matTooltipPosition="above">
-    <mat-icon>save</mat-icon>
+<button (click)="saveToLibrary.emit(currentTrack)" [disabled]="isLocal() || loading()" mat-icon-button
+        [matTooltip]="isLocal() ? 'Already in library' : 'Save to library'" matTooltipPosition="above">
+    <mat-icon>{{ isLocal() ? 'library_add_check' : 'library_add' }}</mat-icon>
+</button>
+
+<button (click)="sendToPlayer.emit(currentTrack)" [disabled]="loading()" mat-icon-button
+        matTooltip="Send to player" matTooltipPosition="above">
+    <mat-icon>send_to_mobile</mat-icon>
 </button>
 
 @if (currentTrack.sourceUrl || currentTrack.permalinkUrl; as link) {

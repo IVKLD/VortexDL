@@ -18,6 +18,7 @@ impl BackupService {
     ) -> Result<BackupSnapshot, BackupError> {
         let mut settings = settings_manager.read().await.clone();
         settings.webdav.password.clear();
+        settings.library_sync.password.clear();
 
         let cached = TrackCacheRepo::get_all()?;
         let synced_ids = cached
@@ -41,6 +42,9 @@ impl BackupService {
         let current = settings_manager.read().await.clone();
         if snapshot.settings.webdav.password.is_empty() {
             snapshot.settings.webdav.password = current.webdav.password;
+        }
+        if snapshot.settings.library_sync.password.is_empty() {
+            snapshot.settings.library_sync.password = current.library_sync.password;
         }
 
         if let BackupTarget::WebDav(cfg) = target {

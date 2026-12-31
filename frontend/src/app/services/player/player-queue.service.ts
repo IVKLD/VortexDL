@@ -1,11 +1,13 @@
-import { Injectable, signal } from '@angular/core';
-import { PlayableTrack } from '@shared/models/music-track.model';
-import { shuffleArray } from '@shared/utils/array.utils';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { PlayableTrack } from '@shared/models/playable-track.type';
+import { shuffleArray } from '@shared/utils/shuffle-array.util';
+import { TrackRestrictionService } from '@app/services/track-restriction.service';
 
 @Injectable({
     providedIn: 'root'
 })
 export class PlayerQueueService {
+    private readonly restrictions = inject(TrackRestrictionService);
     private readonly _queue = signal<PlayableTrack[]>([]);
     private readonly _shuffle = signal<boolean>(
         localStorage.getItem('player_shuffle') === 'true'
@@ -14,11 +16,13 @@ export class PlayerQueueService {
     private shuffleQueue: PlayableTrack[] = [];
     private shuffleIndex = -1;
 
-    public readonly queue = this._queue.asReadonly();
+    public readonly queue = computed(() =>
+        this._queue().filter((track) => !this.restrictions.isRestricted(track))
+    );
     public readonly shuffle = this._shuffle.asReadonly();
 
     public setQueue(tracks: PlayableTrack[], currentTrack: PlayableTrack | null): void {
-        this._queue.set(tracks);
+        this._queue.set(this.restrictions.filterPlayable(tracks));
         if (this._shuffle()) {
             this.generateShuffleQueue(currentTrack);
         }
@@ -45,7 +49,7 @@ export class PlayerQueueService {
     }
 
     public generateShuffleQueue(current: PlayableTrack | null): void {
-        const q = shuffleArray(this._queue());
+        const q = shuffleArray(this.restrictions.filterPlayable(this._queue()));
         if (q.length === 0) {
             this.shuffleQueue = [];
             this.shuffleIndex = -1;
@@ -82,16 +86,24 @@ export class PlayerQueueService {
             if (this.shuffleQueue.length === 0) {
                 this.generateShuffleQueue(currentTrack);
             }
-            if (this.shuffleQueue.length > 0) {
-                this.shuffleIndex = (this.shuffleIndex + 1) % this.shuffleQueue.length;
-                return this.shuffleQueue[this.shuffleIndex] ?? null;
+            const length = this.shuffleQueue.length;
+            for (let step = 1; step <= length; step++) {
+                const idx = (this.shuffleIndex + step + length) % length;
+                const candidate = this.shuffleQueue[idx];
+                if (candidate && !this.restrictions.isRestricted(candidate)) {
+                    this.shuffleIndex = idx;
+                    return candidate;
+                }
             }
             return null;
         }
 
         const currentIndex = q.findIndex(t => t.id === currentTrack.id);
-        const nextIndex = (currentIndex + 1) % q.length;
-        return q[nextIndex] ?? null;
+        for (let step = 1; step <= q.length; step++) {
+            const candidate = q[(currentIndex + step + q.length) % q.length];
+            if (candidate && !this.restrictions.isRestricted(candidate)) return candidate;
+        }
+        return null;
     }
 
     public getPreviousTrack(currentTrack: PlayableTrack | null): PlayableTrack | null {
@@ -102,15 +114,23 @@ export class PlayerQueueService {
             if (this.shuffleQueue.length === 0) {
                 this.generateShuffleQueue(currentTrack);
             }
-            if (this.shuffleQueue.length > 0) {
-                this.shuffleIndex = (this.shuffleIndex - 1 + this.shuffleQueue.length) % this.shuffleQueue.length;
-                return this.shuffleQueue[this.shuffleIndex] ?? null;
+            const length = this.shuffleQueue.length;
+            for (let step = 1; step <= length; step++) {
+                const idx = (this.shuffleIndex - step + 2 * length) % length;
+                const candidate = this.shuffleQueue[idx];
+                if (candidate && !this.restrictions.isRestricted(candidate)) {
+                    this.shuffleIndex = idx;
+                    return candidate;
+                }
             }
             return null;
         }
 
         const currentIndex = q.findIndex(t => t.id === currentTrack.id);
-        const prevIndex = (currentIndex - 1 + q.length) % q.length;
-        return q[prevIndex] ?? null;
+        for (let step = 1; step <= q.length; step++) {
+            const candidate = q[(currentIndex - step + 2 * q.length) % q.length];
+            if (candidate && !this.restrictions.isRestricted(candidate)) return candidate;
+        }
+        return null;
     }
 }

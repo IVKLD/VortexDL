@@ -10,10 +10,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
     ProxyCheckerDialogComponent
 } from "@app/pages/settings-view/sections/network-section/components/fallback-checker-dialog/proxy-checker-dialog.component";
-import {NetworkSettings} from "@app/pages/settings-view/models/settings-form.model";
+import { NetworkSettings } from '@app/pages/settings-view/models/network-settings.type';
 import {SettingsTestingService} from "@app/pages/settings-view/settings.service";
 import {SettingsState} from "@app/pages/settings-view/settings.state";
-import {parseErrorMessage} from '@shared/error-utils';
+import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
 import { StatusBadgeComponent } from '@shared/components/status-badge/status-badge.component';
 import { EmptyPaneComponent } from '@shared/components/empty-pane/empty-pane';
 

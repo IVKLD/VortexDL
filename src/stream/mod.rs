@@ -1,12 +1,17 @@
 pub mod cache;
 pub mod error;
-mod hls;
+mod range;
 pub mod service;
-#[cfg(test)]
-mod tests;
-pub mod types;
 
 pub use cache::{CachedStream, StreamCache};
 pub use error::StreamError;
+pub use range::ByteRange;
+use serde::Serialize;
 pub use service::StreamService;
-pub use types::WaveformResponse;
+use utoipa::ToSchema;
+
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WaveformResponse {
+    pub samples: Vec<f32>,
+}

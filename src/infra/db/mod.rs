@@ -10,7 +10,7 @@ pub mod cache;
 pub mod settings;
 pub mod stats;
 
-pub use cache::{CachedTrack, TrackCacheRepo};
+pub use cache::{CachedTrack, TrackCacheReader, TrackCacheRepo};
 pub use settings::SettingsRepo;
 pub use stats::{DeletedTrackRecord, PersistentStats, StatsRepo};
 

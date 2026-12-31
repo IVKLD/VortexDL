@@ -29,7 +29,9 @@ app-music-card {
       background: var(--vortex-card-bg);
       color: var(--mat-sys-on-surface-variant);
       border: 1px solid var(--mat-sys-outline-variant);
-      max-width: 100px;
+      max-width: none;
+      flex-shrink: 0;
+      white-space: nowrap;
     }
 
     .duration {

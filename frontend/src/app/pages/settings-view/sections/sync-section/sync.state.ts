@@ -2,7 +2,9 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import { SettingsService } from '../../settings.service';
 import { SettingsState } from '../../settings.state';
-import { SyncAction, SyncProviderPayload, SyncProviderType } from '../../models/sync.model';
+import { SyncAction } from '@app/pages/settings-view/models/sync-action.enum';
+import { SyncProviderPayload } from '@app/pages/settings-view/models/sync-provider-payload.type';
+import { SyncProviderType } from '@app/pages/settings-view/models/sync-provider-type.enum';
 import { firstValueFrom } from 'rxjs';
 import { localPathSchema, restoreUrlSchema } from './sync.schema';
 
@@ -83,16 +85,22 @@ export class SyncState {
         }
     }
 
-    public async exportBackup(): Promise<void> {
-        if (!this.canExport()) return;
+    private async runBackup(action: SyncAction): Promise<void> {
+        const canRun = action === SyncAction.Export ? this.canExport() : this.canImport();
+        if (!canRun) return;
         const payload = this.getProviderPayload();
         if (!payload) return;
 
-        this.isExporting.set(true);
+        const busy = action === SyncAction.Export ? this.isExporting : this.isImporting;
+        busy.set(true);
         try {
             await this._settingsState.runExternalSync(async () => {
                 try {
-                    await firstValueFrom(this._api.syncBackup(SyncAction.Export, payload));
+                    await firstValueFrom(this._api.syncBackup(action, payload));
+                    if (action === SyncAction.Import) {
+                        // Reload settings inside the same auto-save pause so we never overwrite the import.
+                        await this._settingsState.loadSettings(true);
+                    }
                 } catch {
                     // Error notification is shown by syncBackup; never rethrow into click handlers.
                 }
@@ -100,30 +108,15 @@ export class SyncState {
         } catch {
             // Ignore unexpected failures so click handlers never surface unhandled rejections.
         } finally {
-            this.isExporting.set(false);
+            busy.set(false);
         }
     }
 
-    public async importBackup(): Promise<void> {
-        if (!this.canImport()) return;
-        const payload = this.getProviderPayload();
-        if (!payload) return;
+    public exportBackup(): Promise<void> {
+        return this.runBackup(SyncAction.Export);
+    }
 
-        this.isImporting.set(true);
-        try {
-            await this._settingsState.runExternalSync(async () => {
-                try {
-                    await firstValueFrom(this._api.syncBackup(SyncAction.Import, payload));
-                    // Reload settings inside the same auto-save pause so we never overwrite the import.
-                    await this._settingsState.loadSettings(true);
-                } catch {
-                    // Error notification is shown by syncBackup; never rethrow into click handlers.
-                }
-            });
-        } catch {
-            // Ignore unexpected failures so click handlers never surface unhandled rejections.
-        } finally {
-            this.isImporting.set(false);
-        }
+    public importBackup(): Promise<void> {
+        return this.runBackup(SyncAction.Import);
     }
 }

@@ -36,23 +36,28 @@
                     <span class="proxy-url truncate" [title]="proxy">{{ proxy }}</span>
                 </div>
                 <div class="proxy-actions">
-                    @if (proxyStatuses()[proxy]?.loading) {
-                        <app-status-badge variant="checking" icon="sync" rotating>
-                            Checking...
-                        </app-status-badge>
-                    } @else if (proxyStatuses()[proxy]?.valid === true) {
-                        <app-status-badge variant="success" icon="check_circle">
-                            Working
-                        </app-status-badge>
-                    } @else if (proxyStatuses()[proxy]?.valid === false) {
-                        <app-status-badge variant="error" icon="error"
-                              [matTooltip]="proxyStatuses()[proxy]?.error || 'Verification failed'">
-                            Failed
-                        </app-status-badge>
-                    } @else {
-                        <app-status-badge variant="idle" icon="help_outline">
-                            Untested
-                        </app-status-badge>
+                    @switch (true) {
+                        @case (proxyStatuses()[proxy]?.loading) {
+                            <app-status-badge variant="checking" icon="sync" rotating>
+                                Checking...
+                            </app-status-badge>
+                        }
+                        @case (proxyStatuses()[proxy]?.valid === true) {
+                            <app-status-badge variant="success" icon="check_circle">
+                                Working
+                            </app-status-badge>
+                        }
+                        @case (proxyStatuses()[proxy]?.valid === false) {
+                            <app-status-badge variant="error" icon="error"
+                                  [matTooltip]="proxyStatuses()[proxy]?.error || 'Verification failed'">
+                                Failed
+                            </app-status-badge>
+                        }
+                        @default {
+                            <app-status-badge variant="idle" icon="help_outline">
+                                Untested
+                            </app-status-badge>
+                        }
                     }
 
                     <button mat-icon-button type="button" (click)="testIndividualProxy(proxy)"

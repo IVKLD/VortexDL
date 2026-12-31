@@ -3,7 +3,11 @@ use soundcloud_rs::Track as SoundCloudTrack;
 use utoipa::ToSchema;
 use yt_audio_downloader::VideoMetadata;
 
-use crate::domain;
+use super::error::SearchError;
+use crate::{
+    domain::{self, TrackRestriction},
+    providers::soundcloud::restriction::soundcloud_track_restriction,
+};
 
 #[derive(Debug, Deserialize, Serialize, ToSchema, PartialEq, Eq, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
@@ -43,6 +47,20 @@ pub struct SearchQuery {
     pub duration: Option<SearchDurationFilter>,
 }
 
+pub(crate) fn normalize_query_params(
+    query: &str,
+    limit: Option<i32>,
+    offset: Option<i32>,
+) -> Result<(&str, usize, usize), SearchError> {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return Err(SearchError::EmptyQuery);
+    }
+    let limit = (limit.unwrap_or(20).max(1) as usize).min(100);
+    let offset = offset.unwrap_or(0).max(0) as usize;
+    Ok((trimmed, limit, offset))
+}
+
 #[derive(Debug, Serialize, ToSchema, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchTrackItem {
@@ -54,6 +72,7 @@ pub struct SearchTrackItem {
     pub playback_count: Option<i64>,
     pub permalink_url: Option<String>,
     pub genre: Option<String>,
+    pub restriction: Option<TrackRestriction>,
 }
 
 impl SearchTrackItem {
@@ -70,6 +89,7 @@ impl SearchTrackItem {
             playback_count: Some(meta.view_count as i64),
             permalink_url: Some(permalink_url),
             genre: None,
+            restriction: None,
         };
         (id, meta.id.clone(), item)
     }
@@ -81,6 +101,7 @@ impl SearchTrackItem {
             .and_then(|u| u.username.clone())
             .unwrap_or_else(|| "Unknown".to_string());
         let artwork_url = track.artwork_url_with_size("t200x200");
+        let restriction = soundcloud_track_restriction(&track);
 
         Self {
             id,
@@ -91,6 +112,7 @@ impl SearchTrackItem {
             playback_count: track.playback_count,
             permalink_url: track.permalink_url,
             genre: track.genre,
+            restriction,
         }
     }
 
@@ -113,7 +135,63 @@ impl SearchTrackItem {
             playback_count: None,
             permalink_url: permalink_url.map(|url| url.to_string()),
             genre: None,
+            restriction: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use soundcloud_rs::Track;
+
+    use super::SearchTrackItem;
+    use crate::domain::TrackRestriction;
+
+    #[test]
+    fn serializes_restriction_contract_for_frontend() {
+        let drm_track: Track = serde_json::from_value(json!({
+            "id": 1,
+            "title": "DRM",
+            "policy": "ALLOW",
+            "media": { "transcodings": [
+                { "format": { "protocol": "cbc-encrypted-hls" } }
+            ] }
+        }))
+        .expect("track");
+        let drm = serde_json::to_value(SearchTrackItem::from_soundcloud_track(1, drm_track))
+            .expect("json");
+        assert_eq!(drm["restriction"], "drm");
+
+        let go_plus_track: Track = serde_json::from_value(json!({
+            "id": 2,
+            "title": "Go+",
+            "policy": "BLOCK",
+            "media": { "transcodings": [] }
+        }))
+        .expect("track");
+        let go_plus =
+            serde_json::to_value(SearchTrackItem::from_soundcloud_track(2, go_plus_track))
+                .expect("json");
+        assert_eq!(go_plus["restriction"], "go_plus");
+
+        let playable_track: Track = serde_json::from_value(json!({
+            "id": 3,
+            "title": "Playable",
+            "policy": "ALLOW",
+            "media": { "transcodings": [
+                { "format": { "protocol": "hls" } }
+            ] }
+        }))
+        .expect("track");
+        let playable =
+            serde_json::to_value(SearchTrackItem::from_soundcloud_track(3, playable_track))
+                .expect("json");
+        assert_eq!(playable["restriction"], serde_json::Value::Null);
+        assert_eq!(
+            serde_json::from_value::<TrackRestriction>(json!("go_plus")).expect("enum"),
+            TrackRestriction::GoPlus
+        );
     }
 }
 

@@ -2,13 +2,10 @@ import { Component, computed, effect, inject, OnDestroy, signal } from '@angular
 import { Subscription } from 'rxjs';
 import { PlayerService } from '@app/services/player.service';
 import { PlayerWaveformService } from '@app/services/player/waveform.service';
-import { PlayableTrack } from '@shared/models/music-track.model';
-import {
-    buildWaveformBars,
-    isSoundCloudTrack,
-    SKELETON_WAVEFORM_BARS,
-    WaveformRect,
-} from './waveform.util';
+import { PlayableTrack } from '@shared/models/playable-track.type';
+import { WaveformRect } from './models/waveform-rect.type';
+import { buildWaveformBars } from './utils/build-waveform-bars.util';
+import { isSoundCloudTrack } from './utils/is-soundcloud-track.util';
 
 @Component({
     selector: 'app-player-waveform',
@@ -25,6 +22,7 @@ export class PlayerWaveformComponent implements OnDestroy {
     private readonly draggingRatio = signal<number | null>(null);
     private readonly settledTrackId = signal<number | null>(null);
 
+    protected readonly skeletonBars = Array.from({ length: 32 }, (_, index) => index);
     protected readonly bars = signal<WaveformRect[]>([]);
     protected readonly isSoundCloud = computed(() => {
         const track = this.player.currentTrack();
@@ -34,10 +32,7 @@ export class PlayerWaveformComponent implements OnDestroy {
         this.isSoundCloud() && this.settledTrackId() !== this.player.currentTrack()?.id
     );
     protected readonly showWaveform = computed(() =>
-        this.isSoundCloud() && (this.loading() || this.bars().length > 0)
-    );
-    protected readonly displayBars = computed(() =>
-        this.loading() ? SKELETON_WAVEFORM_BARS : this.bars()
+        this.isSoundCloud() && this.bars().length > 0
     );
     protected readonly ratio = computed(() => {
         const dragging = this.draggingRatio();
@@ -59,15 +54,19 @@ export class PlayerWaveformComponent implements OnDestroy {
         });
     }
 
+    private resetWaveform(requestedTrackId: number | null): void {
+        this.waveformSub?.unsubscribe();
+        this.waveformSub = undefined;
+        this.requestedTrackId = requestedTrackId;
+        this.draggingPointerId = null;
+        this.draggingRatio.set(null);
+        this.settledTrackId.set(null);
+        this.bars.set([]);
+    }
+
     private loadWaveform(track: PlayableTrack | null): void {
         if (!track || !isSoundCloudTrack(track)) {
-            this.waveformSub?.unsubscribe();
-            this.waveformSub = undefined;
-            this.requestedTrackId = null;
-            this.draggingPointerId = null;
-            this.draggingRatio.set(null);
-            this.settledTrackId.set(null);
-            this.bars.set([]);
+            this.resetWaveform(null);
             return;
         }
 
@@ -75,14 +74,7 @@ export class PlayerWaveformComponent implements OnDestroy {
             return;
         }
 
-        this.waveformSub?.unsubscribe();
-        this.waveformSub = undefined;
-        this.requestedTrackId = track.id;
-        this.draggingPointerId = null;
-        this.draggingRatio.set(null);
-        this.settledTrackId.set(null);
-        this.bars.set([]);
-
+        this.resetWaveform(track.id);
         const trackId = track.id;
         this.waveformSub = this.waveformService.get(trackId).subscribe({
             next: (samples) => {
@@ -105,18 +97,18 @@ export class PlayerWaveformComponent implements OnDestroy {
     }
 
     private seekRatio(ratio: number): void {
-        const duration = this.player.duration();
+        const duration = this.player.seekDuration();
         if (duration > 0) {
             this.player.seek(ratio * duration);
         }
     }
 
     protected onPointerDown(event: PointerEvent): void {
-        if (this.loading() || (event.pointerType === 'mouse' && event.button !== 0)) {
+        if (this.loading() || this.player.loadingTrackId() !== null || (event.pointerType === 'mouse' && event.button !== 0)) {
             return;
         }
         const element = event.currentTarget as HTMLElement | null;
-        if (!element || this.player.duration() <= 0) {
+        if (!element || this.player.seekDuration() <= 0) {
             return;
         }
 
@@ -164,10 +156,10 @@ export class PlayerWaveformComponent implements OnDestroy {
     }
 
     protected onKeyDown(event: KeyboardEvent): void {
-        if (this.loading() || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) {
+        if (this.loading() || this.player.loadingTrackId() !== null || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) {
             return;
         }
-        const duration = this.player.duration();
+        const duration = this.player.seekDuration();
         if (duration <= 0) {
             return;
         }

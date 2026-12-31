@@ -1,10 +1,6 @@
 <header>
-    <h2>
-        <mat-icon>library_music</mat-icon>
-        Library Sync
-    </h2>
+    <h2><mat-icon>library_music</mat-icon> Library Sync</h2>
 </header>
-
 <div class="switches">
     <app-settings-switch-card
         title="Enable Library Sync"
@@ -17,44 +13,28 @@
         [control]="form().autoSync"
     />
 </div>
-
 <div class="fields">
     <div class="row">
         <mat-form-field class="grow">
-            <mat-label>
-                <mat-icon>link</mat-icon>
-                Remote URL
-            </mat-label>
-            <input
-                [formField]="form().remoteUrl"
-                matInput
-                placeholder="https://github.com/user/music-library.git"
-            />
+            <mat-label><mat-icon>link</mat-icon> Remote URL</mat-label>
+            <input [formField]="form().remoteUrl" matInput placeholder="https://github.com/user/music-library.git" />
             <mat-hint>Git remote repository URL used to synchronize your library</mat-hint>
             @if (form().remoteUrl().invalid()) {
                 <mat-error>{{ form().remoteUrl().errors()[0]?.message || 'Invalid value' }}</mat-error>
             }
         </mat-form-field>
     </div>
-
     @let remoteUrl = form().remoteUrl().value().trim();
     @let isHttpRemote = remoteUrl.startsWith('http://') || remoteUrl.startsWith('https://');
     @if (isHttpRemote) {
         <div class="row">
             <mat-form-field>
-                <mat-label>
-                    <mat-icon>person</mat-icon>
-                    Username
-                </mat-label>
+                <mat-label><mat-icon>person</mat-icon> Username</mat-label>
                 <input [formField]="form().username" matInput placeholder="forgejo-user" autocomplete="username" />
                 <mat-hint>Forgejo/Gitea login for HTTP Git</mat-hint>
             </mat-form-field>
-
             <mat-form-field class="grow">
-                <mat-label>
-                    <mat-icon>key</mat-icon>
-                    Password / Access Token
-                </mat-label>
+                <mat-label><mat-icon>key</mat-icon> Password / Access Token</mat-label>
                 <input
                     #httpPassword="passwordToggle"
                     [formField]="form().password"
@@ -83,13 +63,11 @@
                 </span>
             </div>
         }
-    } @else if (remoteUrl.length > 0) {
+    } @else {
+        @if (remoteUrl.length > 0) {
         <div class="row">
             <mat-form-field class="grow">
-                <mat-label>
-                    <mat-icon>key</mat-icon>
-                    SSH Authentication
-                </mat-label>
+                <mat-label><mat-icon>key</mat-icon> SSH Authentication</mat-label>
                 <mat-select [formField]="form().sshAuthMode">
                     <mat-option value="system">System SSH (ssh-agent / ~/.ssh)</mat-option>
                     <mat-option value="app">VortexDL key (no passphrase)</mat-option>
@@ -108,29 +86,16 @@
                     }
                     <div class="actions-row">
                         <button (click)="state.copyPublicKey()" mat-stroked-button type="button">
-                            <mat-icon>content_copy</mat-icon>
-                            Copy
+                            <mat-icon>content_copy</mat-icon> Copy
                         </button>
-                        <button
-                            (click)="state.generateSshKey(true)"
-                            [disabled]="state.isGeneratingKey()"
-                            mat-button
-                            type="button"
-                        >
-                            <mat-icon [class.rotating]="state.isGeneratingKey()">autorenew</mat-icon>
-                            Regenerate
+                        <button (click)="state.generateSshKey(true)" [disabled]="state.isGeneratingKey()" mat-button type="button">
+                            <mat-icon [class.rotating]="state.isGeneratingKey()">autorenew</mat-icon> Regenerate
                         </button>
                     </div>
                 } @else {
                     <div class="actions-row">
-                        <button
-                            (click)="state.generateSshKey(false)"
-                            [disabled]="state.isGeneratingKey()"
-                            mat-flat-button
-                            type="button"
-                        >
-                            <mat-icon [class.rotating]="state.isGeneratingKey()">key</mat-icon>
-                            Generate SSH Key
+                        <button (click)="state.generateSshKey(false)" [disabled]="state.isGeneratingKey()" mat-flat-button type="button">
+                            <mat-icon [class.rotating]="state.isGeneratingKey()">key</mat-icon> Generate SSH Key
                         </button>
                     </div>
                 }
@@ -141,30 +106,23 @@
             </p>
         } @else {
             <p class="status-placeholder">
-                Uses your existing system SSH keys or ssh-agent. If the key has a passphrase, load it into ssh-agent
-                first.
+                Uses your existing system SSH keys or ssh-agent. If the key has a passphrase, load it into ssh-agent first.
             </p>
+        }
         }
     }
 
     <div class="row">
         <mat-form-field>
-            <mat-label>
-                <mat-icon>call_split</mat-icon>
-                Branch
-            </mat-label>
+            <mat-label><mat-icon>call_split</mat-icon> Branch</mat-label>
             <input [formField]="form().branch" matInput placeholder="main" />
             <mat-hint>Branch used for synchronization</mat-hint>
             @if (form().branch().invalid()) {
                 <mat-error>{{ form().branch().errors()[0]?.message || 'Invalid value' }}</mat-error>
             }
         </mat-form-field>
-
         <mat-form-field>
-            <mat-label>
-                <mat-icon>devices</mat-icon>
-                Device Name
-            </mat-label>
+            <mat-label><mat-icon>devices</mat-icon> Device Name</mat-label>
             <input [formField]="form().deviceName" matInput placeholder="My Computer" />
             <mat-hint>Name shown to other devices during sync</mat-hint>
             @if (form().deviceName().invalid()) {
@@ -180,15 +138,11 @@
             mat-stroked-button
             type="button"
         >
-            <mat-icon [class.rotating]="state.isTesting()">
-                {{ state.isTesting() ? 'sync' : 'network_check' }}
-            </mat-icon>
+            <mat-icon [class.rotating]="state.isTesting()">{{ state.isTesting() ? 'sync' : 'network_check' }}</mat-icon>
             Test Connection
         </button>
         <button (click)="state.syncViaGit()" [disabled]="state.isSyncing()" mat-flat-button type="button">
-            <mat-icon [class.rotating]="state.isSyncing()">
-                {{ state.isSyncing() ? 'sync' : 'cloud_sync' }}
-            </mat-icon>
+            <mat-icon [class.rotating]="state.isSyncing()">{{ state.isSyncing() ? 'sync' : 'cloud_sync' }}</mat-icon>
             Sync via Git
         </button>
     </div>
@@ -207,17 +161,8 @@
 
 <section class="status-card">
     <header class="status-header">
-        <h3>
-            <mat-icon>monitor_heart</mat-icon>
-            Sync Status
-        </h3>
-        <button
-            (click)="state.refreshStatus()"
-            [disabled]="state.isLoadingStatus()"
-            mat-icon-button
-            type="button"
-            title="Refresh sync status"
-        >
+        <h3><mat-icon>monitor_heart</mat-icon> Sync Status</h3>
+        <button (click)="state.refreshStatus()" [disabled]="state.isLoadingStatus()" mat-icon-button type="button" title="Refresh sync status">
             <mat-icon [class.rotating]="state.isLoadingStatus()">refresh</mat-icon>
         </button>
     </header>
@@ -235,25 +180,22 @@
             </div>
             <div class="summary-item">
                 <span>Git repository</span>
-                <strong>{{ status.git.repoInitialized ? 'Initialized' : 'Not initialized' }}</strong>
-                <small>{{ status.git.branch }}</small>
+                <strong>{{ status.git?.repoInitialized ? 'Initialized' : 'Not initialized' }}</strong>
+                <small>{{ status.git?.branch }}</small>
             </div>
             <div class="summary-item">
                 <span>Git remote</span>
-                <strong class="truncate" [title]="status.git.remoteUrl">
-                    {{ status.git.remoteUrl || 'Not configured' }}
-                </strong>
+                <strong class="truncate" [title]="status.git?.remoteUrl ?? ''">{{ status.git?.remoteUrl || 'Not configured' }}</strong>
             </div>
         </div>
 
-        @if (status.invalidTracks > 0) {
+        @if ((status.invalidTracks ?? 0) > 0) {
             <div class="warning">
                 <mat-icon>warning</mat-icon>
                 <span>{{ status.invalidTracks }} track(s) without source ID are not synced</span>
             </div>
         }
-
-        @if (status.git.enabled && !status.git.lfsAvailable) {
+        @if (status.git?.enabled && !status.git?.lfsAvailable) {
             <div class="warning">
                 <mat-icon>warning</mat-icon>
                 <span>git-lfs is not installed on this machine</span>
@@ -262,27 +204,19 @@
 
         <div class="peers">
             <h4>Peers</h4>
-            @if (status.peers.length === 0) {
+            @if (!status.peers?.length) {
                 <p class="empty-peers">No peers known yet.</p>
             } @else {
                 <div class="peer-table-wrapper">
                     <table class="peer-table">
                         <thead>
-                            <tr>
-                                <th>Name</th>
-                                <th>Kind</th>
-                                <th>Tracks</th>
-                                <th>Relation</th>
-                                <th>Last synced</th>
-                            </tr>
+                            <tr><th>Name</th><th>Kind</th><th>Tracks</th><th>Relation</th><th>Last synced</th></tr>
                         </thead>
                         <tbody>
-                            @for (peer of status.peers; track peer.deviceId) {
+                            @for (peer of status.peers ?? []; track peer.deviceId) {
                                 <tr>
                                     <td>
-                                        <span class="truncate" [title]="peer.name">
-                                            {{ peer.name || peer.deviceId }}
-                                        </span>
+                                        <span class="truncate" [title]="peer.name">{{ peer.name || peer.deviceId }}</span>
                                     </td>
                                     <td>{{ peer.kind }}</td>
                                     <td>{{ peer.tracks }}</td>
@@ -291,9 +225,7 @@
                                             {{ relationLabel(peer.relation) }}
                                         </span>
                                     </td>
-                                    <td>
-                                        {{ peer.lastSyncedAt > 0 ? (peer.lastSyncedAt | date: 'medium') : 'Never' }}
-                                    </td>
+                                    <td>{{ peer.lastSyncedAt > 0 ? (peer.lastSyncedAt | date: 'medium') : 'Never' }}</td>
                                 </tr>
                             }
                         </tbody>
@@ -301,14 +233,18 @@
                 </div>
             }
         </div>
-    } @else if (state.isLoadingStatus()) {
-        <div class="status-placeholder">Loading sync status…</div>
-    } @else if (state.statusError()) {
-        <div class="warning error">
-            <mat-icon>error_outline</mat-icon>
-            <span>{{ state.statusError() }}</span>
-        </div>
     } @else {
-        <div class="status-placeholder">No status available.</div>
+        @if (state.isLoadingStatus()) {
+            <div class="status-placeholder">Loading sync status…</div>
+        } @else {
+            @if (state.statusError()) {
+                <div class="warning error">
+                    <mat-icon>error_outline</mat-icon>
+                    <span>{{ state.statusError() }}</span>
+                </div>
+            } @else {
+                <div class="status-placeholder">No status available.</div>
+            }
+        }
     }
 </section>

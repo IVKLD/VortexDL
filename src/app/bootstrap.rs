@@ -60,16 +60,20 @@ pub async fn run(args: Args) -> Result<(), AppError> {
         }
 
         api::run_server(state, &args).await?;
-        Ok(())
-    } else if args.sync_player {
-        state.device_service().sync_configured_players().await?;
-        Ok(())
-    } else if let Some(ref url) = args.url {
-        cli::run_download(&state, url, &args.proxies).await?;
-        Ok(())
-    } else {
-        Ok(())
+        return Ok(());
     }
+
+    if args.sync_player {
+        state.device_service().sync_configured_players().await?;
+        return Ok(());
+    }
+
+    if let Some(ref url) = args.url {
+        cli::run_download(&state, url, &args.proxies).await?;
+        return Ok(());
+    }
+
+    Ok(())
 }
 
 pub async fn init_app(args: &Args) -> Result<AppState, AppError> {

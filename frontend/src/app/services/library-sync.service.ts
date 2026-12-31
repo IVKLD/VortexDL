@@ -3,123 +3,20 @@ import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom, Observable } from 'rxjs';
 import { NotificationService } from '@app/services/notification.service';
-import { withNotification } from '@shared/utils/notification.utils';
-import {
-    LibrarySyncConflictsDialogComponent,
-    LibrarySyncConflictsDialogData,
-} from '@shared/components/library-sync-conflicts-dialog/library-sync-conflicts-dialog.component';
+import { withNotification } from '@shared/utils/with-notification.util';
+import { LibrarySyncConflictsDialogComponent } from '@shared/components/library-sync-conflicts-dialog/library-sync-conflicts-dialog.component';
+import { LibrarySyncConflictsDialogData } from '@shared/components/library-sync-conflicts-dialog/models/library-sync-conflicts-dialog-data.type';
 
-export type SyncRelation = 'localNewer' | 'remoteNewer' | 'same' | 'diverged' | 'unknown';
-
-export type ConflictReason = 'bothModified' | 'bothAdded' | 'deleteVsModify' | 'modifyVsDelete';
-
-export type Resolution = 'local' | 'remote' | 'skip';
-
-export type SyncOutcomeStatus = 'applied' | 'conflicts';
-
-export interface ManifestEntry {
-    key: string;
-    artist: string;
-    title: string;
-    relPath: string;
-    size: number;
-    updatedAt: number;
-}
-
-export interface ConflictDto {
-    key: string;
-    artist: string;
-    title: string;
-    reason: ConflictReason;
-    local: ManifestEntry | null;
-    remote: ManifestEntry | null;
-}
-
-export interface SyncPlanDto {
-    peerId: string;
-    peerName: string;
-    relation: SyncRelation;
-    hasBase: boolean;
-    localTracks: number;
-    remoteTracks: number;
-    toLocalWrite: number;
-    toLocalDelete: number;
-    toRemoteWrite: number;
-    toRemoteDelete: number;
-    conflicts: ConflictDto[];
-}
-
-export interface SyncApplyRequest {
-    resolutions: Record<string, Resolution>;
-}
-
-export interface SyncOutcomeDto {
-    status: SyncOutcomeStatus;
-    pulled: number;
-    deletedLocal: number;
-    pushed: number;
-    deletedRemote: number;
-    conflicts: ConflictDto[];
-    message: string;
-}
-
-export interface GitStatusDto {
-    enabled: boolean;
-    remoteUrl: string;
-    branch: string;
-    repoInitialized: boolean;
-    lfsAvailable: boolean;
-}
-
-export interface PeerStatusDto {
-    deviceId: string;
-    name: string;
-    kind: string;
-    tracks: number;
-    relation: SyncRelation;
-    updatedAt: number;
-    lastSyncedAt: number;
-}
-
-export interface LibrarySyncStatus {
-    deviceId: string;
-    deviceName: string;
-    clock: Record<string, number>;
-    localTracks: number;
-    invalidTracks: number;
-    git: GitStatusDto;
-    peers: PeerStatusDto[];
-}
-
-export interface SshKeyInfo {
-    exists: boolean;
-    publicKey: string | null;
-    fingerprint: string | null;
-}
-
-export interface TrustHostRequest {
-    host: string;
-    port: number;
-    fingerprint: string;
-    replace: boolean;
-}
-
-export interface GitConnectionTestRequest {
-    remoteUrl: string;
-    sshAuthMode: string;
-    username: string;
-    password: string;
-}
-
-export interface GitConnectionTestResult {
-    status: 'ok' | 'hostKeyRequired' | 'hostKeyMismatch' | 'error';
-    message: string;
-    host?: string;
-    port?: number;
-    keyType?: string;
-    fingerprint?: string;
-    expectedFingerprint?: string;
-}
+import { type ConflictDto } from '@app/services/models/conflict-dto.type';
+import { type GitConnectionTestRequest } from '@app/services/models/git-connection-test-request.type';
+import { type GitConnectionTestResult } from '@app/services/models/git-connection-test-result.type';
+import { type LibrarySyncStatus } from '@app/services/models/library-sync-status.type';
+import { type Resolution } from '@app/services/models/resolution.type';
+import { type SshKeyInfo } from '@app/services/models/ssh-key-info.type';
+import { type SyncApplyRequest } from '@app/services/models/sync-apply-request.type';
+import { type SyncOutcomeDto } from '@app/services/models/sync-outcome-dto.type';
+import { type SyncPlanDto } from '@app/services/models/sync-plan-dto.type';
+import { type TrustHostRequest } from '@app/services/models/trust-host-request.type';
 
 @Injectable({ providedIn: 'root' })
 export class LibrarySyncService {

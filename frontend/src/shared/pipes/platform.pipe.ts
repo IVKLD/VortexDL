@@ -1,5 +1,5 @@
 import { Pipe, PipeTransform } from '@angular/core';
-import { SupportedPlatform } from '@shared/components/platform-chip/platform-chip.component';
+import { SupportedPlatform } from '@shared/models/supported-platform.enum';
 
 @Pipe({
     name: 'platform',

@@ -1,8 +1,6 @@
 import { required, schema, validate } from '@angular/forms/signals';
-import { parseHttpUrl } from '@shared/validators/form.validators';
-import { WebDavSettings } from '../../models/settings-form.model';
-
-export const isValidHttpUrl = (value: string): boolean => parseHttpUrl(value) !== null;
+import { isValidHttpUrl } from '@shared/utils/is-valid-http-url.util';
+import { WebDavSettings } from '@app/pages/settings-view/models/webdav-settings.type';
 
 export const webdavSchema = schema<WebDavSettings>((f) => {
     validate(f.baseUrl, (ctx) => {

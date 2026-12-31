@@ -14,9 +14,9 @@
 
       <div [class.disabled]="!device.enabled" class="card">
         <header>
-          <div>
+          <div class="device-info">
             <mat-icon>phone_android</mat-icon>
-            <span class="truncate">{{ device.deviceId }}</span>
+            <span class="truncate device-id" [title]="device.deviceId">{{ device.deviceId }}</span>
             <app-status-badge
               [variant]="isConnected ? 'success' : 'error'"
               dot
@@ -25,7 +25,7 @@
             </app-status-badge>
           </div>
 
-          <div>
+          <div class="device-actions">
             @if (isConnected) {
               <button
                 [disabled]="
@@ -118,12 +118,16 @@
               }
             </div>
             <div class="progress-slot">
-              @if (op.total !== null && op.total > 0) {
-                <mat-progress-bar mode="determinate" [value]="operationPercent(op)" />
-              } @else if (!op.done) {
-                <mat-progress-bar mode="indeterminate" />
-              } @else if (!op.error) {
-                <mat-progress-bar mode="determinate" [value]="100" />
+              @switch (true) {
+                @case (op.total !== null && op.total > 0) {
+                  <mat-progress-bar mode="determinate" [value]="operationPercent(op)" />
+                }
+                @case (!op.done) {
+                  <mat-progress-bar mode="indeterminate" />
+                }
+                @case (!op.error) {
+                  <mat-progress-bar mode="determinate" [value]="100" />
+                }
               }
             </div>
           </div>

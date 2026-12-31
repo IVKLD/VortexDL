@@ -14,26 +14,26 @@ import { MatFormField, MatLabel } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
 import { MatOption, MatSelect } from "@angular/material/select";
 import { MatProgressBar } from "@angular/material/progress-bar";
+import { MatDialog } from "@angular/material/dialog";
 import { FieldTree, FormField } from "@angular/forms/signals";
 import { SettingsState } from "@app/pages/settings-view/settings.state";
-import { AdbDeviceSettings } from "@app/pages/settings-view/models/settings-form.model";
-import { StorageInfo } from "@app/pages/settings-view/models/adb-storage.model";
+import { AdbDeviceSettings } from '@app/pages/settings-view/models/adb-device-settings.type';
+import { StorageInfo } from '@app/pages/settings-view/models/storage-info.type';
 import { SettingsService } from "@app/pages/settings-view/settings.service";
 import { NotificationService } from "@app/services/notification.service";
-import {
-  DownloadTrackingService,
-  OperationProgress,
-} from "@app/services/download-tracking.service";
-import {
-  LibrarySyncService,
-  type Resolution,
-} from "@app/services/library-sync.service";
+import { DownloadTrackingService } from '@app/services/download-tracking.service';
+import { OperationProgress } from '@app/services/models/operation-progress.type';
+import { LibrarySyncService } from '@app/services/library-sync.service';
+import { type Resolution } from '@app/services/models/resolution.type';
+import { operationPercent } from '@app/services/utils/operation-percent.util';
 import { MusicTracksViewState } from "@app/pages/music-tracks-view/music-tracks-view.state";
 import { AsyncPipe } from "@angular/common";
 import { finalize, firstValueFrom, Observable, of, shareReplay } from "rxjs";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { StatusBadgeComponent } from "@shared/components/status-badge/status-badge.component";
 import { EmptyPaneComponent } from "@shared/components/empty-pane/empty-pane";
+import { ConfirmDialogComponent } from '@shared/components/dialogs/confirm/confirm-dialog.component';
+import { type ConfirmDialogData } from '@shared/components/dialogs/confirm/models/confirm-dialog-data.type';
 
 @Component({
   selector: "app-adb-device-list",
@@ -62,6 +62,7 @@ export class AdbDeviceListComponent {
   private readonly settingsService = inject(SettingsService);
   private readonly librarySyncService = inject(LibrarySyncService);
   private readonly notification = inject(NotificationService);
+  private readonly dialog = inject(MatDialog);
   private readonly tracksState = inject(MusicTracksViewState);
   private readonly tracking = inject(DownloadTrackingService);
   public readonly form = input.required<FieldTree<AdbDeviceSettings[]>>();
@@ -75,6 +76,7 @@ export class AdbDeviceListComponent {
   private _lastRefreshTrigger = -1;
 
   protected readonly syncingDevices = signal<Set<string>>(new Set());
+  protected readonly operationPercent = operationPercent;
   public readonly remove = output<number>();
 
   constructor() {
@@ -102,6 +104,13 @@ export class AdbDeviceListComponent {
       }
       return next;
     });
+  }
+
+private refreshTracks(): void {
+    this.tracksState
+      .refresh()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe();
   }
 
   protected getDeviceStorages(deviceId: string): Observable<StorageInfo[]> {
@@ -139,10 +148,6 @@ export class AdbDeviceListComponent {
     return pullOp ?? syncOp;
   }
 
-  protected operationPercent(op: OperationProgress): number {
-    if (!op.total || op.total <= 0) return 0;
-    return Math.min(100, Math.round((op.current / op.total) * 100));
-  }
 
   protected async syncDevice(deviceId: string) {
     if (this.isSyncing(deviceId)) {
@@ -183,10 +188,7 @@ export class AdbDeviceListComponent {
       this.notification.success(
         outcome.message || `Device ${deviceId} synced successfully`,
       );
-      this.tracksState
-        .refresh()
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe();
+      this.refreshTracks();
     } catch (err) {
       console.error(`Failed to sync device ${deviceId}:`, err);
     } finally {
@@ -194,14 +196,23 @@ export class AdbDeviceListComponent {
     }
   }
 
-  protected pullFromDevice(deviceId: string, mirror: boolean) {
-    if (
-      mirror &&
-      !window.confirm(
-        `Replace local library with tracks from ${deviceId}?\nLocal tracks not present on the player will be permanently deleted.`,
-      )
-    ) {
-      return;
+  protected async pullFromDevice(deviceId: string, mirror: boolean) {
+    if (mirror) {
+      const ref = this.dialog.open<ConfirmDialogComponent, ConfirmDialogData, boolean>(
+        ConfirmDialogComponent,
+        {
+          data: {
+            title: "Replace local library?",
+            message: `Replace local library with tracks from ${deviceId}?\nLocal tracks not present on the player will be permanently deleted.`,
+            confirmLabel: "Replace library",
+            icon: "sync_alt",
+            danger: true,
+          },
+          width: "480px",
+          maxWidth: "95vw",
+        },
+      );
+      if (!(await firstValueFrom(ref.afterClosed()))) return;
     }
 
     this.toggleSyncing(deviceId, true);
@@ -222,7 +233,7 @@ export class AdbDeviceListComponent {
           } else {
             this.notification.success(msg);
           }
-          this.tracksState.refresh().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+          this.refreshTracks();
         },
         error: (err) => {
           console.error(`Failed to pull from device ${deviceId}:`, err);

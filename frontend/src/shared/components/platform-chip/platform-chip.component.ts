@@ -1,10 +1,6 @@
 import {Component, input} from '@angular/core';
 import {MatIcon} from '@angular/material/icon';
-
-export enum SupportedPlatform {
-    YouTube = 'youtube',
-    SoundCloud = 'soundcloud',
-}
+import { SupportedPlatform } from '@shared/models/supported-platform.enum';
 
 @Component({
     selector: 'app-platform-chip',

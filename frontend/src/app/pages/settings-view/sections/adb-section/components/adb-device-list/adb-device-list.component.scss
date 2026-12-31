@@ -28,34 +28,55 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 10px 12px;
 
-    >div:first-child {
+    .device-info {
       display: flex;
       align-items: center;
-      gap: 10px;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      flex: 1 1 180px;
       min-width: 0;
+      max-width: 100%;
 
       mat-icon {
+        flex-shrink: 0;
         color: var(--mat-sys-primary);
         font-size: 20px;
         width: 20px;
         height: 20px;
       }
 
-      >span:first-of-type {
+      .device-id {
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 100%;
         font-size: 0.9rem;
         font-weight: 600;
         color: var(--vortex-text-primary);
         font-variant-numeric: tabular-nums;
         letter-spacing: 0.02em;
       }
+
+      app-status-badge {
+        flex: 0 0 auto;
+        min-width: 0;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+      }
     }
 
-    >div:last-child {
+    .device-actions {
       display: flex;
       align-items: center;
-      gap: 12px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 100%;
+      margin-left: auto;
+      gap: 6px 8px;
 
       button {
         color: var(--vortex-text-secondary);

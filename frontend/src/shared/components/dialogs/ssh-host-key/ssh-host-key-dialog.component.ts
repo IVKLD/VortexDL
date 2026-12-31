@@ -8,15 +8,7 @@ import {
     MatDialogTitle,
 } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
-
-export interface SshHostKeyDialogData {
-    mode: 'new' | 'mismatch';
-    host: string;
-    port: number;
-    keyType: string;
-    fingerprint: string;
-    expectedFingerprint?: string;
-}
+import { SshHostKeyDialogData } from '@shared/components/dialogs/ssh-host-key/models/ssh-host-key-dialog-data.type';
 
 @Component({
     selector: 'app-ssh-host-key-dialog',

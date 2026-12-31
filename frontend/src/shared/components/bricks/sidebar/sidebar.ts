@@ -14,13 +14,11 @@ import {MatDialog} from '@angular/material/dialog';
 import {
     ActiveDownloadErrorsComponent
 } from '../../active-downloads/components/active-download-errors/active-download-errors.component';
-import {
-    ErrorsDialogComponent,
-    ErrorsDialogResult
-} from '../../active-downloads/components/active-download-errors/errors-dialog/errors-dialog.component';
+import { ErrorsDialogComponent } from '../../active-downloads/components/active-download-errors/errors-dialog/errors-dialog.component';
+import { ErrorsDialogResult } from '@shared/components/active-downloads/components/active-download-errors/errors-dialog/models/errors-dialog-result.enum';
 import {PlayerService} from '@app/services/player.service';
 import {SidebarNotifications} from '../../sidebar-notifications/sidebar-notifications';
-import {SIDEBAR_NAV_ITEMS} from './sidebar-nav';
+import { SIDEBAR_NAV_ITEMS } from '@shared/components/bricks/sidebar/utils/sidebar-nav-items.util';
 
 @Component({
     selector: 'app-sidebar',

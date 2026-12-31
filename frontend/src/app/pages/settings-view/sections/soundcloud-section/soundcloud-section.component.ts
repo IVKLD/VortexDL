@@ -4,7 +4,7 @@ import { MatButton } from '@angular/material/button';
 import { MatInput } from '@angular/material/input';
 import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { FieldTree, FormField } from '@angular/forms/signals';
-import { SettingsFormModel } from '../../models/settings-form.model';
+import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
 import { MatTooltip } from '@angular/material/tooltip';
 import { SoundcloudState } from './soundcloud.state';
 
