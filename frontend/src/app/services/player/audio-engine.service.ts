@@ -1,4 +1,5 @@
 import { effect, inject, Injectable, NgZone, signal } from '@angular/core';
+import { DURATION_SETTLE_MS } from '@app/services/utils/duration-settle-ms.util';
 
 @Injectable({
     providedIn: 'root'
@@ -6,6 +7,9 @@ import { effect, inject, Injectable, NgZone, signal } from '@angular/core';
 export class AudioEngineService {
     private readonly zone = inject(NgZone);
     private readonly _audio = new Audio();
+    private pendingSeek: number | null = null;
+    private durationTimer?: ReturnType<typeof setTimeout>;
+    private pendingDuration: number | null = null;
 
     private readonly _volume = signal<number>(
         +(localStorage.getItem('player_volume') ?? 0.2)
@@ -29,19 +33,56 @@ export class AudioEngineService {
         });
     }
 
-    private syncDuration(): void {
-        const raw = this._audio.duration;
-        this.duration.set(Number.isFinite(raw) && raw > 0 ? raw : 0);
+    private applyPendingSeek(duration: number): void {
+        if (this.pendingSeek === null) {
+            return;
+        }
+        const target = Math.min(this.pendingSeek, duration);
+        this.pendingSeek = null;
+        this._audio.currentTime = target;
+        this.progress.set(target);
     }
 
-    private hasPlayedWholeTrack(): boolean {
-        const played = this._audio.played;
-        return played.length === 1 && played.start(0) <= 0;
+    private clearDurationTimer(): void {
+        if (this.durationTimer !== undefined) {
+            clearTimeout(this.durationTimer);
+            this.durationTimer = undefined;
+        }
+        this.pendingDuration = null;
+    }
+
+    private syncDuration(): void {
+        const raw = this._audio.duration;
+        const validDuration = Number.isFinite(raw) && raw > 0 ? raw : 0;
+        if (validDuration <= 0) {
+            return;
+        }
+        this.applyPendingSeek(validDuration);
+        if (validDuration === this.duration()) {
+            this.clearDurationTimer();
+            return;
+        }
+        if (this.durationTimer !== undefined && this.pendingDuration === validDuration) {
+            return;
+        }
+        this.clearDurationTimer();
+        this.pendingDuration = validDuration;
+        this.durationTimer = setTimeout(() => {
+            this.durationTimer = undefined;
+            if (this.pendingDuration !== validDuration) {
+                return;
+            }
+            this.pendingDuration = null;
+            this.duration.set(validDuration);
+        }, DURATION_SETTLE_MS);
     }
 
     private listenToAudioEvents(): void {
         this.zone.runOutsideAngular(() => {
             this._audio.addEventListener('timeupdate', () => {
+                if (this.pendingSeek !== null) {
+                    return;
+                }
                 this.progress.set(this._audio.currentTime);
             });
 
@@ -57,9 +98,6 @@ export class AudioEngineService {
             });
 
             this._audio.addEventListener('ended', () => {
-                if (!this.hasPlayedWholeTrack()) {
-                    return;
-                }
                 this.zone.run(() => this.onEnded?.());
             });
             this._audio.addEventListener('error', () => {
@@ -86,11 +124,20 @@ export class AudioEngineService {
     }
 
     public seek(time: number): void {
-        const max = this._audio.duration;
-        if (!Number.isFinite(time) || time < 0 || !Number.isFinite(max) || max <= 0) {
+        if (!Number.isFinite(time) || time < 0) {
             return;
         }
-        this._audio.currentTime = Math.min(time, max);
+        const max = this._audio.duration;
+        const metadataReady = this._audio.readyState >= 1 && Number.isFinite(max) && max > 0;
+        if (!metadataReady) {
+            this.pendingSeek = time;
+            this.progress.set(time);
+            return;
+        }
+        const target = Math.min(time, max);
+        this.pendingSeek = null;
+        this._audio.currentTime = target;
+        this.progress.set(target);
     }
 
     public pause(): void {
@@ -98,6 +145,8 @@ export class AudioEngineService {
     }
 
     public stop(): void {
+        this.pendingSeek = null;
+        this.clearDurationTimer();
         this._audio.pause();
         this._audio.removeAttribute('src');
         this._audio.load();
@@ -107,6 +156,8 @@ export class AudioEngineService {
     }
 
     public async playSource(src: string): Promise<void> {
+        this.pendingSeek = null;
+        this.clearDurationTimer();
         this.progress.set(0);
         this.duration.set(0);
         this._audio.src = src;

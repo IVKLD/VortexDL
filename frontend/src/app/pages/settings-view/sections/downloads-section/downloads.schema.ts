@@ -1,6 +1,7 @@
 import { max, min, required, schema, validate } from '@angular/forms/signals';
-import { DownloadSettings, SystemSettings } from '../../models/settings-form.model';
-import { namingTemplateValidator } from '../../settings.validators';
+import { DownloadSettings } from '@app/pages/settings-view/models/download-settings.type';
+import { SystemSettings } from '@app/pages/settings-view/models/system-settings.type';
+import { namingTemplateValidator } from '@app/pages/settings-view/sections/downloads-section/utils/naming-template-validator.util';
 
 export const downloadsSchema = schema<DownloadSettings>((f) => {
     required(f.outputPath, { message: 'Output path is required' });

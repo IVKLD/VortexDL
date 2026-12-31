@@ -1,9 +1,8 @@
 use std::io;
 
-use axum::response::{IntoResponse, Response};
 use thiserror::Error;
 
-use crate::{api::errors::ApiError, devices::DeviceError, infra::DbError};
+use crate::{devices::DeviceError, infra::DbError};
 
 #[derive(Debug, Error)]
 pub enum LibrarySyncError {
@@ -65,28 +64,4 @@ pub enum LibrarySyncError {
 
     #[error(transparent)]
     Device(#[from] DeviceError),
-}
-
-impl From<LibrarySyncError> for ApiError {
-    fn from(err: LibrarySyncError) -> Self {
-        match err {
-            LibrarySyncError::NotConfigured
-            | LibrarySyncError::UnsafePath(_)
-            | LibrarySyncError::InvalidManifest(_)
-            | LibrarySyncError::HostKeyUnknown { .. }
-            | LibrarySyncError::HostKeyMismatch { .. }
-            | LibrarySyncError::SshKeyMissing
-            | LibrarySyncError::SshKeygenFailed(_)
-            | LibrarySyncError::SshKeyscanFailed(_)
-            | LibrarySyncError::InvalidRemoteUrl(_) => ApiError::bad_request(err.to_string()),
-            LibrarySyncError::Device(e) => ApiError::from(e),
-            other => ApiError::internal(other.to_string()),
-        }
-    }
-}
-
-impl IntoResponse for LibrarySyncError {
-    fn into_response(self) -> Response {
-        ApiError::from(self).into_response()
-    }
 }

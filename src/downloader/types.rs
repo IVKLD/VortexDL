@@ -81,6 +81,28 @@ pub struct OperationProgress {
     pub error: Option<String>,
 }
 
+impl OperationProgress {
+    pub fn new(
+        id: impl Into<String>,
+        label: impl Into<String>,
+        phase: impl Into<String>,
+        current: u64,
+        total: Option<u64>,
+        done: bool,
+        error: Option<String>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            phase: phase.into(),
+            current,
+            total,
+            done,
+            error,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ServerEvent {
@@ -103,6 +125,22 @@ pub enum ServerEvent {
         message: String,
         level: MessageLevel,
     },
+}
+
+impl ServerEvent {
+    pub fn operation(
+        id: impl Into<String>,
+        label: impl Into<String>,
+        phase: impl Into<String>,
+        current: u64,
+        total: Option<u64>,
+        done: bool,
+        error: Option<String>,
+    ) -> Self {
+        Self::OperationProgress {
+            operation: OperationProgress::new(id, label, phase, current, total, done, error),
+        }
+    }
 }
 
 pub struct DownloadTask {

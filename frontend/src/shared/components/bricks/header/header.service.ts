@@ -1,5 +1,8 @@
 import { Injectable, signal } from '@angular/core';
-import { HeaderConfig, HeaderFeature, HeaderSearchBind, HeaderSortBind } from './header.types';
+import { HeaderConfig } from '@shared/components/bricks/header/models/header-config.type';
+import { HeaderFeature } from '@shared/components/bricks/header/models/header-feature.enum';
+import { HeaderSearchBind } from '@shared/components/bricks/header/models/header-search-bind.type';
+import { HeaderSortBind } from '@shared/components/bricks/header/models/header-sort-bind.type';
 
 @Injectable({
     providedIn: 'root'

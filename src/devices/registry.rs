@@ -33,14 +33,6 @@ pub fn update_connected_state(current: &HashSet<String>) -> (Vec<String>, Vec<St
     (connected, disconnected)
 }
 
-pub fn get_last_sync_time(device_id: &str) -> Option<Instant> {
-    REGISTRY
-        .lock_unpoisoned()
-        .last_sync_times
-        .get(device_id)
-        .copied()
-}
-
 pub fn update_last_sync_time(device_id: &str) {
     REGISTRY
         .lock_unpoisoned()

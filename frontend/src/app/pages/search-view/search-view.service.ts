@@ -1,7 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { PlaylistDetails, PlaylistSearchRdo, SearchRdo } from './models/search-view.model';
+import { PlaylistDetails } from '@app/pages/search-view/models/playlist-details.type';
+import { PlaylistSearchRdo } from '@app/pages/search-view/models/playlist-search-rdo.type';
+import { SearchRdo } from '@app/pages/search-view/models/search-rdo.type';
 
 @Injectable({ providedIn: 'root' })
 export class SearchViewService {

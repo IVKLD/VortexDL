@@ -13,7 +13,7 @@ import { DatePipe } from '@angular/common';
 import { FileSizePipe } from '@shared/pipes/file-size.pipe';
 import { EmptyPaneComponent } from '@shared/components/empty-pane/empty-pane';
 import { FormatBadgeComponent } from '@shared/components/format-badge/format-badge.component';
-import { DeletedTrack } from './deleted-tracks.model';
+import { DeletedTrack } from '@app/pages/dashboard-view/models/deleted-track.type';
 
 @Component({
     selector: 'app-deleted-tracks',
@@ -41,7 +41,4 @@ export class DeletedTracksComponent {
 
     public readonly clearHistory = output<void>();
 
-    protected onClearHistory(): void {
-        this.clearHistory.emit();
-    }
 }

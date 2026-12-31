@@ -45,15 +45,20 @@
                         <div *rxVirtualFor="let status of importStatuses(); trackBy: 'url'" class="log-row">
                             <span class="log-proxy-name truncate">{{ status.url }}</span>
                             <span class="status-icon-wrapper">
-                                @if (status.loading) {
-                                    <mat-icon class="status-icon loading-icon rotating">sync</mat-icon>
-                                } @else if (status.valid === true) {
-                                    <mat-icon class="status-icon success-icon">check_circle</mat-icon>
-                                } @else if (status.valid === false) {
-                                    <mat-icon class="status-icon failed-icon"
-                                              [matTooltip]="status.error || 'Verification failed'">error</mat-icon>
-                                } @else {
-                                    <mat-icon class="status-icon idle-icon">help_outline</mat-icon>
+                                @switch (true) {
+                                    @case (status.loading) {
+                                        <mat-icon class="status-icon loading-icon rotating">sync</mat-icon>
+                                    }
+                                    @case (status.valid === true) {
+                                        <mat-icon class="status-icon success-icon">check_circle</mat-icon>
+                                    }
+                                    @case (status.valid === false) {
+                                        <mat-icon class="status-icon failed-icon"
+                                                  [matTooltip]="status.error || 'Verification failed'">error</mat-icon>
+                                    }
+                                    @default {
+                                        <mat-icon class="status-icon idle-icon">help_outline</mat-icon>
+                                    }
                                 }
                             </span>
                         </div>

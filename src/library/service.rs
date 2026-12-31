@@ -46,10 +46,6 @@ impl LibraryService {
         Self { inner, settings }
     }
 
-    pub fn inner(&self) -> &Arc<RwLock<Library>> {
-        &self.inner
-    }
-
     pub async fn reindex(&self) -> usize {
         let output_dir = self.settings.read().await.downloads.output_path.clone();
         let tracks = scan_directory(&output_dir).await;
@@ -76,37 +72,22 @@ impl LibraryService {
             .collect()
     }
 
-    pub async fn list_tracks(
+    /// Sorts tracks and maps only the selected slice, avoiding clones of tracks
+    /// that are either dropped or converted directly into API records. `map` is
+    /// invoked while holding the library read lock, so keep it lightweight.
+    pub async fn map_tracks<T>(
         &self,
         sort: Option<&str>,
         order: Option<&str>,
         limit: Option<usize>,
-    ) -> Vec<(i64, LibraryTrack)> {
+        map: impl Fn(i64, &LibraryTrack) -> T,
+    ) -> Vec<T> {
         let storage = self.inner.read().await;
-
-        let mut tracks: Vec<_> = storage.iter().map(|(&id, track)| (id, track)).collect();
-        let sort_by = sort.unwrap_or("date");
-        let desc = order.unwrap_or("desc") == "desc";
-
-        tracks.sort_by(|(id_a, a), (id_b, b)| {
-            let cmp = match sort_by {
-                "name" => a
-                    .metadata
-                    .title
-                    .to_lowercase()
-                    .cmp(&b.metadata.title.to_lowercase()),
-                _ => a.created_at.cmp(&b.created_at),
-            }
-            .then_with(|| id_a.cmp(id_b));
-
-            if desc { cmp.reverse() } else { cmp }
-        });
-
-        let iter = tracks.into_iter().map(|(id, track)| (id, track.clone()));
-        match limit {
-            Some(lim) => iter.take(lim).collect(),
-            None => iter.collect(),
-        }
+        storage
+            .sorted_tracks(sort, order, limit)
+            .into_iter()
+            .map(|(id, track)| map(id, track))
+            .collect()
     }
 
     pub async fn get_stats(&self) -> LibraryStats {
@@ -117,8 +98,11 @@ impl LibraryService {
             .filter(|t| !t.is_archived)
             .map(|t| t.size)
             .sum();
+        drop(storage);
 
-        let persistent = StatsRepo::get().unwrap_or_default();
+        let persistent = tokio::task::spawn_blocking(|| StatsRepo::get().unwrap_or_default())
+            .await
+            .unwrap_or_default();
 
         let total_downloaded = persistent
             .total_downloaded

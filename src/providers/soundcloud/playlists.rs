@@ -94,28 +94,25 @@ async fn resolve_playlist_with_client(
 }
 
 fn resolved_from_playlist(playlist: Playlist, tracks: Vec<Track>) -> ResolvedSoundCloudPlaylist {
-    ResolvedSoundCloudPlaylist {
-        id: playlist
+    let artwork_url = playlist
+        .artwork_url
+        .as_deref()
+        .map(|url| resize_artwork_url(url, "t500x500"));
+    let duration_ms = playlist.duration.or_else(|| sum_duration(&tracks));
+    build_resolved_playlist(
+        playlist
             .id
             .map(|id| id.to_string())
             .or(playlist.urn)
-            .or(playlist.permalink_url.clone())
-            .unwrap_or_default(),
-        title: playlist
-            .title
-            .unwrap_or_else(|| "Untitled playlist".to_string()),
-        author: playlist
-            .user
-            .and_then(|u| u.username)
-            .unwrap_or_else(|| "Unknown".to_string()),
-        artwork_url: playlist
-            .artwork_url
-            .as_deref()
-            .map(|url| resize_artwork_url(url, "t500x500")),
-        permalink_url: playlist.permalink_url.unwrap_or_default(),
-        duration_ms: playlist.duration.or_else(|| sum_duration(&tracks)),
+            .or(playlist.permalink_url.clone()),
+        playlist.title,
+        playlist.user.and_then(|u| u.username),
+        "Unknown",
+        artwork_url,
+        playlist.permalink_url,
+        duration_ms,
         tracks,
-    }
+    )
 }
 
 fn resolved_from_system_playlist(
@@ -129,22 +126,41 @@ fn resolved_from_system_playlist(
     let author = playlist
         .user
         .and_then(|u| u.username)
-        .or_else(|| playlist.made_for.and_then(|u| u.username))
-        .unwrap_or_else(|| "SoundCloud".to_string());
-
-    ResolvedSoundCloudPlaylist {
-        id: playlist
+        .or_else(|| playlist.made_for.and_then(|u| u.username));
+    let duration_ms = sum_duration(&tracks);
+    build_resolved_playlist(
+        playlist
             .id
             .or(playlist.urn)
-            .or(playlist.permalink_url.clone())
-            .unwrap_or_default(),
-        title: playlist
-            .title
-            .unwrap_or_else(|| "Untitled playlist".to_string()),
+            .or(playlist.permalink_url.clone()),
+        playlist.title,
         author,
+        "SoundCloud",
         artwork_url,
-        permalink_url: playlist.permalink_url.unwrap_or_default(),
-        duration_ms: sum_duration(&tracks),
+        playlist.permalink_url,
+        duration_ms,
+        tracks,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_resolved_playlist(
+    id: Option<String>,
+    title: Option<String>,
+    author: Option<String>,
+    author_fallback: &str,
+    artwork_url: Option<String>,
+    permalink_url: Option<String>,
+    duration_ms: Option<i64>,
+    tracks: Vec<Track>,
+) -> ResolvedSoundCloudPlaylist {
+    ResolvedSoundCloudPlaylist {
+        id: id.unwrap_or_default(),
+        title: title.unwrap_or_else(|| "Untitled playlist".to_string()),
+        author: author.unwrap_or_else(|| author_fallback.to_string()),
+        artwork_url,
+        permalink_url: permalink_url.unwrap_or_default(),
+        duration_ms,
         tracks,
     }
 }

@@ -2,23 +2,17 @@ import { inject, Injectable, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { NotificationService } from '@app/services/notification.service';
-import {
-    LibrarySyncService,
-    type GitConnectionTestRequest,
-    type GitConnectionTestResult,
-    type LibrarySyncStatus,
-    type Resolution,
-    type SshKeyInfo,
-} from '@app/services/library-sync.service';
-import {
-    ConfirmDialogComponent,
-    type ConfirmDialogData,
-} from '@shared/components/dialogs/confirm/confirm-dialog.component';
-import {
-    SshHostKeyDialogComponent,
-    type SshHostKeyDialogData,
-} from '@shared/components/dialogs/ssh-host-key/ssh-host-key-dialog.component';
-import { parseErrorMessage } from '@shared/error-utils';
+import { LibrarySyncService } from '@app/services/library-sync.service';
+import { type GitConnectionTestRequest } from '@app/services/models/git-connection-test-request.type';
+import { type GitConnectionTestResult } from '@app/services/models/git-connection-test-result.type';
+import { type LibrarySyncStatus } from '@app/services/models/library-sync-status.type';
+import { type Resolution } from '@app/services/models/resolution.type';
+import { type SshKeyInfo } from '@app/services/models/ssh-key-info.type';
+import { ConfirmDialogComponent } from '@shared/components/dialogs/confirm/confirm-dialog.component';
+import { type ConfirmDialogData } from '@shared/components/dialogs/confirm/models/confirm-dialog-data.type';
+import { SshHostKeyDialogComponent } from '@shared/components/dialogs/ssh-host-key/ssh-host-key-dialog.component';
+import { type SshHostKeyDialogData } from '@shared/components/dialogs/ssh-host-key/models/ssh-host-key-dialog-data.type';
+import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
 import { SettingsState } from '../../settings.state';
 
 @Injectable()
@@ -77,16 +71,10 @@ export class LibrarySyncState {
             fingerprint: result.fingerprint ?? '',
             expectedFingerprint: result.expectedFingerprint,
         };
-        const dialogRef = this._dialog.open<
+        const dialogRef = this._dialog.open<SshHostKeyDialogComponent, SshHostKeyDialogData, boolean>(
             SshHostKeyDialogComponent,
-            SshHostKeyDialogData,
-            boolean
-        >(SshHostKeyDialogComponent, {
-            data,
-            width: '600px',
-            maxWidth: '95vw',
-            maxHeight: '90vh',
-        });
+            { data, width: '600px', maxWidth: '95vw', maxHeight: '90vh' }
+        );
         return Boolean(await firstValueFrom(dialogRef.afterClosed()));
     }
 
@@ -109,8 +97,7 @@ export class LibrarySyncState {
             regenerate &&
             !(await this.confirmDialog({
                 title: 'Generate a new SSH key?',
-                message:
-                    'The current public key will stop working on your Git server until you add the new one.',
+                message: 'The current public key will stop working on your Git server until you add the new one.',
                 confirmLabel: 'Regenerate Key',
                 icon: 'key',
                 danger: true,
@@ -188,8 +175,7 @@ export class LibrarySyncState {
 
         this.isLoadingStatus.set(true);
         try {
-            const status = await firstValueFrom(this._api.getStatus());
-            this.status.set(status);
+            this.status.set(await firstValueFrom(this._api.getStatus()));
             this.statusError.set(null);
         } catch (err) {
             this.statusError.set(parseErrorMessage(err, 'Failed to load library sync status'));
@@ -225,14 +211,11 @@ export class LibrarySyncState {
                 let resolutions: Record<string, Resolution> = {};
 
                 if (plan.conflicts.length > 0) {
-                    const localDeviceName =
-                        this.status()?.deviceName ||
-                        this._settingsState.settingsForm.librarySync.deviceName().value().trim() ||
-                        undefined;
+                    const localDeviceName = this.status()?.deviceName
+                        || this._settingsState.settingsForm.librarySync.deviceName().value().trim()
+                        || undefined;
                     const chosen = await this._api.resolveConflicts(
-                        plan.conflicts,
-                        plan.peerName || remoteUrl,
-                        localDeviceName
+                        plan.conflicts, plan.peerName || remoteUrl, localDeviceName
                     );
                     if (!chosen) {
                         return;

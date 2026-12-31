@@ -10,12 +10,15 @@ use base64::{
     Engine as _,
     engine::general_purpose::{STANDARD, STANDARD_NO_PAD},
 };
+use key::app_key_path;
 pub use key::{app_key_info, generate_app_key};
 pub use known_hosts::trust_host;
 pub use remote::{git_remote_env, test_connection};
 use sha2::{Digest, Sha256};
 
 use crate::{infra::APP_DIR, library::sync::error::LibrarySyncError};
+
+const DEFAULT_SSH_PORT: u16 = 22;
 
 fn config_dir() -> PathBuf {
     dirs::config_dir()

@@ -2,14 +2,18 @@
   position: sticky;
   top: var(--vortex-header-height);
   z-index: var(--vortex-z-header);
+  box-sizing: border-box;
   width: fit-content;
+  max-width: 100%;
   margin: 0 auto 1em auto;
   background: var(--mat-sys-surface);
   border-radius: 0 0 2em 2em;
 
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: 8px 20px;
   padding: 0 1em 1em 1em;
 
   &::before,
@@ -35,64 +39,103 @@
   }
 }
 
-.provider-filters {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-
-  .filter-chip {
-    &.youtube {
-      background: var(--vortex-platform-youtube-bg);
-      border-color: var(--vortex-platform-youtube-border);
-      color: var(--vortex-platform-youtube);
-      opacity: .5;
-    }
-
-    &.soundcloud {
-      background: var(--vortex-platform-soundcloud-bg);
-      border-color: var(--vortex-platform-soundcloud-border);
-      color: var(--vortex-platform-soundcloud);
-      opacity: .5;
-    }
-
-    &:hover {
-      opacity: .75;
-    }
-
-    &.active {
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-
-      opacity: 1;
-    }
-  }
-}
-
 .kind-actions,
+.provider-filters,
 .sort-actions {
   display: flex;
   align-items: center;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
   gap: 8px;
-  flex-wrap: wrap;
 
-  .filter-chip.sort-chip {
-    background: rgba(255, 255, 255, 0.05);
+  .filter-chip {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    background: color-mix(in srgb, var(--mat-sys-on-surface) 5%, transparent);
     border: 1px solid var(--mat-sys-outline-variant);
     color: var(--mat-sys-on-surface-variant);
-    font-size: 12px;
-    font-weight: 500;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    font-size: 13px;
+    font-weight: 600;
+    transition:
+      background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+      border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+      color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 
-    &:hover {
-      background: rgba(255, 255, 255, 0.09);
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--mat-sys-on-surface) 9%, transparent);
       color: var(--mat-sys-on-surface);
+    }
+
+    &:disabled {
+      opacity: 0.4;
     }
 
     &.active {
       background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
       border-color: color-mix(in srgb, var(--mat-sys-primary) 40%, transparent);
       color: var(--mat-sys-primary);
-      font-weight: 600;
     }
+  }
+}
+
+.provider-filters {
+  .filter-chip {
+    &.youtube {
+      background: var(--vortex-platform-youtube-bg);
+      border-color: var(--vortex-platform-youtube-border);
+      color: var(--vortex-platform-youtube);
+      opacity: 0.5;
+
+      &:hover:not(:disabled) {
+        background: var(--vortex-platform-youtube-bg);
+        color: var(--vortex-platform-youtube);
+        opacity: 0.75;
+      }
+
+      &.active {
+        background: var(--vortex-platform-youtube-bg);
+        border-color: var(--vortex-platform-youtube-border);
+        color: var(--vortex-platform-youtube);
+        opacity: 1;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      }
+    }
+
+    &.soundcloud {
+      background: var(--vortex-platform-soundcloud-bg);
+      border-color: var(--vortex-platform-soundcloud-border);
+      color: var(--vortex-platform-soundcloud);
+      opacity: 0.5;
+
+      &:hover:not(:disabled) {
+        background: var(--vortex-platform-soundcloud-bg);
+        color: var(--vortex-platform-soundcloud);
+        opacity: 0.75;
+      }
+
+      &.active {
+        background: var(--vortex-platform-soundcloud-bg);
+        border-color: var(--vortex-platform-soundcloud-border);
+        color: var(--vortex-platform-soundcloud);
+        opacity: 1;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      }
+    }
+  }
+}
+
+@media (max-width: 600px) {
+  :host {
+    width: 100%;
+    gap: 8px 12px;
+  }
+
+  .kind-actions,
+  .provider-filters,
+  .sort-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
+    min-width: 0;
   }
 }

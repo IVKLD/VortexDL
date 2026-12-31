@@ -1,10 +1,21 @@
-<button (click)="previous.emit()" mat-icon-button matTooltip="Previous track" matTooltipPosition="above">
+<button
+    (click)="previous.emit()"
+    [disabled]="loading()"
+    mat-icon-button
+    matTooltip="Previous track"
+    matTooltipPosition="above"
+>
     <mat-icon>skip_previous</mat-icon>
 </button>
 
-<app-player-dial/>
+<app-player-dial [loading]="loading()"/>
 
-<button (click)="next.emit()" mat-icon-button matTooltip="Next track" matTooltipPosition="above">
+<button
+    (click)="next.emit()"
+    [disabled]="loading()"
+    mat-icon-button
+    matTooltip="Next track"
+    matTooltipPosition="above"
+>
     <mat-icon>skip_next</mat-icon>
 </button>
-

@@ -1,10 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, of, tap } from 'rxjs';
-
-export interface WaveformRdo {
-    samples: number[];
-}
+import { WaveformRdo } from './models/waveform-rdo.type';
 
 @Injectable({ providedIn: 'root' })
 export class PlayerWaveformService {

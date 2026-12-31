@@ -15,10 +15,6 @@ impl Default for EventBus {
 }
 
 impl EventBus {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     pub fn publish(&self, event: ServerEvent) {
         let _ = self.sender.send(event);
     }

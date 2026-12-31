@@ -1,6 +1,6 @@
 import { max, min, required, schema } from '@angular/forms/signals';
-import { soundCloudUrl } from '@shared/validators/form.validators';
-import { SoundcloudSettings } from '../../models/settings-form.model';
+import { soundCloudUrl } from '@app/pages/settings-view/sections/soundcloud-section/utils/soundcloud-url.util';
+import { SoundcloudSettings } from '@app/pages/settings-view/models/soundcloud-settings.type';
 
 export const soundcloudSchema = schema<SoundcloudSettings>((f) => {
     soundCloudUrl(f.profileUrl);

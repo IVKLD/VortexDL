@@ -20,8 +20,19 @@ async fn send_event(socket: &mut WebSocket, event: &ServerEvent) -> bool {
     }
 }
 
+async fn send_queued_tracks(socket: &mut WebSocket, state: &AppState) -> bool {
+    for item in state.download_queue.get_queue() {
+        let update = ServerEvent::TrackUpdate {
+            item: Box::new(item),
+        };
+        if !send_event(socket, &update).await {
+            return false;
+        }
+    }
+    true
+}
+
 async fn handle_download_events(mut socket: WebSocket, state: AppState) {
-    let queue = state.download_queue.get_queue();
     let mut rx = state.events.subscribe();
 
     let welcome = ServerEvent::Message {
@@ -31,14 +42,8 @@ async fn handle_download_events(mut socket: WebSocket, state: AppState) {
     if !send_event(&mut socket, &welcome).await {
         return;
     }
-
-    for item in queue {
-        let update = ServerEvent::TrackUpdate {
-            item: Box::new(item),
-        };
-        if !send_event(&mut socket, &update).await {
-            return;
-        }
+    if !send_queued_tracks(&mut socket, &state).await {
+        return;
     }
 
     loop {
@@ -49,14 +54,8 @@ async fn handle_download_events(mut socket: WebSocket, state: AppState) {
                 }
             }
             Err(RecvError::Lagged(_)) => {
-                let queue = state.download_queue.get_queue();
-                for item in queue {
-                    let update = ServerEvent::TrackUpdate {
-                        item: Box::new(item),
-                    };
-                    if !send_event(&mut socket, &update).await {
-                        return;
-                    }
+                if !send_queued_tracks(&mut socket, &state).await {
+                    return;
                 }
             }
             Err(RecvError::Closed) => break,

@@ -1,9 +1,8 @@
 use std::io;
 
-use axum::response::{IntoResponse, Response};
 use thiserror::Error;
 
-use crate::{api::errors::ApiError, infra::DbError, settings::SettingsError};
+use crate::{infra::DbError, settings::SettingsError};
 
 #[derive(Debug, Error)]
 pub enum BackupError {
@@ -39,10 +38,4 @@ pub enum BackupError {
 
     #[error("This backup backend does not support upload")]
     UploadNotSupported,
-}
-
-impl IntoResponse for BackupError {
-    fn into_response(self) -> Response {
-        ApiError::from(self).into_response()
-    }
 }

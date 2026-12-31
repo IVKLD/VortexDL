@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
-import { SearchTrackItemRdo } from './models/search-track.model';
-import { SearchDurationFilter, SearchSortOption } from './models/search-filter.model';
+import { SearchTrackItemRdo } from '@app/pages/search-view/models/search-track-item-rdo.type';
+import { SearchDurationFilter } from '@app/pages/search-view/models/search-duration-filter.enum';
+import { SearchSortOption } from '@app/pages/search-view/models/search-sort-option.enum';
 
 @Injectable({ providedIn: 'root' })
 export class SearchFilterService {

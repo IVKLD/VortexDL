@@ -1,7 +1,6 @@
-use axum::response::{IntoResponse, Response};
 use thiserror::Error;
 
-use crate::{api::errors::ApiError, providers::ProviderError};
+use crate::providers::ProviderError;
 
 #[derive(Debug, Error)]
 pub enum SearchError {
@@ -13,10 +12,4 @@ pub enum SearchError {
 
     #[error(transparent)]
     Provider(#[from] ProviderError),
-}
-
-impl IntoResponse for SearchError {
-    fn into_response(self) -> Response {
-        ApiError::from(self).into_response()
-    }
 }

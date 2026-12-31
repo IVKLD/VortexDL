@@ -34,6 +34,31 @@
     background: var(--mat-sys-surface-container-highest);
     border-color: var(--mat-sys-primary);
   }
+
+  &.restricted {
+    cursor: not-allowed;
+    background: color-mix(in srgb, var(--mat-sys-surface-container-low) 78%, #000);
+    border-color: color-mix(in srgb, var(--mat-sys-outline-variant) 78%, #000);
+
+    &:hover {
+      background: color-mix(in srgb, var(--mat-sys-surface-container-low) 78%, #000);
+      border-color: color-mix(in srgb, var(--mat-sys-outline-variant) 78%, #000);
+    }
+
+    .artwork {
+      filter: grayscale(0.65) brightness(0.65);
+
+      button.play-overlay {
+        cursor: not-allowed;
+        color: rgba(255, 255, 255, 0.65);
+        opacity: 1;
+      }
+    }
+
+    section {
+      opacity: 0.58;
+    }
+  }
 }
 
 .artwork {

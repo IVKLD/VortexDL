@@ -2,7 +2,7 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
@@ -21,17 +21,41 @@ async fn resolve_remote_music_dir(
     state: &AppState,
     device_id: &str,
 ) -> Result<String, DeviceError> {
-    let settings = state.settings.read().await;
-    let device_cfg = settings
+    state
+        .settings
+        .read()
+        .await
         .adb
-        .devices
-        .iter()
-        .find(|d| d.device_id == device_id);
+        .remote_music_dir_for(device_id)
+        .map(str::to_string)
+        .ok_or(DeviceError::NotConfigured)
+}
 
-    match device_cfg {
-        Some(cfg) if !cfg.remote_music_dir.is_empty() => Ok(cfg.remote_music_dir.clone()),
-        _ => Err(DeviceError::NotConfigured),
-    }
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerSyncResponse {
+    pub devices: Vec<String>,
+    pub message: String,
+}
+
+#[utoipa::path(
+    method(post),
+    path = "/api/devices/sync",
+    responses(
+        (status = 200, description = "Library synced to all connected configured ADB players", body = PlayerSyncResponse),
+        (status = 409, description = "No configured and enabled ADB player is connected")
+    )
+)]
+pub async fn sync_connected_devices(
+    State(state): State<AppState>,
+) -> Result<Json<PlayerSyncResponse>, DeviceError> {
+    let devices = state.device_service().sync_connected_players().await?;
+    let message = format!(
+        "Synced library to {} player(s): {}",
+        devices.len(),
+        devices.join(", ")
+    );
+    Ok(Json(PlayerSyncResponse { devices, message }))
 }
 
 #[utoipa::path(

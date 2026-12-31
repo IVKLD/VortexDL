@@ -8,14 +8,7 @@ import {
     MatDialogTitle,
 } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
-
-export interface ConfirmDialogData {
-    title: string;
-    message: string;
-    confirmLabel: string;
-    icon?: string;
-    danger?: boolean;
-}
+import { ConfirmDialogData } from '@shared/components/dialogs/confirm/models/confirm-dialog-data.type';
 
 @Component({
     selector: 'app-confirm-dialog',

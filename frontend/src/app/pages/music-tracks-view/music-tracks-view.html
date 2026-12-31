@@ -7,10 +7,12 @@
     <ng-container results>
         <rx-virtual-scroll-viewport [itemSize]="82" scrollWindow>
             <app-music-card #card *rxVirtualFor="let track of tracks(); trackBy: 'id'"
-                [appDragSelect]="track" [selection]="state.selection" (itemClick)="handleCardClick($event)"
+                [appDragSelect]="track" [selection]="state.selection" (itemClick)="actions.openDetails($event)"
                 [isActive]="activeTrackId() === track.id" [isPlaying]="player.isTrackPlaying(track.id)"
                 [isLoadingStream]="player.loadingTrackId() === track.id"
                 [isSelected]="state.selection.has(track.id)" [track]="track" (playTrack)="playTrack(track)"
+                [playDisabled]="restrictions.isRestricted(track)"
+                [playDisabledTooltip]="restrictionTooltip(track)"
                 [matContextMenuTriggerFor]="cardMenu">
                 <aside meta>
                     @if ((track.sourceUrl || track.permalinkUrl) | platform; as platform) {
@@ -30,7 +32,7 @@
                     </menu>
 
                     <mat-menu #cardMenu="matMenu">
-                        <button mat-menu-item (click)="playTrack(track)">
+                        <button mat-menu-item [disabled]="restrictions.isRestricted(track)" (click)="playTrack(track)">
                             <mat-icon>{{ card.isPlaying() ? 'pause' : 'play_arrow' }}</mat-icon>
                             <span>{{ card.isPlaying() ? 'Pause' : 'Play' }}</span>
                         </button>

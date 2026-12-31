@@ -1,7 +1,7 @@
-import { Component, input, output } from '@angular/core';
+import { Component, effect, input, output, signal } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { MatIcon } from '@angular/material/icon';
-import { PlayableTrack } from '@shared/models/music-track.model';
+import { PlayableTrack } from '@shared/models/playable-track.type';
 
 @Component({
     selector: 'app-player-info',
@@ -14,6 +14,33 @@ import { PlayableTrack } from '@shared/models/music-track.model';
 })
 export class PlayerInfoComponent {
     public readonly track = input.required<PlayableTrack>();
+    public readonly loading = input(false);
+
+    private imageKey = '';
+
+    protected readonly imageLoaded = signal(false);
+    protected readonly imageFailed = signal(false);
 
     public readonly openDetails = output<PlayableTrack>();
+
+    constructor() {
+        effect(() => {
+            const track = this.track();
+            const key = `${track.id}|${track.artworkUrl ?? ''}`;
+            if (key === this.imageKey) {
+                return;
+            }
+            this.imageKey = key;
+            this.imageLoaded.set(false);
+            this.imageFailed.set(false);
+        });
+    }
+
+    protected onImageLoad(): void {
+        this.imageLoaded.set(true);
+    }
+
+    protected onImageError(): void {
+        this.imageFailed.set(true);
+    }
 }

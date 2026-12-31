@@ -1,12 +1,9 @@
 use std::{convert::Infallible, io};
 
-use axum::{
-    http::Error as HttpError,
-    response::{IntoResponse, Response},
-};
+use axum::http::Error as HttpError;
 use thiserror::Error;
 
-use crate::{api::errors::ApiError, providers::ProviderError};
+use crate::providers::ProviderError;
 
 #[derive(Debug, Error)]
 pub enum StreamError {
@@ -32,11 +29,5 @@ pub enum StreamError {
 impl From<Infallible> for StreamError {
     fn from(err: Infallible) -> Self {
         match err {}
-    }
-}
-
-impl IntoResponse for StreamError {
-    fn into_response(self) -> Response {
-        ApiError::from(self).into_response()
     }
 }

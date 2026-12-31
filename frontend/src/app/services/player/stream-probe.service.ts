@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { PlayableTrack } from '@shared/models/music-track.model';
+import { PlayableTrack } from '@shared/models/playable-track.type';
 import { BACKGROUND_REQUEST } from '@shared/interceptors/background-request';
 import { firstValueFrom } from 'rxjs';
 

@@ -2,7 +2,8 @@ import { Component, input, output } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconButton } from '@angular/material/button';
 import { MatProgressBar } from '@angular/material/progress-bar';
-import { OperationProgress } from '@app/services/download-tracking.service';
+import { OperationProgress } from '@app/services/models/operation-progress.type';
+import { operationPercent } from '@app/services/utils/operation-percent.util';
 
 @Component({
     selector: 'app-active-operations',
@@ -12,6 +13,7 @@ import { OperationProgress } from '@app/services/download-tracking.service';
 })
 export class ActiveOperationsComponent {
     public readonly items = input.required<OperationProgress[]>();
+    protected readonly operationPercent = operationPercent;
     public readonly dismiss = output<string>();
 
     protected iconFor(op: OperationProgress): string {
@@ -25,8 +27,4 @@ export class ActiveOperationsComponent {
         return 'sync';
     }
 
-    protected percentOf(op: OperationProgress): number {
-        if (!op.total || op.total <= 0) return 0;
-        return Math.min(100, Math.round((op.current / op.total) * 100));
-    }
 }

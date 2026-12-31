@@ -2,10 +2,7 @@ import {Component, inject} from '@angular/core';
 import {MAT_DIALOG_DATA, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle} from "@angular/material/dialog";
 import {MatButton} from "@angular/material/button";
 import {MatIcon} from "@angular/material/icon";
-
-export enum ErrorsDialogResult {
-    Clear = 'clear'
-}
+import { ErrorsDialogResult } from '@shared/components/active-downloads/components/active-download-errors/errors-dialog/models/errors-dialog-result.enum';
 
 @Component({
     selector: 'app-errors-dialog',

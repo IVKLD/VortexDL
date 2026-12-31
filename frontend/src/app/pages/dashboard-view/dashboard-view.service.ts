@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { LibraryStats } from './dashboard-view.model';
+import { LibraryStats } from '@app/pages/dashboard-view/models/library-stats.type';
 
 @Injectable({ providedIn: 'root' })
 export class DashboardViewService {

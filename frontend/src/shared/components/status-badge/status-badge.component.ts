@@ -1,7 +1,6 @@
 import { booleanAttribute, Component, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-
-export type StatusBadgeVariant = 'success' | 'error' | 'info' | 'checking' | 'idle';
+import { StatusBadgeVariant } from '@shared/components/status-badge/models/status-badge-variant.type';
 
 @Component({
   selector: 'app-status-badge',

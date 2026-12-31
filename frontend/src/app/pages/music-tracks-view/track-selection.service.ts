@@ -6,7 +6,7 @@ export class TrackSelection {
 
     public readonly ids = this._ids.asReadonly();
     public readonly count = computed(() => this._ids().length);
-    public readonly hasSelection = computed(() => this._ids().length > 0);
+    public readonly hasSelection = computed(() => this.count() > 0);
 
     public has(id: number): boolean {
         return this._ids().includes(id);

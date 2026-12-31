@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { EmptyPaneComponent } from '@shared/components/empty-pane/empty-pane';
-import { ActivityDay } from './activity-chart.model';
+import { ActivityDay } from '@app/pages/dashboard-view/models/activity-day.type';
 
 @Component({
     selector: 'app-activity-chart',

@@ -1,10 +1,10 @@
-import {Component, computed, ElementRef, inject, OnDestroy, OnInit, Renderer2, viewChild} from '@angular/core';
+import {Component, computed, effect, ElementRef, inject, input, OnDestroy, Renderer2, viewChild} from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { PlayerService } from '@app/services/player.service';
 import {MatButton} from "@angular/material/button";
 
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { formatDurationSeconds } from '@shared/pipes/duration.pipe';
+import { formatDurationSeconds } from '@shared/utils/format-duration-seconds.util';
 
 @Component({
     selector: 'app-player-dial',
@@ -16,16 +16,18 @@ import { formatDurationSeconds } from '@shared/pipes/duration.pipe';
     templateUrl: './player-dial.component.html',
     styleUrl: './player-dial.component.scss',
     host: {
+        '[class.loading]': 'isLoading()',
         '(mousedown)': 'onMouseDown($event)',
         '(touchstart)': 'onTouchStart($event)',
         '(mouseenter)': 'onMouseEnter()',
         '(mouseleave)': 'onMouseLeave()'
     }
 })
-export class PlayerDialComponent implements OnInit, OnDestroy {
+export class PlayerDialComponent implements OnDestroy {
     private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly renderer = inject(Renderer2);
     protected readonly player = inject(PlayerService);
+    public readonly loading = input(false);
 
     private readonly progressCircle = viewChild.required<ElementRef<SVGCircleElement>>('progressCircle');
     private readonly timerText = viewChild.required<ElementRef<HTMLSpanElement>>('timerText');
@@ -45,16 +47,55 @@ export class PlayerDialComponent implements OnInit, OnDestroy {
 
     private runLoop = (): void => {
         this.updateUI();
-        this.animationFrameId = requestAnimationFrame(this.runLoop);
+        if (this.player.isPlaying() || this.isDragging || this.isHovered) {
+            this.animationFrameId = requestAnimationFrame(this.runLoop);
+        } else {
+            this.animationFrameId = undefined;
+        }
     };
 
     protected readonly playIcon = computed(() =>
         this.player.isPlaying() ? 'pause' : 'play_arrow'
     );
+    protected readonly isLoading = computed(() =>
+        this.loading() || this.player.loadingTrackId() !== null
+    );
+
+    constructor() {
+        effect(() => {
+            this.player.isPlaying();
+            this.player.progress();
+            this.player.duration();
+            this.isLoading();
+            this.startLoop();
+        });
+    }
+
+    private startLoop(): void {
+        if (this.animationFrameId !== undefined) {
+            return;
+        }
+        this.animationFrameId = requestAnimationFrame(this.runLoop);
+    }
+
+    private stopLoop(): void {
+        if (this.animationFrameId !== undefined) {
+            cancelAnimationFrame(this.animationFrameId);
+            this.animationFrameId = undefined;
+        }
+    }
 
     private updateUI(): void {
+        if (this.isLoading()) {
+            this.renderer.setStyle(this.progressCircle().nativeElement, 'stroke-dashoffset', '276.46');
+            if (this.isHovered || this.isDragging) {
+                this.updateTimerText('--:-- / --:--');
+            }
+            return;
+        }
+
         const duration = this.player.duration();
-        const progress = this.isDragging ? this.dragProgress : this.player.audio.currentTime;
+        const progress = this.isDragging ? this.dragProgress : this.player.progress();
 
         const ratio = duration > 0 ? Math.max(0, Math.min(1, progress / duration)) : 0;
         const offset = 276.46 * (1 - ratio);
@@ -62,22 +103,26 @@ export class PlayerDialComponent implements OnInit, OnDestroy {
         this.renderer.setStyle(this.progressCircle().nativeElement, 'stroke-dashoffset', `${offset}`);
 
         if (this.isHovered || this.isDragging) {
-            const text = `${formatDurationSeconds(progress)} / ${formatDurationSeconds(duration)}`;
-            if (this.lastText !== text) {
-                this.lastText = text;
-                this.renderer.setProperty(this.timerText().nativeElement, 'innerText', text);
-            }
+            this.updateTimerText(`${formatDurationSeconds(progress)} / ${formatDurationSeconds(duration)}`);
+        }
+    }
+
+    private updateTimerText(text: string): void {
+        if (this.lastText !== text) {
+            this.lastText = text;
+            this.renderer.setProperty(this.timerText().nativeElement, 'innerText', text);
         }
     }
 
     private startDrag(clientX: number, clientY: number): boolean {
         this.cleanupDrag();
-        if (this.player.duration() <= 0) {
+        if (this.isLoading() || this.player.seekDuration() <= 0) {
             return false;
         }
 
         this.isDragging = true;
-        
+        this.startLoop();
+
         const rect = this.elementRef.nativeElement.getBoundingClientRect();
         this.cachedCenterX = rect.left + rect.width / 2;
         this.cachedCenterY = rect.top + rect.height / 2;
@@ -87,7 +132,7 @@ export class PlayerDialComponent implements OnInit, OnDestroy {
     }
 
     private updateDragProgress(clientX: number, clientY: number): void {
-        const duration = this.player.duration();
+        const duration = this.player.seekDuration();
         if (duration <= 0) return;
 
         const dx = clientX - this.cachedCenterX;
@@ -122,8 +167,17 @@ export class PlayerDialComponent implements OnInit, OnDestroy {
     }
 
 
+    protected onTogglePlay(event: Event): void {
+        event.stopPropagation();
+        if (this.isLoading()) {
+            return;
+        }
+        this.player.togglePlay();
+    }
+
     protected onMouseEnter(): void {
         this.isHovered = true;
+        this.startLoop();
     }
 
     protected onMouseLeave(): void {
@@ -158,14 +212,8 @@ export class PlayerDialComponent implements OnInit, OnDestroy {
         });
     }
 
-    ngOnInit(): void {
-        this.runLoop();
-    }
-
     ngOnDestroy(): void {
         this.cleanupDrag();
-        if (this.animationFrameId) {
-            cancelAnimationFrame(this.animationFrameId);
-        }
+        this.stopLoop();
     }
 }

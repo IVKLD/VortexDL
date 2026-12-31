@@ -3,17 +3,43 @@ pub mod db;
 pub mod error;
 pub mod events;
 pub mod fs;
-mod logging;
 pub mod net;
-mod paths;
-mod sync;
-mod time;
 
 pub use audio_verify::verify_audio_file;
 pub use error::{AudioVerifyError, DbError, DbInitError};
 pub use events::EventBus;
 pub use fs::FileService;
-pub use logging::init_logging;
-pub use paths::{APP_DIR, DB_NAME, default_output_path};
-pub use sync::MutexExt;
-pub use time::system_time_to_secs;
+
+pub const APP_DIR: &str = "vortex-dl";
+pub const DB_NAME: &str = "vortex.redb";
+
+pub fn default_output_path() -> String {
+    dirs::home_dir()
+        .map(|h| h.join("Downloads").to_string_lossy().into_owned())
+        .unwrap_or_else(|| "./downloads".to_string())
+}
+
+pub fn init_logging() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
+        )
+        .init();
+}
+
+pub fn system_time_to_secs(t: std::time::SystemTime) -> u64 {
+    t.duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+pub trait MutexExt<T> {
+    fn lock_unpoisoned(&self) -> std::sync::MutexGuard<'_, T>;
+}
+
+impl<T> MutexExt<T> for std::sync::Mutex<T> {
+    #[inline]
+    fn lock_unpoisoned(&self) -> std::sync::MutexGuard<'_, T> {
+        self.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}

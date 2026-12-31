@@ -12,16 +12,8 @@ impl Library {
         self.tracks.get(&id)
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.tracks.is_empty()
-    }
-
     pub fn values(&self) -> impl Iterator<Item = &LibraryTrack> {
         self.tracks.values()
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = (&i64, &LibraryTrack)> {
-        self.tracks.iter()
     }
 
     pub fn is_track_downloaded(&self, id: i64) -> bool {
@@ -48,5 +40,38 @@ impl Library {
             }
         }
         removed
+    }
+
+    /// Returns borrowed tracks ordered according to the API contract without
+    /// cloning the track payloads.
+    pub fn sorted_tracks(
+        &self,
+        sort: Option<&str>,
+        order: Option<&str>,
+        limit: Option<usize>,
+    ) -> Vec<(i64, &LibraryTrack)> {
+        let sort_by = sort.unwrap_or("date");
+        let desc = order.unwrap_or("desc") == "desc";
+
+        let mut tracks: Vec<(i64, &LibraryTrack)> =
+            self.tracks.iter().map(|(&id, track)| (id, track)).collect();
+
+        match sort_by {
+            "name" => {
+                // One lowercase allocation per track, outside the comparator.
+                tracks.sort_by_cached_key(|(id, track)| (track.metadata.title.to_lowercase(), *id));
+            }
+            _ => {
+                tracks.sort_by_key(|(id, track)| (track.created_at, *id));
+            }
+        }
+
+        if desc {
+            tracks.reverse();
+        }
+        if let Some(lim) = limit {
+            tracks.truncate(lim);
+        }
+        tracks
     }
 }

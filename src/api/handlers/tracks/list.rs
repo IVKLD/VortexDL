@@ -29,15 +29,15 @@ pub async fn get_tracks(
     State(state): State<AppState>,
     Query(query): Query<TracksQuery>,
 ) -> impl IntoResponse {
-    let tracks = state
+    let records: Vec<TrackRecord> = state
         .library_service()
-        .list_tracks(query.sort.as_deref(), query.order.as_deref(), query.limit)
+        .map_tracks(
+            query.sort.as_deref(),
+            query.order.as_deref(),
+            query.limit,
+            TrackRecord::from_track,
+        )
         .await;
-
-    let records: Vec<TrackRecord> = tracks
-        .into_iter()
-        .map(|(id, data)| TrackRecord::from_track(id, &data))
-        .collect();
 
     Json(records)
 }

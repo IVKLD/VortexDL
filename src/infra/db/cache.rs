@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use redb::{ReadableDatabase, ReadableTable, TableDefinition};
+use redb::{ReadTransaction, ReadableDatabase, ReadableTable, TableDefinition};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -45,7 +45,25 @@ impl TrackCacheRepo {
         to_update: &HashMap<String, CachedTrack>,
         to_remove: &HashSet<String>,
     ) -> Result<(), DbError> {
-        if to_update.is_empty() && to_remove.is_empty() {
+        Self::update_batch_iter(
+            to_update
+                .iter()
+                .map(|(path, cached)| (path.as_str(), cached)),
+            to_remove.iter().map(String::as_str),
+        )
+    }
+
+    /// Applies an update/delete batch without loading the whole cache table or
+    /// requiring callers to allocate intermediate `HashMap`/`HashSet` copies;
+    /// callers may pass iterators or vectors directly.
+    pub fn update_batch_iter<'a, I, R>(to_update: I, to_remove: R) -> Result<(), DbError>
+    where
+        I: IntoIterator<Item = (&'a str, &'a CachedTrack)>,
+        R: IntoIterator<Item = &'a str>,
+    {
+        let mut to_update = to_update.into_iter().peekable();
+        let mut to_remove = to_remove.into_iter().peekable();
+        if to_update.peek().is_none() && to_remove.peek().is_none() {
             return Ok(());
         }
         let db = get_db();
@@ -53,20 +71,47 @@ impl TrackCacheRepo {
         {
             let mut table = write_txn.open_table(CACHE_TABLE)?;
             for path in to_remove {
-                table.remove(path.as_str())?;
+                table.remove(path)?;
             }
             for (path, cached) in to_update {
                 let json = serde_json::to_string(cached)?;
-                table.insert(path.as_str(), json.as_str())?;
+                table.insert(path, json.as_str())?;
             }
         }
         write_txn.commit()?;
         Ok(())
     }
+}
 
-    pub fn remove(path: &str) -> Result<(), DbError> {
-        let mut to_remove = HashSet::with_capacity(1);
-        to_remove.insert(path.to_string());
-        Self::update_batch(&HashMap::new(), &to_remove)
+/// Read-only view of the track cache that parses entries on demand instead of
+/// materializing the whole table in memory.
+pub struct TrackCacheReader {
+    read_txn: ReadTransaction,
+}
+
+impl TrackCacheReader {
+    pub fn new() -> Result<Self, DbError> {
+        let db = get_db();
+        Ok(Self {
+            read_txn: db.begin_read()?,
+        })
+    }
+
+    pub fn get(&self, path: &str) -> Option<CachedTrack> {
+        let table = self.read_txn.open_table(CACHE_TABLE).ok()?;
+        let value = table.get(path).ok()??;
+        serde_json::from_str(value.value()).ok()
+    }
+
+    pub fn keys(&self) -> Result<Vec<String>, DbError> {
+        let mut keys = Vec::new();
+        let table = match self.read_txn.open_table(CACHE_TABLE) {
+            Ok(table) => table,
+            Err(_) => return Ok(keys),
+        };
+        for (key, _) in table.iter()?.flatten() {
+            keys.push(key.value().to_string());
+        }
+        Ok(keys)
     }
 }

@@ -9,6 +9,21 @@
   padding: 20px 16px;
   transition: padding-bottom 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 
+  app-player-controls {
+    max-height: 0;
+    margin: 0;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+    transition: max-height 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+                opacity 0.2s ease,
+                margin 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  app-player-waveform {
+    margin-top: 6px;
+  }
+
   app-track-actions,
   app-player-volume {
     max-height: 0;
@@ -20,7 +35,15 @@
                 margin-top 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
-  &:hover {
+  &:hover,
+  &:focus-within {
+    app-player-controls {
+      max-height: 100px;
+      margin: 8px 0;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
     app-track-actions {
       max-height: 40px;
       opacity: 1;

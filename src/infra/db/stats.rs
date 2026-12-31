@@ -1,13 +1,16 @@
+use std::sync::Mutex;
+
 use redb::TableDefinition;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::infra::{
-    DbError,
+    DbError, MutexExt,
     db::{read_value, write_value},
 };
 
 const STATS_TABLE: TableDefinition<u64, &str> = TableDefinition::new("persistent_stats");
+static STATS_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Serialize, Deserialize, Clone, Debug, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -41,6 +44,7 @@ impl StatsRepo {
     }
 
     pub fn record_download(size: u64) -> Result<(), DbError> {
+        let _guard = STATS_LOCK.lock_unpoisoned();
         let mut stats = Self::get().unwrap_or_default();
         stats.total_downloaded += 1;
         stats.total_downloaded_bytes += size;
@@ -51,6 +55,7 @@ impl StatsRepo {
         if tracks.is_empty() {
             return Ok(());
         }
+        let _guard = STATS_LOCK.lock_unpoisoned();
         let mut stats = Self::get().unwrap_or_default();
         for track in tracks {
             stats.total_deleted += 1;
@@ -64,6 +69,7 @@ impl StatsRepo {
     }
 
     pub fn clear_deleted_history() -> Result<(), DbError> {
+        let _guard = STATS_LOCK.lock_unpoisoned();
         let mut stats = Self::get().unwrap_or_default();
         stats.deleted_history.clear();
         Self::save(&stats)

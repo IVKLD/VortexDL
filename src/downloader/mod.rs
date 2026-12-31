@@ -1,6 +1,6 @@
 mod cancellation;
 pub mod error;
-pub mod queue;
+mod queue;
 pub mod service;
 mod track;
 pub mod types;

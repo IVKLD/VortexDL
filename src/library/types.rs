@@ -19,10 +19,10 @@ pub struct LibraryTrack {
 }
 
 impl LibraryTrack {
-    pub fn from_cached(path: PathBuf, cached: &CachedTrack, is_archived: bool) -> Self {
+    pub fn from_cached_owned(path: PathBuf, cached: CachedTrack, is_archived: bool) -> Self {
         Self {
             path,
-            metadata: cached.metadata.clone(),
+            metadata: cached.metadata,
             created_at: cached.created_at,
             size: cached.size,
             mtime: cached.mtime,

@@ -1,9 +1,8 @@
 use std::io;
 
-use axum::response::{IntoResponse, Response};
 use thiserror::Error;
 
-use crate::{api::errors::ApiError, infra::DbError, library::metadata::MetadataError};
+use crate::{infra::DbError, library::metadata::MetadataError};
 
 #[derive(Debug, Error)]
 pub enum LibraryError {
@@ -24,10 +23,4 @@ pub enum LibraryError {
 
     #[error("Track not found: {0}")]
     TrackNotFound(i64),
-}
-
-impl IntoResponse for LibraryError {
-    fn into_response(self) -> Response {
-        ApiError::from(self).into_response()
-    }
 }

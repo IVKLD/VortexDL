@@ -1,16 +1,13 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { MusicTracksService } from '@app/pages/music-tracks-view/music-tracks.service';
 import { LoadingService } from '@app/services/loading.service';
-import { MusicTrack } from '@shared/models/music-track.model';
+import { MusicTrack } from '@shared/models/music-track.type';
 import { Observable, tap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MusicSortOption } from './music-tracks-view.model';
+import { MusicSortOption } from '@app/pages/music-tracks-view/models/music-sort-option.enum';
 import { TrackSearch } from './track-search.service';
 import { TrackSelection } from './track-selection.service';
 
-export { MusicSortOption } from './music-tracks-view.model';
-export { TrackSearch } from './track-search.service';
-export { TrackSelection } from './track-selection.service';
 
 @Injectable({ providedIn: 'root' })
 export class MusicTracksViewState {
@@ -20,6 +17,7 @@ export class MusicTracksViewState {
 
     private readonly _tracks = signal<MusicTrack[]>([]);
     private readonly _sortOption = signal<MusicSortOption>(MusicSortOption.DATE_DESC);
+    private readonly _trackIds = computed(() => new Set(this._tracks().map((t) => t.id)));
 
     public readonly isLoading = inject(LoadingService).isLoading;
     public readonly tracks = this._tracks.asReadonly();
@@ -31,12 +29,17 @@ export class MusicTracksViewState {
         }
 
         const [sort, order] = this._sortOption().split('-');
-        return [...this._tracks()].sort((a, b) => {
-            const valA = sort === 'name' ? a.title.toLowerCase() : a.createdAt;
-            const valB = sort === 'name' ? b.title.toLowerCase() : b.createdAt;
-            const cmp = typeof valA === 'string' ? valA.localeCompare(valB as string) : (valA as number) - (valB as number);
+        const sorted = this._tracks().map((track) => ({
+            track,
+            key: sort === 'name' ? track.title.toLowerCase() : track.createdAt,
+        }));
+        sorted.sort((a, b) => {
+            const cmp = typeof a.key === 'string'
+                ? a.key.localeCompare(b.key as string)
+                : (a.key as number) - (b.key as number);
             return order === 'desc' ? -cmp : cmp;
         });
+        return sorted.map(({ track }) => track);
     });
 
     constructor() {
@@ -51,7 +54,7 @@ export class MusicTracksViewState {
     }
 
     public isTrackLocal(id: number): boolean {
-        return this._tracks().some((t) => t.id === id);
+        return this._trackIds().has(id);
     }
 
     public addTrack(track: MusicTrack): void {
@@ -59,7 +62,8 @@ export class MusicTracksViewState {
     }
 
     public removeTracks(ids: number[]): void {
-        this._tracks.update((data) => data.filter((t) => !ids.includes(t.id)));
+        const idSet = new Set(ids);
+        this._tracks.update((data) => data.filter((t) => !idSet.has(t.id)));
         this.selection.remove(ids);
     }
 

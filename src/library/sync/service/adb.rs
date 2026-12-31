@@ -1,0 +1,121 @@
+use std::collections::BTreeMap;
+
+use super::{LibrarySyncService, PeerInfo, PreparedSync};
+use crate::{
+    devices::{adb, files},
+    library::sync::{
+        error::LibrarySyncError,
+        model::{LibraryManifest, Resolution, SyncApplyRequest, SyncOutcomeDto, SyncPlanDto},
+    },
+};
+
+fn device_manifest_path(remote_dir: &str) -> String {
+    format!("{}/.vortex/manifest.json", remote_dir.trim_end_matches('/'))
+}
+
+pub(super) async fn read_device_manifest(
+    device: &str,
+    remote_dir: &str,
+) -> Result<Option<LibraryManifest>, LibrarySyncError> {
+    let path = device_manifest_path(remote_dir);
+    let cmd = format!(
+        "[ -f {p} ] && cat {p} || true",
+        p = adb::shell_escape(&path)
+    );
+    let out = adb::exec_shell(device, &cmd).await?;
+    let trimmed = out.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let manifest = serde_json::from_str::<LibraryManifest>(trimmed)
+        .map_err(|e| LibrarySyncError::InvalidManifest(e.to_string()))?;
+    Ok(Some(manifest))
+}
+
+pub(super) async fn write_device_manifest(
+    device: &str,
+    remote_dir: &str,
+    manifest: &LibraryManifest,
+) -> Result<(), LibrarySyncError> {
+    let dir = format!("{}/.vortex", remote_dir.trim_end_matches('/'));
+    files::ensure_dir(device, &dir).await?;
+    let tmp = std::env::temp_dir().join(format!(
+        "vortexdl-manifest-{}-{}.json",
+        std::process::id(),
+        super::now_ms()
+    ));
+    let json = serde_json::to_string_pretty(manifest)?;
+    std::fs::write(&tmp, json)?;
+    let remote = device_manifest_path(remote_dir);
+    let result = files::push_atomic(device, &tmp.to_string_lossy(), &remote).await;
+    let _ = tokio::fs::remove_file(&tmp).await;
+    result.map_err(LibrarySyncError::from)
+}
+
+impl LibrarySyncService {
+    async fn prepare_adb(
+        &self,
+        device: &str,
+        remote_dir: &str,
+        resolutions: &BTreeMap<String, Resolution>,
+    ) -> Result<PreparedSync, LibrarySyncError> {
+        self.reconcile_local().await?;
+        let local = self.local_base().await?;
+        let mut remote_manifest = read_device_manifest(device, remote_dir)
+            .await?
+            .unwrap_or_else(|| LibraryManifest {
+                device_id: format!("adb:{device}"),
+                device_name: device.to_string(),
+                ..Default::default()
+            });
+        if remote_manifest.device_id.is_empty() {
+            remote_manifest.device_id = format!("adb:{device}");
+        }
+        if remote_manifest.device_name.is_empty() {
+            remote_manifest.device_name = device.to_string();
+        }
+        let peer_key = format!("adb:{device}");
+        self.assemble_prepared(
+            local,
+            remote_manifest,
+            resolutions,
+            PeerInfo {
+                key: peer_key,
+                name: device.to_string(),
+                kind: "adb",
+                branch: String::new(),
+                has_remote: false,
+            },
+        )
+    }
+    pub async fn plan_adb(
+        &self,
+        device: &str,
+        remote_dir: &str,
+    ) -> Result<SyncPlanDto, LibrarySyncError> {
+        let prepared = self
+            .prepare_adb(device, remote_dir, &BTreeMap::new())
+            .await?;
+        Ok(prepared.plan.to_dto())
+    }
+
+    pub async fn apply_adb(
+        &self,
+        device: &str,
+        remote_dir: &str,
+        request: &SyncApplyRequest,
+    ) -> Result<SyncOutcomeDto, LibrarySyncError> {
+        let prepared = self
+            .prepare_adb(device, remote_dir, &request.resolutions)
+            .await?;
+        let op_id = format!("adb-library-sync:{device}");
+        let label = format!("Syncing library with {device}");
+        self.finish_apply(
+            &prepared,
+            &op_id,
+            &label,
+            self.apply_adb_inner(device, remote_dir, &prepared),
+        )
+        .await
+    }
+}

@@ -1,3 +1,5 @@
+mod player_actions;
+
 use std::collections::HashSet;
 
 use crate::{
@@ -39,18 +41,15 @@ impl DeviceService {
     pub async fn get_device_storages(&self, device: &str) -> Result<Vec<StorageInfo>, DeviceError> {
         let mut storages = get_device_storages(device).await?;
 
-        let configured_path = {
-            let settings = self.settings.read().await;
-            settings
-                .adb
-                .devices
-                .iter()
-                .find(|d| d.device_id == device)
-                .map(|d| d.remote_music_dir.clone())
-        };
+        let configured_path = self
+            .settings
+            .read()
+            .await
+            .adb
+            .remote_music_dir_for(device)
+            .map(str::to_string);
 
         if let Some(custom_path) = configured_path
-            && !custom_path.is_empty()
             && !storages
                 .iter()
                 .any(|s| s.path.eq_ignore_ascii_case(&custom_path))
@@ -72,22 +71,6 @@ impl DeviceService {
         }
 
         Ok(storages)
-    }
-
-    pub async fn sync_device(
-        &self,
-        device: &str,
-        remote_dir: &str,
-        force: bool,
-    ) -> Result<(), DeviceError> {
-        sync::sync_device(
-            device,
-            remote_dir,
-            self.library.clone(),
-            force,
-            &self.events,
-        )
-        .await
     }
 
     pub async fn pull_from_device(

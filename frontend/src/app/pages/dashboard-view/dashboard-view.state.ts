@@ -2,48 +2,17 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { MusicTracksViewState } from '@app/pages/music-tracks-view/music-tracks-view.state';
 import { DownloadTrackingService } from '@app/services/download-tracking.service';
 import { NotificationService } from '@app/services/notification.service';
-import { parseErrorMessage } from '@shared/error-utils';
+import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
 import { LoadingService } from '@app/services/loading.service';
-import { AudioFormat } from '@shared/models/music-track.model';
+import { AudioFormat } from '@shared/models/audio-format.enum';
 import { FileSizePipe } from '@shared/pipes/file-size.pipe';
-import { ActivityDay } from './components/activity-chart/activity-chart.model';
-import { DeletedTrack } from './components/deleted-tracks/deleted-tracks.model';
-import { FormatItem } from './components/format-breakdown/format-breakdown.model';
-import { LibraryStats } from './dashboard-view.model';
+import { ActivityDay } from '@app/pages/dashboard-view/models/activity-day.type';
+import { DeletedTrack } from '@app/pages/dashboard-view/models/deleted-track.type';
+import { FormatItem } from '@app/pages/dashboard-view/models/format-item.type';
+import { LibraryStats } from '@app/pages/dashboard-view/models/library-stats.type';
 import { DashboardViewService } from './dashboard-view.service';
-
-const FORMATS_CONFIG: { format: AudioFormat; color: string }[] = [
-    { format: AudioFormat.MP3, color: '#818cf8' },
-    { format: AudioFormat.FLAC, color: '#34d399' },
-    { format: AudioFormat.WAV, color: '#f472b6' },
-    { format: AudioFormat.M4A, color: '#fbbf24' },
-    { format: AudioFormat.AAC, color: '#38bdf8' },
-    { format: AudioFormat.OGG, color: '#a3e635' },
-    { format: AudioFormat.OPUS, color: '#c084fc' },
-    { format: AudioFormat.WMA, color: '#fb7185' },
-    { format: AudioFormat.ALAC, color: '#2dd4bf' },
-    { format: AudioFormat.AIFF, color: '#e879f9' },
-    { format: AudioFormat.UNKNOWN, color: '#94a3b8' },
-];
-
-const bucketTimestampsByDays = (
-    timestamps: (number | undefined | null)[],
-    now: Date,
-    days = 7
-): number[] => {
-    const counts = new Array(days).fill(0);
-    const nowTime = now.getTime();
-    for (const ts of timestamps) {
-        if (!ts) continue;
-        const date = new Date(ts * 1000);
-        date.setHours(0, 0, 0, 0);
-        const diffDays = Math.floor((nowTime - date.getTime()) / 86400000);
-        if (diffDays >= 0 && diffDays < days) {
-            counts[days - 1 - diffDays]++;
-        }
-    }
-    return counts;
-};
+import { FORMATS_CONFIG } from '@app/pages/dashboard-view/utils/formats-config.util';
+import { bucketTimestampsByDays } from '@app/pages/dashboard-view/utils/bucket-timestamps-by-days.util';
 
 @Injectable({ providedIn: 'root' })
 export class DashboardViewState {
@@ -52,6 +21,9 @@ export class DashboardViewState {
     private readonly _notification = inject(NotificationService);
     private readonly _tracking = inject(DownloadTrackingService);
     private readonly _fileSize = new FileSizePipe();
+    private readonly _libraryBytes = computed<number>(() =>
+        this._musicState.tracks().reduce((acc, t) => acc + (t.size || 0), 0)
+    );
 
     public readonly serverStats = signal<LibraryStats | null>(null);
     public readonly loading = inject(LoadingService).isLoading;
@@ -60,18 +32,14 @@ export class DashboardViewState {
     public readonly deletedCount = computed<number>(() => this.serverStats()?.totalDeleted ?? 0);
     public readonly deletedBytes = computed<number>(() => this.serverStats()?.totalDeletedBytes ?? 0);
 
-    public readonly totalTracks = computed<string>(() => this._musicState.sortedTracks().length.toString());
-    public readonly totalSize = computed<string>(() => {
-        const bytes = this._musicState.sortedTracks().reduce((acc, t) => acc + (t.size || 0), 0);
-        return this._fileSize.transform(bytes);
-    });
+    public readonly totalTracks = computed<string>(() => this._musicState.tracks().length.toString());
+    public readonly totalSize = computed<string>(() => this._fileSize.transform(this._libraryBytes()));
     public readonly totalDownloaded = computed<string>(() => {
-        const count = this.serverStats()?.totalDownloaded ?? this._musicState.sortedTracks().length;
+        const count = this.serverStats()?.totalDownloaded ?? this._musicState.tracks().length;
         return count.toString();
     });
     public readonly totalDownloadedBytes = computed<string>(() => {
-        const bytes = this.serverStats()?.totalDownloadedBytes ??
-            this._musicState.sortedTracks().reduce((acc, t) => acc + (t.size || 0), 0);
+        const bytes = this.serverStats()?.totalDownloadedBytes ?? this._libraryBytes();
         return this._fileSize.transform(bytes);
     });
     public readonly deletedTracks = computed<string>(() => this.deletedCount().toString());
@@ -79,7 +47,7 @@ export class DashboardViewState {
     public readonly activeQueue = computed<string>(() => this._tracking.activeDownloads().length.toString());
 
     public readonly formatBreakdown = computed<FormatItem[]>(() => {
-        const tracks = this._musicState.sortedTracks();
+        const tracks = this._musicState.tracks();
         if (tracks.length === 0) return [];
 
         const buckets = new Map<AudioFormat, { count: number; sizeBytes: number }>();
@@ -108,7 +76,7 @@ export class DashboardViewState {
     });
 
     public readonly activityData = computed<ActivityDay[]>(() => {
-        const tracks = this._musicState.sortedTracks();
+        const tracks = this._musicState.tracks();
         const deleted = this.recentDeleted();
 
         const now = new Date();

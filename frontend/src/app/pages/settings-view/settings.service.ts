@@ -3,13 +3,13 @@ import { inject, Injectable } from '@angular/core';
 import { NotificationService } from '@app/services/notification.service';
 import { WebSocketService } from '@app/services/websocket.service';
 import { Observable, tap } from 'rxjs';
-import { UserSettingsRdo } from './models/user-settings.rdo';
-import { UserSettingsDto } from './models/user-settings.dto';
-import { ProxyTestResultRdo } from './models/proxy-test.rdo';
-import { withNotification } from '@shared/utils/notification.utils';
-import { StorageInfo } from './models/adb-storage.model';
-import { SyncAction, SyncProviderPayload, SyncSnapshotResponse } from './models/sync.model';
-import type { SyncOutcomeDto } from '@app/services/library-sync.service';
+import { UserSettingsRdo } from '@app/pages/settings-view/models/user-settings-rdo.type';
+import { UserSettingsDto } from '@app/pages/settings-view/models/user-settings-dto.type';
+import { ProxyTestResultRdo } from '@app/pages/settings-view/models/proxy-test-result-rdo.type';
+import { withNotification } from '@shared/utils/with-notification.util';
+import { StorageInfo } from '@app/pages/settings-view/models/storage-info.type';
+import { SyncAction } from '@app/pages/settings-view/models/sync-action.enum';
+import { SyncProviderPayload } from '@app/pages/settings-view/models/sync-provider-payload.type';
 
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
@@ -34,15 +34,6 @@ export class SettingsService {
         return this._http.get<StorageInfo[]>(`/devices/${deviceId}/storage`);
     }
 
-    public syncDevice(deviceId: string) {
-        return this._http.post<SyncOutcomeDto>(`/devices/${deviceId}/sync/apply`, { resolutions: {} }).pipe(
-            withNotification(
-                this._notification,
-                null,
-                `Failed to sync device ${deviceId}`
-            )
-        );
-    }
 
     public pullFromDevice(deviceId: string, mirror: boolean) {
         return this._http.post<{ pulled: number; deleted: number; failed: number }>(
@@ -51,15 +42,6 @@ export class SettingsService {
         );
     }
 
-    public scanDevice(deviceId: string) {
-        return this._http.post(`/devices/${deviceId}/scan`, {}).pipe(
-            withNotification(
-                this._notification,
-                `Device ${deviceId} music indexing started`,
-                `Failed to trigger music indexing on ${deviceId}`
-            )
-        );
-    }
 
     public syncBackup(action: SyncAction, provider: SyncProviderPayload) {
         const actionLabel = action === SyncAction.Export ? 'exported' : 'imported';
@@ -75,10 +57,6 @@ export class SettingsService {
                 `Failed to ${failActionLabel} backup`
             )
         );
-    }
-
-    public getSyncSnapshot() {
-        return this._http.get<SyncSnapshotResponse>('/settings/sync/snapshot');
     }
 }
 
