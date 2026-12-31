@@ -23,9 +23,9 @@ yarn.lock.new
 # Database, Local Storage & Downloads
 *.redb
 *.db
-downloads/
-music/
-audio_output/
+/downloads/
+/music/
+/audio_output/
 *.mp3
 *.flac
 *.m4a
