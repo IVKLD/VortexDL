@@ -32,4 +32,30 @@ describe('PlayerWaveformService', () => {
         request.flush({ samples: [0.2, 0.8] });
         expect(samples).toEqual([0.2, 0.8]);
     });
+
+    it('serves subsequent calls from cache without new request', () => {
+        const results: number[][] = [];
+
+        service.get(7).subscribe((result) => results.push(result));
+
+        const request = httpMock.expectOne('/stream/7/waveform');
+        request.flush({ samples: [0.2, 0.8] });
+
+        service.get(7).subscribe((result) => results.push(result));
+        httpMock.expectNone('/stream/7/waveform');
+
+        expect(results).toEqual([
+            [0.2, 0.8],
+            [0.2, 0.8],
+        ]);
+    });
+
+    it('does not cache empty samples', () => {
+        service.get(7).subscribe();
+
+        httpMock.expectOne('/stream/7/waveform').flush({ samples: [] });
+
+        service.get(7).subscribe();
+        httpMock.expectOne('/stream/7/waveform').flush({ samples: [0.5] });
+    });
 });

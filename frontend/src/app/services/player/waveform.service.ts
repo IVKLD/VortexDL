@@ -1,12 +1,10 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { BACKGROUND_REQUEST } from '@shared/interceptors/background-request';
 import { map, Observable, of, tap } from 'rxjs';
-import { WaveformRdo } from './models/waveform-rdo.type';
+import { PlayerWaveformApiService } from './waveform-api.service';
 
 @Injectable({ providedIn: 'root' })
 export class PlayerWaveformService {
-    private readonly _http = inject(HttpClient);
+    private readonly _api = inject(PlayerWaveformApiService);
     private readonly cache = new Map<number, number[]>();
     private readonly maxCacheSize = 48;
 
@@ -31,9 +29,7 @@ export class PlayerWaveformService {
             return of(cached);
         }
 
-        const context = new HttpContext().set(BACKGROUND_REQUEST, true);
-
-        return this._http.get<WaveformRdo>(`/stream/${trackId}/waveform`, { context }).pipe(
+        return this._api.get(trackId).pipe(
             map((response) => response.samples ?? []),
             tap((samples) => this.store(trackId, samples)),
         );
