@@ -6,13 +6,19 @@ BLUE='\033[0;34m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
+CURRENT_BRANCH=$(git branch --show-current)
+if [[ "$CURRENT_BRANCH" != "main" ]]; then
+    echo -e "${YELLOW}Releases are created automatically when dev is merged into main. Manual release from '${CURRENT_BRANCH}' is forbidden.${NC}"
+    exit 1
+fi
+
 if ! git diff-index --quiet HEAD --; then
     echo -e "${YELLOW}Warning: You have uncommitted changes. Please commit or stash them first.${NC}"
     exit 1
 fi
 
-echo -e "${BLUE}Fetching and rebasing main branch to get latest remote updates...${NC}"
-git pull --rebase origin main
+echo -e "${BLUE}Fetching main branch to get latest remote updates...${NC}"
+git pull --ff-only origin main
 
 CURRENT_VERSION=$(grep "^version =" Cargo.toml | head -n 1 | cut -d '"' -f 2)
 echo -e "${BLUE}Current version:${NC} $CURRENT_VERSION"
