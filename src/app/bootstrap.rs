@@ -46,9 +46,12 @@ pub async fn run(args: Args) -> Result<(), AppError> {
         };
         if auto_git {
             let sync_service = state.library_sync_service.clone();
+            let events = state.events.clone();
             tokio::spawn(async move {
-                run_auto_git_sync(&sync_service, "Startup", |conflicts| {
-                    tracing::warn!("Startup git library sync has {conflicts} conflict(s)");
+                run_auto_git_sync(&sync_service, &events, "Startup", |conflicts| {
+                    tracing::warn!(
+                        "Startup git library sync has {conflicts} conflict(s); resolve them in settings"
+                    );
                 })
                 .await;
             });
@@ -114,10 +117,8 @@ pub async fn init_app(args: &Args) -> Result<AppState, AppError> {
     );
 
     let pb_idx = terminal::create_standalone_spinner("Indexing local library...");
-    state.library.reindex().await;
-    if let Err(e) = state.library_sync_service.reconcile_local().await {
-        tracing::warn!("Initial library sync state reconciliation failed: {e}");
-    }
+    state.library.reindex().await?;
+    state.library_sync_service.reconcile_local().await?;
     pb_idx.finish_with_message("Local library indexed");
 
     Ok(state)

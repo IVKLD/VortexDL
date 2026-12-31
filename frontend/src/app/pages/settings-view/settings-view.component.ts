@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { FormRoot } from '@angular/forms/signals';
 import { SettingsState } from './settings.state';
@@ -14,6 +15,7 @@ import { SyncSectionComponent } from './sections/sync-section/sync-section.compo
     selector: 'app-settings-view',
     imports: [
         FormRoot,
+        MatButton,
         MatIcon,
         SoundcloudSectionComponent,
         DownloadsSectionComponent,

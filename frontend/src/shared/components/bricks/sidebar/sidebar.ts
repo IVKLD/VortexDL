@@ -9,17 +9,17 @@ import {ActiveOperationsComponent} from '../../active-operations/active-operatio
 import {MatIcon} from '@angular/material/icon';
 import {Header} from "@shared/components/bricks/header/header";
 import {PlayerComponent} from '@shared/components/player/player';
-import {DownloadTrackingService} from '@app/services/download-tracking.service';
-import {NotificationService} from '@app/services/notification.service';
+import {DownloadTrackingService} from '@app/services/downloads/download-tracking.service';
+import {NotificationService} from '@app/services/notifications/notification.service';
 import {MatDialog} from '@angular/material/dialog';
 import {
     ActiveDownloadErrorsComponent
 } from '../../active-downloads/components/active-download-errors/active-download-errors.component';
 import { ErrorsDialogComponent } from '../../active-downloads/components/active-download-errors/errors-dialog/errors-dialog.component';
-import {PlayerService} from '@app/services/player.service';
+import {PlayerService} from '@app/services/player/player.service';
 import {SidebarNotifications} from '../../sidebar-notifications/sidebar-notifications';
 import { SIDEBAR_NAV_ITEMS } from '@shared/components/bricks/sidebar/constants/sidebar-nav-items.constant';
-import { LastPlaylistService } from '@app/services/last-playlist.service';
+import { LastPlaylistService } from '@app/services/playlist/last-playlist.service';
 import { SidebarPlaylistCardComponent } from '@shared/components/bricks/sidebar/components/playlist-card/playlist-card.component';
 import { ErrorsDialogResult } from '@shared/components/active-downloads/components/active-download-errors/errors-dialog/models/errors-dialog-result.enum';
 

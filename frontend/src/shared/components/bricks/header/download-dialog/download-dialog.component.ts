@@ -1,12 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
-import {TrackActionsService} from "@app/services/track-actions.service";
-import {DOWNLOAD_HISTORY} from "@app/services/download-history.token";
-import {DialogRef} from "@angular/cdk/dialog";
+import {TrackActionsService} from "@app/services/library/track-actions.service";
+import {DOWNLOAD_HISTORY} from "@app/services/downloads/download-history.token";
 import {form, FormField, pattern, required} from "@angular/forms/signals";
 import { FieldErrorDirective } from '@shared/directives/field-error.directive';
 import {MatError, MatFormField, MatHint, MatInput, MatLabel} from "@angular/material/input";
 import {MatIcon} from "@angular/material/icon";
-import {MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle} from "@angular/material/dialog";
+import {MatDialogActions, MatDialogClose, MatDialogContent, MatDialogRef, MatDialogTitle} from "@angular/material/dialog";
 import {MatList, MatListItem} from "@angular/material/list";
 import {MatButton, MatIconButton} from "@angular/material/button";
 
@@ -42,7 +41,7 @@ import {SUPPORTED_DOWNLOAD_URL_PATTERN} from "@shared/constants/supported-downlo
 export class DownloadDialogComponent {
     private readonly _actions = inject(TrackActionsService);
     private readonly _historyService = inject(DOWNLOAD_HISTORY);
-    private readonly _dialogRef = inject(DialogRef);
+    private readonly _dialogRef = inject(MatDialogRef);
     private readonly _urlValue = signal('');
 
     protected readonly isDownloading = signal(false);

@@ -8,9 +8,9 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { FileSizePipe } from '@shared/pipes/file-size.pipe';
 import { FormatBadgeComponent } from '@shared/components/format-badge/format-badge.component';
-import { PlayerService } from '@app/services/player.service';
-import { TrackActionsService } from '@app/services/track-actions.service';
-import { MusicLibraryState } from '@app/services/music-library.state';
+import { PlayerService } from '@app/services/player/player.service';
+import { TrackActionsService } from '@app/services/library/track-actions.service';
+import { MusicLibraryState } from '@app/services/library/music-library.state';
 import { isSameTrackId } from '@shared/utils/is-same-track-id.util';
 
 @Component({

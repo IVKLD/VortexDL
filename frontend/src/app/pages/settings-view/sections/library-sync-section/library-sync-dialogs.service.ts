@@ -1,10 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
-import { type ConflictDto } from '@app/services/models/conflict-dto.type';
-import { type GitConnectionTestResult } from '@app/services/models/git-connection-test-result.type';
+import { type ConflictDto } from '@app/services/library-sync/models/conflict-dto.type';
+import { type GitConnectionTestResult } from '@app/services/library-sync/models/git-connection-test-result.type';
 import { type Resolution } from '@shared/models/resolution.enum';
-import { GitConnectionTestStatus } from '@app/services/models/git-connection-test-status.enum';
+import { GitConnectionTestStatus } from '@app/services/library-sync/models/git-connection-test-status.enum';
 import { SshHostKeyDialogMode } from '@shared/components/dialogs/ssh-host-key/models/ssh-host-key-dialog-mode.enum';
 import { ConfirmDialogService } from '@shared/components/dialogs/confirm/confirm-dialog.service';
 import { type ConfirmDialogData } from '@shared/components/dialogs/confirm/models/confirm-dialog-data.type';

@@ -26,17 +26,41 @@ impl SoundCloudProvider {
             ..Default::default()
         };
 
-        self.client
-            .search_playlists(Some(&sc_query))
-            .await
-            .map_err(ProviderError::from)
+        let client = self.client();
+        match client.search_playlists(Some(&sc_query)).await {
+            Ok(playlists) => Ok(playlists),
+            Err(direct_err) => {
+                let settings = self.settings.read().await.clone();
+                net::race_fallback_clients(
+                    &settings,
+                    ProviderError::from(direct_err),
+                    |settings, proxy| async move {
+                        ClientBuilder::new(&settings)
+                            .with_proxy(Some(&proxy))
+                            .build()
+                            .await
+                    },
+                    move |client, _proxy| {
+                        let sc_query = sc_query.clone();
+                        async move {
+                            client
+                                .search_playlists(Some(&sc_query))
+                                .await
+                                .map_err(ProviderError::from)
+                        }
+                    },
+                )
+                .await
+            }
+        }
     }
 
     pub async fn resolve_playlist(
         &self,
         url: &str,
     ) -> Result<ResolvedPlaylist<Track>, ProviderError> {
-        match resolve_playlist_with_client(&self.client, url).await {
+        let client = self.client();
+        match resolve_playlist_with_client(&client, url).await {
             Ok(playlist) => Ok(playlist),
             Err(direct_err) => {
                 let settings = self.settings.read().await.clone();

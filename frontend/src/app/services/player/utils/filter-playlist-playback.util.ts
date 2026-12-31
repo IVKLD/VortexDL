@@ -1,5 +1,5 @@
-import { NotificationService } from '@app/services/notification.service';
-import { TrackRestrictionService } from '@app/services/track-restriction.service';
+import { NotificationService } from '@app/services/notifications/notification.service';
+import { TrackRestrictionService } from '@app/services/restrictions/track-restriction.service';
 import { PlayableTrack } from '@shared/models/playable-track.type';
 import { isTrackPlayable } from './is-track-playable.util';
 

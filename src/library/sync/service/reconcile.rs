@@ -142,9 +142,7 @@ impl LibrarySyncService {
         let git_peer_state = state::load_peer("git").ok().flatten();
         let mut git_manifests = Vec::new();
         if repo_initialized && !sync_settings.branch.trim().is_empty() {
-            git_manifests = git::read_remote_manifests(&sync_settings.branch)
-                .await
-                .unwrap_or_default();
+            git_manifests = git::read_remote_manifests(&sync_settings.branch).await?;
         }
         for manifest in git_manifests {
             if manifest.device_id == local.meta.device_id || manifest.device_id.is_empty() {

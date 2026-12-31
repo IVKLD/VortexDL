@@ -20,6 +20,7 @@ use crate::{
         track::{DownloadedTrackInfo, TrackDownloader},
         types::DownloadTask,
     },
+    events::DownloadItem,
     infra::system_time_to_secs,
     library::{LibraryService, RegisterDownloadedTrackArgs},
     providers::ProgressCallback,
@@ -50,6 +51,10 @@ impl DownloadService {
             settings,
             device_service,
         }
+    }
+
+    pub fn snapshot(&self) -> Vec<DownloadItem> {
+        self.queue.snapshot()
     }
 
     pub async fn enqueue(&self, url: Url) -> Result<DownloadStartResponse, DownloadError> {
@@ -87,7 +92,7 @@ impl DownloadService {
         let (max_concurrent, naming_template, output_dir) = {
             let s = self.settings.read().await;
             (
-                s.downloads.max_concurrent as usize,
+                (s.downloads.max_concurrent as usize).max(1),
                 s.downloads.naming_template.clone(),
                 PathBuf::from(&s.downloads.output_path),
             )
@@ -182,6 +187,7 @@ impl DownloadService {
                 artist: task.track.artist.clone(),
                 artwork_url: task.track.artwork_url.clone(),
                 source_url: permalink_url.clone(),
+                platform: task.platform,
                 artwork_data,
                 size,
             })

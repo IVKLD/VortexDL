@@ -68,7 +68,7 @@ pub async fn start_library_watcher(
                     if current_base_path != path_to_watch {
                         tracing::info!("Library watcher: base path changed from {} to {}", path_to_watch, current_base_path);
                         if let Err(e) = watcher.unwatch(Path::new(&path_to_watch)) {
-                            tracing::warn!("Library watcher: failed to unwatch {}: {e}", path_to_watch);
+                            tracing::warn!("Library watcher: failed to unwatch {path_to_watch}: {e}");
                         }
                         let _ = fs::create_dir_all(&current_base_path);
                         match watcher.watch(Path::new(&current_base_path), RecursiveMode::Recursive) {
@@ -79,7 +79,12 @@ pub async fn start_library_watcher(
                                 has_pending_events = true;
                             }
                             Err(e) => {
-                                tracing::error!("Library watcher: failed to watch new directory {}: {e}", current_base_path);
+                                let error = AppError::Watcher(e);
+                                let message = format!(
+                                    "Library watcher: failed to watch new directory {current_base_path}: {error}"
+                                );
+                                tracing::error!("{message}");
+                                events.publish(ServerEvent::Error { message });
                             }
                         }
                     }
@@ -102,17 +107,18 @@ pub async fn start_library_watcher(
 
                     let sync_service =
                         LibrarySyncService::new(library.clone(), settings.clone(), events.clone());
-                    let sync_summary = reindex_library_with_events(
-                        &library,
-                        &sync_service,
-                        &events,
-                        |e| tracing::error!("Library sync reconcile failed: {e}"),
-                    )
-                    .await;
+                    let sync_summary =
+                        match reindex_library_with_events(&library, &sync_service, &events).await {
+                            Ok(summary) => summary,
+                            Err(error) => {
+                                tracing::error!("Library reindex failed: {error}");
+                                continue;
+                            }
+                        };
 
                     let sync_settings = settings.read().await.library_sync.clone();
                     if auto_git_enabled(&sync_settings) && sync_summary.changed() > 0 {
-                        run_auto_git_sync(&sync_service, "Auto", |conflicts| {
+                        run_auto_git_sync(&sync_service, &events, "Auto", |conflicts| {
                             events.publish(ServerEvent::Message {
                                 message: format!(
                                     "Library git sync has {conflicts} conflict(s); resolve them in settings"

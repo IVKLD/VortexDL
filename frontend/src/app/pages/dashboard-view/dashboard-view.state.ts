@@ -1,8 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { MusicLibraryState } from '@app/services/music-library.state';
-import { DownloadTrackingService } from '@app/services/download-tracking.service';
-import { NotificationService } from '@app/services/notification.service';
-import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
+import { MusicLibraryState } from '@app/services/library/music-library.state';
+import { DownloadTrackingService } from '@app/services/downloads/download-tracking.service';
 import { AudioFormat } from '@shared/models/audio-format.enum';
 import { FileSizePipe } from '@shared/pipes/file-size.pipe';
 import { ActivityDay } from '@app/pages/dashboard-view/models/activity-day.type';
@@ -17,7 +15,6 @@ import { bucketTimestampsByDays } from '@app/pages/dashboard-view/utils/bucket-t
 export class DashboardViewState {
     private readonly _api = inject(DashboardViewService);
     private readonly _musicState = inject(MusicLibraryState);
-    private readonly _notification = inject(NotificationService);
     private readonly _tracking = inject(DownloadTrackingService);
     private readonly _fileSize = new FileSizePipe();
     private readonly _libraryBytes = computed<number>(() =>
@@ -103,17 +100,14 @@ export class DashboardViewState {
     public loadStats() {
         this._api.getStats().subscribe({
             next: this.serverStats.set,
-            error: (err) => this._notification.error(parseErrorMessage(err, 'Failed to load dashboard statistics')),
+            error: () => undefined,
         });
     }
 
     public clearDeletedHistory() {
         this._api.clearDeletedHistory().subscribe({
-            next: () => {
-                this.loadStats();
-                this._notification.success('Deleted tracks history cleared');
-            },
-            error: (err) => this._notification.error(parseErrorMessage(err, 'Failed to clear deleted tracks history')),
+            next: () => this.loadStats(),
+            error: () => undefined,
         });
     }
 }

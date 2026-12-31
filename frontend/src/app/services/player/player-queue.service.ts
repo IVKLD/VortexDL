@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { PlayableTrack } from '@shared/models/playable-track.type';
 import { shuffleArray } from '@shared/utils/shuffle-array.util';
-import { TrackRestrictionService } from '@app/services/track-restriction.service';
+import { TrackRestrictionService } from '@app/services/restrictions/track-restriction.service';
 
 @Injectable({
     providedIn: 'root'
@@ -32,11 +32,15 @@ export class PlayerQueueService {
 
             const length = this.shuffleQueue.length;
 
-            for (let step = 1; step <= length; step++) {
+            for (let step = 1; step < length; step++) {
                 const idx = (this.shuffleIndex + direction * step + 2 * length) % length;
                 const candidate = this.shuffleQueue[idx];
 
-                if (candidate && !this.restrictions.isRestricted(candidate)) {
+                if (
+                    candidate &&
+                    candidate.id !== currentTrack.id &&
+                    !this.restrictions.isRestricted(candidate)
+                ) {
                     this.shuffleIndex = idx;
                     return candidate;
                 }
@@ -47,9 +51,16 @@ export class PlayerQueueService {
 
         const currentIndex = q.findIndex(t => t.id === currentTrack.id);
 
-        for (let step = 1; step <= q.length; step++) {
+        for (let step = 1; step < q.length; step++) {
             const candidate = q[(currentIndex + direction * step + 2 * q.length) % q.length];
-            if (candidate && !this.restrictions.isRestricted(candidate)) return candidate;
+
+            if (
+                candidate &&
+                candidate.id !== currentTrack.id &&
+                !this.restrictions.isRestricted(candidate)
+            ) {
+                return candidate;
+            }
         }
 
         return null;
@@ -66,9 +77,22 @@ export class PlayerQueueService {
     public removeFromQueue(ids: number[]) {
         this._queue.update(q => q.filter(t => !ids.includes(t.id)));
 
-        if (this._shuffle()) {
-            this.shuffleQueue = this.shuffleQueue.filter(t => !ids.includes(t.id));
+        if (!this._shuffle()) return;
+
+        const current = this.shuffleQueue[this.shuffleIndex] ?? null;
+        this.shuffleQueue = this.shuffleQueue.filter(t => !ids.includes(t.id));
+
+        if (this.shuffleQueue.length === 0) {
+            this.shuffleIndex = -1;
+            return;
         }
+
+        if (!current) {
+            this.shuffleIndex = Math.min(this.shuffleIndex, this.shuffleQueue.length - 1);
+            return;
+        }
+
+        this.shuffleIndex = this.shuffleQueue.findIndex(t => t.id === current.id);
     }
 
     public toggleShuffle(currentTrack: PlayableTrack | null): boolean {
@@ -88,24 +112,8 @@ export class PlayerQueueService {
 
     public generateShuffleQueue(current: PlayableTrack | null) {
         const q = shuffleArray(this.restrictions.filterPlayable(this._queue()));
-
-        if (q.length === 0) {
-            this.shuffleQueue = [];
-            this.shuffleIndex = -1;
-            return;
-        }
-
-        if (current) {
-            const idx = q.findIndex(t => t.id === current.id);
-
-            if (idx !== -1) {
-                q.splice(idx, 1);
-                q.unshift(current);
-            }
-        }
-
         this.shuffleQueue = q;
-        this.shuffleIndex = current ? 0 : -1;
+        this.shuffleIndex = current ? q.findIndex(t => t.id === current.id) : -1;
     }
 
     public onTrackSelected(track: PlayableTrack) {

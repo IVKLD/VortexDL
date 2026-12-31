@@ -9,7 +9,7 @@ import {
     MatDialogActions
 } from '@angular/material/dialog';
 import {SettingsTestingService} from '@app/pages/settings-view/settings-testing.service';
-import { NotificationService } from '@app/services/notification.service';
+import { NotificationService } from '@app/services/notifications/notification.service';
 import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
 import { isValidProxyUrl } from '@app/pages/settings-view/sections/network-section/utils/is-valid-proxy-url.util';
 import { parseProxies } from '@app/pages/settings-view/sections/network-section/utils/parse-proxies.util';

@@ -1,4 +1,4 @@
-import { SyncRelation } from '@app/services/models/sync-relation.enum';
+import { SyncRelation } from '@app/services/library-sync/models/sync-relation.enum';
 
 export const RELATION_LABELS: Record<SyncRelation, string> = {
     [SyncRelation.LocalNewer]: 'Local newer',

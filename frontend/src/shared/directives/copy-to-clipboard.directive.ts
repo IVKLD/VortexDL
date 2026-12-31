@@ -1,5 +1,5 @@
 import { DestroyRef, Directive, inject, input, signal } from '@angular/core';
-import { copyTextFallback } from '@shared/utils/copy-text-fallback.util';
+import { copyTextToClipboard } from '@shared/utils/copy-text-to-clipboard.util';
 
 @Directive({
     selector: '[appCopyToClipboard]',
@@ -28,22 +28,10 @@ export class CopyToClipboardDirective {
         this._resetTimer = setTimeout(() => this.copied.set(false), 2000);
     }
 
-    public copy() {
+    public async copy(): Promise<void> {
         const text = this.text();
         if (!text) return;
 
-        const clipboard = navigator.clipboard;
-
-        if (clipboard && typeof clipboard.writeText === 'function') {
-            clipboard.writeText(text).then(
-                () => this.markCopied(),
-                () => {
-                    if (copyTextFallback(text)) this.markCopied();
-                },
-            );
-            return;
-        }
-
-        if (copyTextFallback(text)) this.markCopied();
+        if (await copyTextToClipboard(text)) this.markCopied();
     }
 }

@@ -2,7 +2,7 @@ import { Component, DestroyRef, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, map } from 'rxjs';
-import { LastPlaylistService } from '@app/services/last-playlist.service';
+import { LastPlaylistService } from '@app/services/playlist/last-playlist.service';
 import { PlaylistSummary } from '@shared/models/playlist-summary.type';
 import { EmptyPaneComponent } from '@shared/components/empty-pane/empty-pane';
 import { PlaylistDetailsComponent } from './components/playlist-details/playlist-details.component';
@@ -34,8 +34,6 @@ export class PlaylistView {
         ).subscribe((url) => {
             const preview = this.previewFor(url);
             this.state.load(url, preview);
-            const normalizedUrl = this.state.url();
-            if (normalizedUrl) this._lastPlaylist.remember(normalizedUrl, preview);
         });
     }
 

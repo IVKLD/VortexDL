@@ -1,3 +1,5 @@
+@use '../../styles/library-sync' as ls;
+
 .status-card {
   display: flex;
   flex-direction: column;
@@ -31,55 +33,11 @@
 }
 
 .summary-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-
-  span {
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--vortex-text-secondary);
-  }
-
-  strong {
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: var(--vortex-text-primary);
-  }
-
-  small {
-    font-size: 0.72rem;
-    color: var(--vortex-text-secondary);
-    font-family: monospace;
-  }
+  @include ls.summary-item;
 }
 
 .warning {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  font-size: 0.82rem;
-  color: #f0b429;
-  background: rgba(240, 180, 41, 0.08);
-  border: 1px solid rgba(240, 180, 41, 0.22);
-  overflow-wrap: anywhere;
-
-  mat-icon {
-    flex-shrink: 0;
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-  }
-
-  &.error {
-    color: var(--mat-sys-error);
-    background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
-    border-color: color-mix(in srgb, var(--mat-sys-error) 20%, transparent);
-  }
+  @include ls.warning;
 }
 
 .peers {
@@ -99,9 +57,7 @@
 
 .empty-peers,
 .status-placeholder {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--vortex-text-secondary);
+  @include ls.status-placeholder;
 }
 
 .peer-table-wrapper {

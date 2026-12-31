@@ -6,7 +6,7 @@ use crate::{
     cli::CliError,
     devices::DeviceError,
     infra::{DbError, DbInitError},
-    library::sync::LibrarySyncError,
+    library::{LibraryError, sync::LibrarySyncError},
     providers::ProviderError,
 };
 
@@ -26,6 +26,9 @@ pub enum AppError {
 
     #[error(transparent)]
     Device(#[from] DeviceError),
+
+    #[error(transparent)]
+    Library(#[from] LibraryError),
 
     #[error(transparent)]
     LibrarySync(#[from] LibrarySyncError),

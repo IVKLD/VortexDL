@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { NotificationService } from '@app/services/notification.service';
-import { withNotification } from '@app/services/utils/with-notification.util';
+import { NotificationService } from '@app/services/notifications/notification.service';
+import { withNotification } from '@app/services/notifications/utils/with-notification.util';
 import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
 import { SyncAction } from '@app/pages/settings-view/models/sync-action.enum';
 import { SyncProviderPayload } from '@app/pages/settings-view/models/sync-provider-payload.type';
@@ -12,7 +12,9 @@ export class SettingsService {
     private readonly _notification = inject(NotificationService);
 
     public getSettings() {
-        return this._http.get<SettingsFormModel>('/settings');
+        return this._http.get<SettingsFormModel>('/settings').pipe(
+            withNotification(this._notification, null, 'Failed to load settings')
+        );
     }
 
     public updateSettings(userSettings: SettingsFormModel) {

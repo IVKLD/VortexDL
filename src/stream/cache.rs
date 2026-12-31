@@ -14,7 +14,10 @@ const MAX_CACHED_WAVEFORMS: usize = 64;
 
 #[derive(Clone, Debug)]
 pub enum StreamTarget {
-    YouTube(Box<AudioStreamResponse>),
+    YouTube {
+        info: Box<AudioStreamResponse>,
+        proxy_url: Option<String>,
+    },
     SoundCloud(soundcloud_rs::StreamSource),
 }
 

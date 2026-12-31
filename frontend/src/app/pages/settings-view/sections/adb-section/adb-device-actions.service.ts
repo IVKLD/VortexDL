@@ -2,15 +2,15 @@ import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { AdbService } from './adb.service';
-import { NotificationService } from '@app/services/notification.service';
-import { DownloadTrackingService } from '@app/services/download-tracking.service';
+import { NotificationService } from '@app/services/notifications/notification.service';
+import { DownloadTrackingService } from '@app/services/downloads/download-tracking.service';
 import { OperationProgress } from '@shared/models/operation-progress.type';
 import { OperationStatus } from '@shared/models/operation-status.enum';
-import { LibrarySyncService } from '@app/services/library-sync.service';
-import { LibrarySyncRunnerService } from '@app/services/library-sync-runner.service';
-import { SyncOutcomeStatus } from '@app/services/models/sync-outcome-status.enum';
+import { LibrarySyncService } from '@app/services/library-sync/library-sync.service';
+import { LibrarySyncRunnerService } from '@app/services/library-sync/library-sync-runner.service';
+import { SyncOutcomeStatus } from '@app/services/library-sync/models/sync-outcome-status.enum';
 import { OperationId } from '@shared/models/operation-id.enum';
-import { MusicLibraryState } from '@app/services/music-library.state';
+import { MusicLibraryState } from '@app/services/library/music-library.state';
 import { ConfirmDialogService } from '@shared/components/dialogs/confirm/confirm-dialog.service';
 import { updateSet } from '@shared/utils/update-set.util';
 
@@ -35,7 +35,7 @@ export class AdbDeviceActionsService {
         this._tracksState
             .refresh()
             .pipe(takeUntilDestroyed(this._destroyRef))
-            .subscribe();
+            .subscribe({ error: () => undefined });
     }
 
     private confirmMirror(deviceId: string): Promise<boolean> {
@@ -93,7 +93,9 @@ export class AdbDeviceActionsService {
     }
 
     public async pullFromDevice(deviceId: string, mirror: boolean): Promise<void> {
+        if (this.isSyncing(deviceId)) return;
         if (mirror && !(await this.confirmMirror(deviceId))) return;
+        if (this.isSyncing(deviceId)) return;
 
         this.toggleSyncing(deviceId, true);
 
@@ -117,10 +119,7 @@ export class AdbDeviceActionsService {
 
                     this.refreshTracks();
                 },
-                error: (err) => {
-                    console.error(`Failed to pull from device ${deviceId}:`, err);
-                    this._notification.error(`Failed to import from ${deviceId}`);
-                },
+                error: (err) => console.error(`Failed to pull from device ${deviceId}:`, err),
             });
     }
 }

@@ -37,6 +37,9 @@ pub enum BackupError {
     #[error("Path traversal is not permitted")]
     PathTraversal,
 
+    #[error("Invalid WebDAV URL: {0}")]
+    InvalidUrl(String),
+
     #[error("This backup backend does not support upload")]
     UploadNotSupported,
 }

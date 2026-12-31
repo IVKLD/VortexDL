@@ -11,7 +11,9 @@ use super::{
 use crate::{
     devices::files,
     infra::{FileService, now_ms},
-    library::sync::{error::LibrarySyncError, plan::build_peer_manifest_after_actions},
+    library::sync::{
+        error::LibrarySyncError, model::is_safe_rel_path, plan::build_peer_manifest_after_actions,
+    },
 };
 
 impl LibrarySyncService {
@@ -60,34 +62,55 @@ impl LibrarySyncService {
             files::ensure_dirs(device, &dirs).await?;
         }
         apply_remote_writes(prepared, &local_tracks, |entry, track| {
+            let root = root.clone();
+            let device = device.to_string();
             let remote = format!("{root}/{}", entry.rel_path);
+            let old_rels: Vec<String> = [
+                Some(&prepared.remote_manifest),
+                prepared.base_manifest.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+            .filter_map(|m| m.entries.get(&entry.key))
+            .map(|old| old.rel_path.clone())
+            .filter(|rel| rel != &entry.rel_path && is_safe_rel_path(rel))
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
             async move {
                 let Some(local) = track.path.to_str() else {
                     return Err(LibrarySyncError::MissingLocalFile(
                         track.path.to_string_lossy().into_owned(),
                     ));
                 };
-                files::push_atomic(device, local, &remote).await?;
+                files::push_atomic(&device, local, &remote).await?;
+                for old_rel in old_rels {
+                    let old_remote = format!("{root}/{old_rel}");
+                    files::delete_file(&device, &old_remote).await?;
+                    if let Some((parent, _)) = old_rel.split_once('/') {
+                        let _ = files::delete_dir(&device, &format!("{root}/{parent}")).await;
+                    }
+                }
                 Ok(())
             }
         })
         .await?;
 
-        let device_id = device.to_string();
         apply_remote_deletes(prepared, |rel| {
             let remote = format!("{root}/{rel}");
             let parent_dir = rel
                 .split_once('/')
                 .map(|(parent, _)| format!("{root}/{parent}"));
-            let device = device_id.clone();
+            let device = device.to_string();
             async move {
-                let _ = files::delete_file(&device, &remote).await;
+                files::delete_file(&device, &remote).await?;
                 if let Some(dir) = parent_dir {
                     let _ = files::delete_dir(&device, &dir).await;
                 }
+                Ok(())
             }
         })
-        .await;
+        .await?;
 
         update_sync_meta(prepared, now)?;
 

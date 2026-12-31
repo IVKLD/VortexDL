@@ -61,6 +61,30 @@
     }
   }
 
+  @media (hover: none), (pointer: coarse) {
+    app-player-controls,
+    app-track-actions,
+    app-player-volume {
+      max-height: 100px;
+      opacity: 1;
+      overflow: visible;
+      pointer-events: auto;
+    }
+
+    app-player-controls {
+      margin: 8px 0;
+    }
+
+    app-track-actions {
+      max-height: 40px;
+      margin-top: 4px;
+    }
+
+    app-player-volume {
+      max-height: 48px;
+    }
+  }
+
   @media (max-height: 840px) {
     padding: 10px;
   }

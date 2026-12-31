@@ -10,7 +10,8 @@ use crate::{
 
 impl SoundCloudProvider {
     pub async fn track_waveform(&self, id: i64) -> Result<Vec<f32>, ProviderError> {
-        match fetch_waveform(&self.client, id).await {
+        let client = self.client();
+        match fetch_waveform(&client, id).await {
             Ok(samples) => Ok(samples),
             Err(direct_err) => {
                 let settings = self.settings.read().await.clone();

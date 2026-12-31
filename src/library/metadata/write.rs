@@ -22,6 +22,7 @@ pub struct SaveTrackArgs<'a> {
     pub artist: &'a str,
     pub artwork_url: Option<&'a Url>,
     pub source_url: Option<&'a Url>,
+    pub platform: SourcePlatform,
     pub artwork_data: Option<Vec<u8>>,
 }
 
@@ -35,7 +36,7 @@ pub fn save_track_info(args: SaveTrackArgs) -> Result<(), MetadataError> {
     tag.set_title(args.title);
     tag.set_artist(args.artist);
 
-    let platform = SourcePlatform::detect_from_optional_url(args.source_url.map(|u| u.as_str()));
+    let platform = args.platform;
 
     let source_id = if platform == SourcePlatform::YouTube {
         args.source_url

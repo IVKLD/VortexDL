@@ -3,7 +3,7 @@ import { FieldTree } from '@angular/forms/signals';
 import { finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AdbService } from './adb.service';
-import { WebSocketService } from '@app/services/websocket.service';
+import { WebSocketService } from '@shared/services/websocket.service';
 import { AdbDeviceSettings } from '@app/pages/settings-view/models/adb-device-settings.type';
 import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
 

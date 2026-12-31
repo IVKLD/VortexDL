@@ -16,6 +16,15 @@ pub enum SearchProviderParam {
     Soundcloud,
 }
 
+impl SearchProviderParam {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Youtube => "youtube",
+            Self::Soundcloud => "soundcloud",
+        }
+    }
+}
+
 #[derive(Debug, Deserialize, Serialize, ToSchema, PartialEq, Eq, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 pub enum SearchDurationFilter {
@@ -27,6 +36,16 @@ pub enum SearchDurationFilter {
 }
 
 impl SearchDurationFilter {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Any => "any",
+            Self::Short => "short",
+            Self::Medium => "medium",
+            Self::Long => "long",
+            Self::Epic => "epic",
+        }
+    }
+
     pub fn matches(self, duration_seconds: u64) -> bool {
         match self {
             Self::Short => duration_seconds < 120,
@@ -114,6 +133,7 @@ impl SearchTrackItem {
             artwork_url,
             permalink_url,
             duration_ms,
+            ..
         } = track;
 
         Self {

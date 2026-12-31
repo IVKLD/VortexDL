@@ -115,9 +115,15 @@ pub async fn open_shell_stream(device: &str, cmd: &str) -> Result<TcpStream, Dev
     Ok(stream)
 }
 
+const SHELL_EXIT_MARKER: &str = "__VORTEX_EXIT__";
+
 /// Executes an arbitrary shell command on a specific device over the direct ADB TCP socket.
 pub async fn exec_shell(device: &str, cmd: &str) -> Result<String, DeviceError> {
-    let mut stream = open_shell_stream(device, cmd).await?;
+    let wrapped = format!(
+        "{cmd}\n__vortex_status=$?\nprintf '\\n{marker}%d\\n' \"$__vortex_status\"\nexit $__vortex_status",
+        marker = SHELL_EXIT_MARKER
+    );
+    let mut stream = open_shell_stream(device, &wrapped).await?;
 
     let mut response = Vec::new();
     stream
@@ -128,7 +134,28 @@ pub async fn exec_shell(device: &str, cmd: &str) -> Result<String, DeviceError> 
             source,
         })?;
 
-    Ok(String::from_utf8_lossy(&response).into_owned())
+    let text = String::from_utf8_lossy(&response).into_owned();
+    let Some((body, status_str)) = text.rsplit_once(SHELL_EXIT_MARKER) else {
+        return Err(DeviceError::AdbCommandFailed {
+            command: cmd.to_string(),
+            stderr: "missing shell exit status".to_string(),
+        });
+    };
+    let status = status_str
+        .trim()
+        .parse::<i32>()
+        .map_err(|_| DeviceError::AdbCommandFailed {
+            command: cmd.to_string(),
+            stderr: format!("invalid shell exit status: {}", status_str.trim()),
+        })?;
+    let output = body.strip_suffix('\n').unwrap_or(body);
+    if status != 0 {
+        return Err(DeviceError::AdbCommandFailed {
+            command: cmd.to_string(),
+            stderr: output.trim().to_string(),
+        });
+    }
+    Ok(output.to_string())
 }
 
 /// Queries currently connected devices via the ADB server socket `host:devices`.

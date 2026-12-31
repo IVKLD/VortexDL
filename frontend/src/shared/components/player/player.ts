@@ -1,8 +1,8 @@
 import { Component, inject } from '@angular/core';
-import { MusicLibraryState } from '@app/services/music-library.state';
-import { PlayerService } from '@app/services/player.service';
-import { TrackActionsService } from '@app/services/track-actions.service';
-import { MusicDetailModalService } from '@app/services/music-detail-modal.service';
+import { MusicLibraryState } from '@app/services/library/music-library.state';
+import { PlayerService } from '@app/services/player/player.service';
+import { TrackActionsService } from '@app/services/library/track-actions.service';
+import { MusicDetailModalService } from '@app/services/library/music-detail-modal.service';
 import { PlayerControlsComponent } from './components/player-controls/player-controls.component';
 import { PlayerInfoComponent } from './components/player-info/player-info.component';
 import { PlayerVolumeComponent } from './components/player-volume/player-volume.component';

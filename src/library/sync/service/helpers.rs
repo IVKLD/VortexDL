@@ -120,13 +120,17 @@ impl LibrarySyncService {
         changes: &mut PendingStateChanges,
         actions: &[DeleteAction],
         local_tracks: &HashMap<String, LibraryTrack>,
-    ) {
+    ) -> Result<(), LibrarySyncError> {
         for action in actions {
-            if let Some(track) = local_tracks.get(&action.key) {
-                let _ = self.library.remove_tracks(vec![track.metadata.id]).await;
+            if let Some(track) = local_tracks.get(&action.key)
+                && let Err(e) = self.library.remove_tracks(vec![track.metadata.id]).await
+            {
+                tracing::error!("Failed to remove local track {}: {e}", action.key);
+                return Err(e.into());
             }
             changes.record_local_delete(action);
         }
+        Ok(())
     }
 
     pub(super) async fn apply_pending_state_changes(
@@ -144,7 +148,7 @@ impl LibrarySyncService {
     ) -> Result<(), LibrarySyncError> {
         self.apply_pending_state_changes(changes).await?;
         if changes.needs_reindex() {
-            self.library.reindex().await;
+            self.library.reindex().await?;
         }
         Ok(())
     }

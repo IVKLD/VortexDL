@@ -10,7 +10,7 @@ use crate::{
         db::{CachedTrack, TrackCacheReader, TrackCacheRepo},
         size_and_mtime, system_time_to_secs,
     },
-    library::{ARCHIVE_DIR, metadata, types::LibraryTrack},
+    library::{ARCHIVE_DIR, LibraryError, metadata, types::LibraryTrack},
 };
 
 const PARSED_UPDATE_BATCH_SIZE: usize = 256;
@@ -72,15 +72,15 @@ fn stale_keys_from_snapshot(initial_keys: &[String], visited: &HashSet<String>) 
 /// Flow: Runs at application startup and when the user requests a manual library re-index via API.
 /// Why:  Reading audio tags on thousands of files is slow. This checks file modification times against
 ///       the database cache table to skip files that haven't changed since the last scan.
-pub async fn scan_directory(base_path: impl AsRef<Path>) -> HashMap<i64, LibraryTrack> {
+pub async fn scan_directory(
+    base_path: impl AsRef<Path>,
+) -> Result<HashMap<i64, LibraryTrack>, LibraryError> {
     let root = base_path.as_ref().to_path_buf();
 
-    tokio::task::spawn_blocking(move || scan_directory_blocking(root))
-        .await
-        .unwrap_or_default()
+    tokio::task::spawn_blocking(move || scan_directory_blocking(root)).await?
 }
 
-fn scan_directory_blocking(root: PathBuf) -> HashMap<i64, LibraryTrack> {
+fn scan_directory_blocking(root: PathBuf) -> Result<HashMap<i64, LibraryTrack>, LibraryError> {
     let mut tracks: HashMap<i64, LibraryTrack> = HashMap::new();
     let mut stack = vec![root.clone()];
     let mut visited = HashSet::new();
@@ -99,11 +99,10 @@ fn scan_directory_blocking(root: PathBuf) -> HashMap<i64, LibraryTrack> {
     };
 
     while let Some(dir) = stack.pop() {
-        let Ok(entries) = fs::read_dir(dir) else {
-            continue;
-        };
+        let entries = fs::read_dir(dir)?;
 
-        for entry in entries.flatten() {
+        for entry in entries {
+            let entry = entry?;
             let path = entry.path();
             if path.is_dir() {
                 stack.push(path);
@@ -114,9 +113,7 @@ fn scan_directory_blocking(root: PathBuf) -> HashMap<i64, LibraryTrack> {
                 continue;
             }
 
-            let Ok(metadata) = entry.metadata() else {
-                continue;
-            };
+            let metadata = entry.metadata()?;
 
             let (size, mtime) = size_and_mtime(&metadata);
             let mtime = mtime.unwrap_or(0);
@@ -167,7 +164,7 @@ fn scan_directory_blocking(root: PathBuf) -> HashMap<i64, LibraryTrack> {
         tracing::error!("Failed to update track cache batch: {e}");
     }
 
-    tracks
+    Ok(tracks)
 }
 
 fn parse_file_metadata(path: &Path, size: u64, mtime: u64, created_at: u64) -> Option<CachedTrack> {

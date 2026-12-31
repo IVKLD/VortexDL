@@ -1,11 +1,13 @@
 import {Component, computed, effect, ElementRef, inject, input, OnDestroy, Renderer2, viewChild} from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import { PlayerService } from '@app/services/player.service';
+import { PlayerService } from '@app/services/player/player.service';
 import {MatButton} from "@angular/material/button";
 
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { formatDurationSeconds } from '@shared/utils/format-duration-seconds.util';
 import { DIAL_CIRCUMFERENCE } from './constants/dial-circumference.constant';
+import { dialAriaValue } from './utils/dial-aria-value.util';
+import { handleDialKeydown } from './utils/handle-dial-keydown.util';
 
 @Component({
     selector: 'app-player-dial',
@@ -18,6 +20,12 @@ import { DIAL_CIRCUMFERENCE } from './constants/dial-circumference.constant';
     styleUrl: './player-dial.component.scss',
     host: {
         '[class.loading]': 'isLoading()',
+        'tabindex': '0',
+        'role': 'slider',
+        'aria-valuemin': '0',
+        'aria-valuemax': '100',
+        '[attr.aria-valuenow]': 'ariaValue()',
+        '(keydown)': 'onKeyDown($event)',
         '(pointerdown)': 'onPointerDown($event)',
         '(pointermove)': 'onPointerMove($event)',
         '(pointerup)': 'onPointerUp($event)',
@@ -38,7 +46,7 @@ export class PlayerDialComponent implements OnDestroy {
     private isDragging = false;
     private isHovered = false;
     private dragProgress = 0;
-    
+
     private cachedCenterX = 0;
     private cachedCenterY = 0;
 
@@ -65,6 +73,8 @@ export class PlayerDialComponent implements OnDestroy {
         this.loading() || this.player.loadingTrackId() !== null
     );
     protected readonly circumference = DIAL_CIRCUMFERENCE;
+    protected readonly ariaValue = computed(() => dialAriaValue(this.player.progress(), this.player.duration()));
+    protected readonly onKeyDown = (event: KeyboardEvent) => handleDialKeydown(this.player, event, this.isLoading());
 
     constructor() {
         effect(() => {

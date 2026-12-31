@@ -22,7 +22,8 @@ pub async fn get_settings(State(state): State<AppState>) -> impl IntoResponse {
     path = "/api/settings",
     request_body = UserSettings,
     responses(
-        (status = 200, description = "Settings updated successfully")
+        (status = 200, description = "Settings updated successfully"),
+        (status = 400, description = "Invalid settings")
     )
 )]
 pub async fn update_settings(

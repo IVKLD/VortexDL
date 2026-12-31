@@ -14,7 +14,8 @@ impl SoundCloudProvider {
     pub async fn discover(&self, url: &Url) -> Result<Vec<DiscoveredTrack>, ProviderError> {
         tracing::info!("Resolving SoundCloud URL: {url}");
 
-        match self.discover_with_client(url, &self.client).await {
+        let client = self.client();
+        match self.discover_with_client(url, &client).await {
             Ok(tracks) => Ok(tracks),
             Err(direct_err) => {
                 let settings = self.settings.read().await.clone();

@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { FileSizePipe } from '@shared/pipes/file-size.pipe';
-import { type ManifestEntry } from '@app/services/models/manifest-entry.type';
+import { type ManifestEntry } from '@app/services/library-sync/models/manifest-entry.type';
 
 @Component({
     selector: 'app-conflict-side',

@@ -6,7 +6,7 @@ import { HeaderSearchBind } from '@shared/components/bricks/header/models/header
 import { HeaderSortBind } from '@shared/components/bricks/header/models/header-sort-bind.type';
 import {filter} from 'rxjs';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {MusicLibraryState} from '@app/services/music-library.state';
+import {MusicLibraryState} from '@app/services/library/music-library.state';
 
 import {MatFormField, MatPrefix} from '@angular/material/form-field';
 import {MatInput} from '@angular/material/input';
@@ -18,8 +18,8 @@ import {MatTooltip} from '@angular/material/tooltip';
 import {ButtonGroup} from '@shared/components/button-group/button-group';
 
 import {MatDialog} from '@angular/material/dialog';
-import {DownloadTrackingService} from '@app/services/download-tracking.service';
-import {SoundcloudSyncService} from '@app/services/soundcloud-sync.service';
+import {DownloadTrackingService} from '@app/services/downloads/download-tracking.service';
+import {SoundcloudSyncService} from '@app/services/downloads/soundcloud-sync.service';
 import {DownloadDialogComponent} from './download-dialog/download-dialog.component';
 import packageJson from '@package';
 

@@ -12,9 +12,12 @@ use crate::{
     infra::{EventBus, MutexExt},
 };
 
+const MAX_RECENT_TASKS: usize = 32;
+
 #[derive(Default)]
 struct QueueState {
     tasks: HashMap<i64, DownloadItem>,
+    recent: Vec<DownloadItem>,
     reserved_urls: HashSet<String>,
     cancel_senders: HashMap<i64, watch::Sender<bool>>,
     canceled_ids: HashSet<i64>,
@@ -74,6 +77,11 @@ impl DownloadQueue {
                 return;
             };
             update(&mut item);
+            state.recent.retain(|entry| entry.id != id);
+            state.recent.push(item.clone());
+            if state.recent.len() > MAX_RECENT_TASKS {
+                state.recent.remove(0);
+            }
             item
         };
         self.publish_track_update(item);
@@ -107,6 +115,7 @@ impl DownloadQueue {
         let item = DownloadItem::from(task);
         let mut state = self.state.lock_unpoisoned();
         state.canceled_ids.remove(&id);
+        state.recent.retain(|entry| entry.id != id);
         let (tx, _rx) = watch::channel(false);
         state.cancel_senders.insert(id, tx);
         state.tasks.insert(id, item.clone());
@@ -215,6 +224,18 @@ impl DownloadQueue {
             .filter(|t| t.is_active())
             .cloned()
             .collect()
+    }
+
+    pub fn snapshot(&self) -> Vec<DownloadItem> {
+        let state = self.state.lock_unpoisoned();
+        let mut items: Vec<DownloadItem> = state
+            .tasks
+            .values()
+            .filter(|task| task.is_active())
+            .cloned()
+            .collect();
+        items.extend(state.recent.iter().cloned());
+        items
     }
 
     pub fn is_idle(&self) -> bool {

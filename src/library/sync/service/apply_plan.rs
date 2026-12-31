@@ -44,22 +44,22 @@ where
         validate_rel_path(&entry.rel_path)?;
         let source = resolve_source(entry)?;
         let target = output_dir.join(&entry.rel_path);
-        if let Some(existing) = local_tracks.get(&entry.key)
-            && existing.path != target
-        {
-            let _ = FileService::remove_file_if_exists(&existing.path).await;
-        }
         if let Some(parent) = target.parent() {
             tokio::fs::create_dir_all(parent).await?;
         }
         let Some((size, mtime)) = transfer(source, target.clone()).await? else {
             continue;
         };
+        if let Some(existing) = local_tracks.get(&entry.key)
+            && existing.path != target
+        {
+            FileService::remove_file_if_exists(&existing.path).await?;
+        }
         changes.record_local_write(entry, target.to_string_lossy().into_owned(), size, mtime);
     }
     service
         .record_local_deletes(&mut changes, &prepared.plan.to_local_delete, local_tracks)
-        .await;
+        .await?;
     service.flush_state_changes(&changes).await?;
     Ok(())
 }
@@ -83,10 +83,13 @@ where
     Ok(())
 }
 
-pub(super) async fn apply_remote_deletes<Delete, Fut>(prepared: &PreparedSync, mut delete: Delete)
+pub(super) async fn apply_remote_deletes<Delete, Fut>(
+    prepared: &PreparedSync,
+    mut delete: Delete,
+) -> Result<(), LibrarySyncError>
 where
     Delete: FnMut(String) -> Fut,
-    Fut: Future<Output = ()>,
+    Fut: Future<Output = Result<(), LibrarySyncError>>,
 {
     for action in &prepared.plan.to_remote_delete {
         let Some(rel) = old_remote_rel_path(prepared, &action.key) else {
@@ -95,6 +98,7 @@ where
         if !is_safe_rel_path(&rel) {
             continue;
         }
-        delete(rel).await;
+        delete(rel).await?;
     }
+    Ok(())
 }

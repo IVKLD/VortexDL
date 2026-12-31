@@ -1,5 +1,5 @@
 import { effect, inject, Injectable, NgZone, signal } from '@angular/core';
-import { DURATION_SETTLE_MS } from '@app/services/constants/duration-settle-ms.constant';
+import { DURATION_SETTLE_MS } from '@app/services/player/constants/duration-settle-ms.constant';
 
 @Injectable({
     providedIn: 'root'

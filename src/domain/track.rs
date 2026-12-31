@@ -25,6 +25,8 @@ pub struct DiscoveredTrack {
     #[schema(value_type = Option<String>)]
     pub permalink_url: Option<Url>,
     pub duration_ms: Option<u64>,
+    #[serde(default)]
+    pub platform: SourcePlatform,
 }
 
 impl DiscoveredTrack {
@@ -50,6 +52,7 @@ impl DiscoveredTrack {
             artwork_url,
             permalink_url,
             duration_ms,
+            platform: SourcePlatform::SoundCloud,
         })
     }
 }
@@ -71,6 +74,7 @@ impl From<&VideoMetadata> for DiscoveredTrack {
             artwork_url,
             permalink_url,
             duration_ms: Some(meta.duration_seconds.saturating_mul(1000)),
+            platform: SourcePlatform::YouTube,
         }
     }
 }

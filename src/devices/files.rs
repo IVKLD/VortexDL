@@ -87,12 +87,14 @@ pub async fn push_atomic(device: &str, local: &str, remote: &str) -> Result<(), 
 }
 
 pub async fn delete_file(device: &str, path: &str) -> Result<(), DeviceError> {
-    adb::exec_shell(device, &format!("rm -f {}", adb::shell_escape(path))).await?;
+    let cmd = format!("rm -f {}", adb::shell_escape(path));
+    adb::exec_shell(device, &cmd).await?;
     Ok(())
 }
 
 pub async fn delete_dir(device: &str, path: &str) -> Result<(), DeviceError> {
-    adb::exec_shell(device, &format!("rmdir {}", adb::shell_escape(path))).await?;
+    let cmd = format!("rmdir {}", adb::shell_escape(path));
+    adb::exec_shell(device, &cmd).await?;
     Ok(())
 }
 

@@ -1,7 +1,7 @@
 <app-list-view-shell
     [loading]="state.isLoading() || state.search.isSearching()"
     [hasResults]="tracks().length > 0"
-    [empty]="state.search.hasQuery() && tracks().length === 0"
+    [empty]="state.search.hasQuery() && !state.isLoading() && !state.search.isSearching() && tracks().length === 0"
     [initial]="state.search.isEmpty() && tracks().length === 0"
 >
 

@@ -4,6 +4,7 @@ import { DragAction } from '@shared/directives/drag-select/models/drag-action.en
 
 @Injectable({ providedIn: 'root' })
 export class DragSelectService {
+    private resetTimer?: ReturnType<typeof setTimeout>;
     public readonly isDragActive = signal(false);
 
     public dragAction: DragAction = DragAction.Select;
@@ -16,6 +17,11 @@ export class DragSelectService {
     }
 
     public startDrag(action: DragAction) {
+        if (this.resetTimer !== undefined) {
+            clearTimeout(this.resetTimer);
+            this.resetTimer = undefined;
+        }
+
         this.isDragActive.set(true);
         this.dragAction = action;
         this.justFinishedDrag = true;
@@ -23,5 +29,9 @@ export class DragSelectService {
 
     public endDrag() {
         this.isDragActive.set(false);
+        this.resetTimer = setTimeout(() => {
+            this.justFinishedDrag = false;
+            this.resetTimer = undefined;
+        });
     }
 }

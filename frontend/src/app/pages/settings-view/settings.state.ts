@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { apply, form } from '@angular/forms/signals';
-import { NotificationService } from '@app/services/notification.service';
+import { NotificationService } from '@app/services/notifications/notification.service';
 import { SettingsService } from './settings.service';
 import { ReplaySubject, firstValueFrom } from 'rxjs';
 import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
@@ -11,6 +11,7 @@ import { webdavSchema } from './sections/sync-section/sync.schema';
 import { librarySyncSchema } from './sections/library-sync-section/library-sync.schema';
 import { SettingsSaveState } from '@app/pages/settings-view/models/settings-save-state.enum';
 import { SshAuthMode } from '@app/pages/settings-view/models/ssh-auth-mode.enum';
+import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
 
 @Injectable({ providedIn: 'root' })
 export class SettingsState {
@@ -24,10 +25,12 @@ export class SettingsState {
     private readonly _loaded = signal(false);
     private readonly _saving = signal(false);
     private readonly _saveFailed = signal(false);
+    private readonly _loadError = signal<string | null>(null);
     private readonly _configLoaded$ = new ReplaySubject<void>(1);
 
     /** True once server settings were fetched successfully. */
     public readonly loaded = this._loaded.asReadonly();
+    public readonly loadError = this._loadError.asReadonly();
 
     /** Emits after each successful server load has been applied to the form. */
     public readonly configLoaded$ = this._configLoaded$.asObservable();
@@ -85,8 +88,13 @@ export class SettingsState {
         this._saveQueue = this._saveQueue.then(() => this._saveSettings(generation)).catch(() => {});
     }
 
+    private normalizePayload(payload: SettingsFormModel): SettingsFormModel {
+        payload.network.proxyUrl = payload.network.proxyUrl.trim();
+        return payload;
+    }
+
     private async _saveSettings(generation: number): Promise<void> {
-        if (generation !== this._saveGeneration) {
+        if (generation !== this._saveGeneration || !this._loaded()) {
             return;
         }
 
@@ -101,7 +109,7 @@ export class SettingsState {
             return;
         }
 
-        const payload = structuredClone(currentForm.value());
+        const payload = this.normalizePayload(structuredClone(currentForm.value()));
         this._saveFailed.set(false);
         this._saving.set(true);
 
@@ -120,7 +128,9 @@ export class SettingsState {
             return;
         }
 
-        if (JSON.stringify(this.settingsForm().value()) === JSON.stringify(payload)) {
+        const currentPayload = this.normalizePayload(structuredClone(this.settingsForm().value()));
+
+        if (JSON.stringify(currentPayload) === JSON.stringify(payload)) {
             this.settingsForm().reset(payload);
         } else {
             // Values changed while the request was in flight — persist the newer state as well.
@@ -138,15 +148,20 @@ export class SettingsState {
                 return;
             }
 
-            if (force || !this._loaded() || !this.settingsForm().dirty()) {
+            if (force || !this.settingsForm().dirty()) {
                 this.settingsForm().reset(settings);
             }
 
             this._saveFailed.set(false);
+            this._loadError.set(null);
             this._loaded.set(true);
             this._configLoaded$.next();
-        } catch {
-            this._notification.error('Failed to load settings');
+        } catch (err) {
+            if (loadId !== this._loadGeneration) {
+                return;
+            }
+
+            this._loadError.set(parseErrorMessage(err, 'Failed to load settings'));
         }
     }
 

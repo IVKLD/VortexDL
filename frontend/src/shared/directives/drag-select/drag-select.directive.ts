@@ -1,4 +1,5 @@
 import { Directive, inject, input, output } from '@angular/core';
+import { INTERACTIVE_CHILD_SELECTOR } from './constants/interactive-child-selector.constant';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, filter, fromEvent, Subject, switchMap, takeUntil, tap, timer } from 'rxjs';
 import { DragAction } from '@shared/directives/drag-select/models/drag-action.enum';
@@ -63,8 +64,16 @@ export class DragSelectDirective<T extends SelectableItem> {
         }
     }
 
+    private isInteractiveChild(target: EventTarget | null, host: EventTarget | null): boolean {
+        if (!(target instanceof Element)) return false;
+        const interactive = target.closest(INTERACTIVE_CHILD_SELECTOR);
+        if (!interactive || interactive === host) return false;
+        return !(host instanceof Element) || host.contains(interactive);
+    }
+
     protected onMouseDown(event: MouseEvent) {
         if (event.button !== 0) return;
+        if (this.isInteractiveChild(event.target, event.currentTarget)) return;
         this._press$.next(event);
     }
 

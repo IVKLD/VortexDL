@@ -25,13 +25,14 @@ impl SoundCloudProvider {
         cached_track: Option<&Track>,
         id: i64,
     ) -> Result<StreamSource, ProviderError> {
-        let direct = resolve_client_stream(&self.client, cached_track, id).await;
+        let client = self.client();
+        let direct = resolve_client_stream(&client, cached_track, id).await;
 
         match direct {
             Ok((url, stream_type)) => Ok(StreamSource {
                 url,
                 stream_type,
-                proxy_url: self.client.current_proxy_url().await,
+                proxy_url: client.current_proxy_url().await,
             }),
             Err(err) if is_terminal_stream_error(&err) => Err(err),
             Err(direct_err) => {
@@ -52,6 +53,23 @@ impl SoundCloudProvider {
         }
     }
 
+    pub async fn invalidate_hls_cache(&self) -> Result<(), ProviderError> {
+        let old_client = self.client();
+        let active_client_id = old_client.get_client_id_value().await;
+        let proxy = old_client.current_proxy_url().await;
+        let mut settings = self.settings.read().await.clone();
+        settings.soundcloud.cached_client_id = Some(active_client_id);
+
+        let mut builder =
+            ClientBuilder::new(&settings).with_settings_manager(self.settings.clone());
+        if let Some(proxy) = proxy.as_deref() {
+            builder = builder.with_proxy(Some(proxy));
+        }
+        let client = builder.build().await?;
+        self.replace_client(client);
+        Ok(())
+    }
+
     pub fn spawn_artwork_fetch(
         &self,
         artwork_url: Option<&Url>,
@@ -66,7 +84,13 @@ impl SoundCloudProvider {
                 .network
                 .get_proxy_url()
                 .map(String::from);
-            let client = http_clients.get_or_create(proxy_url);
+            let client = match http_clients.get_or_create(proxy_url) {
+                Ok(client) => client,
+                Err(err) => {
+                    tracing::warn!("Artwork fetch skipped: {err}");
+                    return None;
+                }
+            };
             let resp = client
                 .get(url)
                 .timeout(Duration::from_secs(5))

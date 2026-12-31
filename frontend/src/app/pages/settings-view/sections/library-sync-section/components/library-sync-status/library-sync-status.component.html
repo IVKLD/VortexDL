@@ -12,6 +12,13 @@
         </button>
     </header>
 
+    @if (state.statusError(); as error) {
+        <div class="warning error">
+            <mat-icon>error_outline</mat-icon>
+            <span>{{ error }}</span>
+        </div>
+    }
+
     @if (state.status(); as status) {
         <div class="summary-grid">
             <div class="summary-item">
@@ -83,7 +90,7 @@
                                             {{ relationLabel(peer.relation) }}
                                         </span>
                                     </td>
-                                    <td>{{ peer.lastSyncedAt > 0 ? (peer.lastSyncedAt | date: 'medium') : 'Never' }}</td>
+                                    <td>{{ peer.lastSyncedAt > 0 ? ((peer.lastSyncedAt * 1000) | date: 'medium') : 'Never' }}</td>
                                 </tr>
                             }
                         </tbody>
@@ -91,18 +98,9 @@
                 </div>
             }
         </div>
-    } @else {
-        @if (state.isLoadingStatus()) {
-            <div class="status-placeholder">Loading sync status…</div>
-        } @else {
-            @if (state.statusError()) {
-                <div class="warning error">
-                    <mat-icon>error_outline</mat-icon>
-                    <span>{{ state.statusError() }}</span>
-                </div>
-            } @else {
-                <div class="status-placeholder">No status available.</div>
-            }
-        }
+    } @else if (state.isLoadingStatus()) {
+        <div class="status-placeholder">Loading sync status…</div>
+    } @else if (!state.statusError()) {
+        <div class="status-placeholder">No status available.</div>
     }
 </section>

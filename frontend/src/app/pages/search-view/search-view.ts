@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { PlayerService } from '@app/services/player.service';
+import { PlayerService } from '@app/services/player/player.service';
 import { EmptyPaneComponent } from '@shared/components/empty-pane/empty-pane';
 import { ListViewShellComponent } from '@shared/components/list-view-shell/list-view-shell';
 import {

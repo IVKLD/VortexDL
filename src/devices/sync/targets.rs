@@ -11,7 +11,12 @@ pub(crate) fn enabled_targets(
         .into_iter()
         .filter_map(|device_id| {
             let cfg = adb_settings.find_enabled_device(&device_id)?;
-            Some((device_id, cfg.remote_music_dir.clone()))
+            let remote_dir = cfg.remote_music_dir.trim();
+            if remote_dir.trim_matches('/').is_empty() {
+                tracing::warn!("ADB device {device_id}: empty remoteMusicDir; skipping sync");
+                return None;
+            }
+            Some((device_id, remote_dir.to_string()))
         })
         .collect()
 }

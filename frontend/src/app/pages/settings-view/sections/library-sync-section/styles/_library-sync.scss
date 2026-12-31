@@ -1,0 +1,87 @@
+@mixin status-placeholder {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--vortex-text-secondary);
+}
+
+@mixin summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  span {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--vortex-text-secondary);
+  }
+
+  strong {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--vortex-text-primary);
+  }
+
+  small {
+    font-size: 0.72rem;
+    color: var(--vortex-text-secondary);
+    font-family: monospace;
+  }
+}
+
+@mixin warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  color: #f0b429;
+  background: rgba(240, 180, 41, 0.08);
+  border: 1px solid rgba(240, 180, 41, 0.22);
+  overflow-wrap: anywhere;
+
+  mat-icon {
+    flex-shrink: 0;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &.error {
+    color: var(--mat-sys-error);
+    background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
+    border-color: color-mix(in srgb, var(--mat-sys-error) 20%, transparent);
+  }
+}
+
+@mixin actions-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+@mixin row {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1em;
+
+  mat-form-field,
+  app-password-field {
+    flex: 1;
+    min-width: 200px;
+
+    &.grow {
+      flex: 2;
+    }
+  }
+}

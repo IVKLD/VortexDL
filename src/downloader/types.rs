@@ -1,10 +1,11 @@
 use std::path::{Path, PathBuf};
 
-use crate::domain::{DiscoveredTrack, clean_filename};
+use crate::domain::{DiscoveredTrack, SourcePlatform, clean_filename};
 
 pub struct DownloadTask {
     pub track: DiscoveredTrack,
     pub file_path: PathBuf,
+    pub platform: SourcePlatform,
 }
 
 impl DownloadTask {
@@ -21,6 +22,7 @@ impl DownloadTask {
         Self {
             track: track.clone(),
             file_path: output_dir.join(filename),
+            platform: track.platform,
         }
     }
 }

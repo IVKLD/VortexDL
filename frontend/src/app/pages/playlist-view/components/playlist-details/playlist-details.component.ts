@@ -11,14 +11,12 @@ import {
     RxVirtualScrollViewportComponent,
     RxVirtualScrollWindowDirective,
 } from '@rx-angular/template/virtual-scrolling';
-import { NotificationService } from '@app/services/notification.service';
-import { PlayerService } from '@app/services/player.service';
-import { LastPlaylistService } from '@app/services/last-playlist.service';
+import { PlayerService } from '@app/services/player/player.service';
+import { LastPlaylistService } from '@app/services/playlist/last-playlist.service';
 import { EmptyPaneComponent } from '@shared/components/empty-pane/empty-pane';
 import { PlatformChipComponent } from '@shared/components/platform-chip/platform-chip.component';
 import { DurationPipe } from '@shared/pipes/duration.pipe';
 import { PlatformPipe } from '@shared/pipes/platform.pipe';
-import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
 import { PlaylistDetails } from '@shared/models/playlist-details.type';
 import { PlaylistSummary } from '@shared/models/playlist-summary.type';
 import { SearchTrackItemRdo } from '@shared/models/search-track-item-rdo.type';
@@ -52,7 +50,6 @@ export class PlaylistDetailsComponent implements OnInit {
     private readonly _api = inject(SearchViewService);
     private readonly _destroyRef = inject(DestroyRef);
     private readonly _injector = inject(Injector);
-    private readonly _notification = inject(NotificationService);
     private readonly _lastPlaylist = inject(LastPlaylistService);
 
     protected readonly player = inject(PlayerService);
@@ -81,9 +78,8 @@ export class PlaylistDetailsComponent implements OnInit {
 
     private resolvePlaylist(url: string): Observable<PlaylistDetails> {
         return this._api.resolvePlaylist(url).pipe(
-            catchError((err) => {
+            catchError(() => {
                 this._loading.set(false);
-                this._notification.error(parseErrorMessage(err, 'Failed to load playlist'));
                 this.back.emit();
                 return EMPTY;
             }),

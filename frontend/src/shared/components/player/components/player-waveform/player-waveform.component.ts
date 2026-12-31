@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, OnDestroy, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { PlayerService } from '@app/services/player.service';
+import { PlayerService } from '@app/services/player/player.service';
 import { PlayerWaveformService } from '@app/services/player/waveform.service';
 import { PlayableTrack } from '@shared/models/playable-track.type';
 import { WaveformRect } from './models/waveform-rect.type';

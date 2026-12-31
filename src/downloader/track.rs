@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use tokio::sync::watch;
 use url::Url;
@@ -36,28 +36,21 @@ impl TrackDownloader {
         cancel_rx: Option<watch::Receiver<bool>>,
         on_progress: Option<ProgressCallback>,
     ) -> Result<Option<DownloadedTrackInfo>, DownloadError> {
-        let download_future = self.execute_download(task, on_progress);
-        let result = cancellation::run_with_cancellation(cancel_rx, download_future).await;
+        let part_path = part_path(&task.file_path);
+        let result = {
+            let part_path = part_path.clone();
+            let download_future = self.execute_download(task, &part_path, on_progress);
+            cancellation::run_with_cancellation(cancel_rx, download_future).await
+        };
 
         match result {
-            Some(Ok(())) => {
-                verify_audio_file(&task.file_path)
-                    .await
-                    .map_err(ProviderError::from)?;
-                let size = tokio::fs::metadata(&task.file_path)
-                    .await
-                    .map(|meta| meta.len())
-                    .unwrap_or(0);
-                let format = AudioFormat::from_path(&task.file_path);
-                Ok(Some(DownloadedTrackInfo {
-                    file_path: task.file_path.clone(),
-                    size,
-                    format,
-                }))
+            Some(Ok(())) => finalize_download(task, &part_path).await,
+            Some(Err(err)) => {
+                let _ = FileService::remove_file_if_exists(&part_path).await;
+                Err(err)
             }
-            Some(Err(err)) => Err(err),
             None => {
-                let _ = FileService::remove_file_if_exists(&task.file_path).await;
+                let _ = FileService::remove_file_if_exists(&part_path).await;
                 Ok(None)
             }
         }
@@ -66,13 +59,10 @@ impl TrackDownloader {
     async fn execute_download(
         &self,
         task: &mut DownloadTask,
+        output_path: &Path,
         on_progress: Option<ProgressCallback>,
     ) -> Result<(), DownloadError> {
-        let platform = SourcePlatform::detect_from_optional_url(
-            task.track.permalink_url.as_ref().map(|u| u.as_str()),
-        );
-
-        match platform {
+        match task.platform {
             SourcePlatform::YouTube => {
                 let url_or_id = task
                     .track
@@ -81,13 +71,13 @@ impl TrackDownloader {
                     .map(|u| u.as_str())
                     .unwrap_or("");
                 self.youtube
-                    .download(&task.file_path, url_or_id, on_progress)
+                    .download(output_path, url_or_id, on_progress)
                     .await?;
                 Ok(())
             }
             SourcePlatform::SoundCloud => {
                 self.soundcloud
-                    .download(task.track.id, &task.file_path, on_progress)
+                    .download(task.track.id, output_path, on_progress)
                     .await?;
                 Ok(())
             }
@@ -114,14 +104,43 @@ impl TrackDownloader {
         &self,
         task: &DownloadTask,
     ) -> Option<tokio::task::JoinHandle<Option<Vec<u8>>>> {
-        let platform = SourcePlatform::detect_from_optional_url(
-            task.track.permalink_url.as_ref().map(|u| u.as_str()),
-        );
-        match platform {
+        match task.platform {
             SourcePlatform::SoundCloud => self
                 .soundcloud
                 .spawn_artwork_fetch(task.track.artwork_url.as_ref()),
             SourcePlatform::YouTube | SourcePlatform::Local => None,
         }
     }
+}
+
+fn part_path(file_path: &Path) -> PathBuf {
+    let mut part = file_path.as_os_str().to_os_string();
+    part.push(".part");
+    PathBuf::from(part)
+}
+
+async fn finalize_download(
+    task: &DownloadTask,
+    part_path: &Path,
+) -> Result<Option<DownloadedTrackInfo>, DownloadError> {
+    if let Err(err) = verify_audio_file(part_path).await {
+        let _ = FileService::remove_file_if_exists(part_path).await;
+        return Err(ProviderError::from(err).into());
+    }
+
+    let size = tokio::fs::metadata(part_path)
+        .await
+        .map(|meta| meta.len())
+        .unwrap_or(0);
+    if let Err(err) = tokio::fs::rename(part_path, &task.file_path).await {
+        let _ = FileService::remove_file_if_exists(part_path).await;
+        return Err(DownloadError::Io(err));
+    }
+
+    let format = AudioFormat::from_path(&task.file_path);
+    Ok(Some(DownloadedTrackInfo {
+        file_path: task.file_path.clone(),
+        size,
+        format,
+    }))
 }

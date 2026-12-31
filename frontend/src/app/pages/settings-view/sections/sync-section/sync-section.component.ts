@@ -6,7 +6,7 @@ import { MatInput } from '@angular/material/input';
 import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatTooltip } from '@angular/material/tooltip';
 import { FieldTree, FormField } from '@angular/forms/signals';
-import { DownloadTrackingService } from '@app/services/download-tracking.service';
+import { DownloadTrackingService } from '@app/services/downloads/download-tracking.service';
 import { FieldErrorDirective } from '@shared/directives/field-error.directive';
 import { PasswordFieldComponent } from '@shared/components/password-field/password-field.component';
 import { OperationProgressComponent } from '@shared/components/operation-progress/operation-progress.component';

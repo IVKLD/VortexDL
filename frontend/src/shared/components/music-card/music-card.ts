@@ -15,7 +15,8 @@ import { MusicCardTrack } from '@shared/components/music-card/models/music-card-
         '[class.selected]': 'isSelected()',
         '[class.restricted]': 'playDisabled()',
         '[attr.tabindex]': 'playDisabled() ? -1 : 0',
-        'role': 'button'
+        'role': 'button',
+        '(click)': 'onHostClick($event)',
     }
 })
 export class MusicCard {
@@ -27,6 +28,7 @@ export class MusicCard {
     public readonly showPlayOverlay = input(true, { transform: booleanAttribute });
     public readonly playDisabled = input(false, { transform: booleanAttribute });
     public readonly playDisabledTooltip = input<string>('');
+    public readonly playOnClick = input(false, { transform: booleanAttribute });
 
     protected readonly playIcon = computed(() => {
         if (this.playDisabled()) return 'block';
@@ -38,6 +40,13 @@ export class MusicCard {
     protected onPlayClick(event: MouseEvent) {
         event.stopPropagation();
         if (this.playDisabled()) return;
+        this.playTrack.emit(this.track());
+    }
+
+    protected onHostClick(event: MouseEvent) {
+        if (!this.playOnClick()) return;
+        if (this.playDisabled()) return;
+        event.stopPropagation();
         this.playTrack.emit(this.track());
     }
 }

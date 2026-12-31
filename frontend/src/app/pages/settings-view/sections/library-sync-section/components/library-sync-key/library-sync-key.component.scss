@@ -1,0 +1,17 @@
+@use '../../styles/library-sync' as ls;
+
+:host {
+  display: contents;
+}
+
+.summary-item {
+  @include ls.summary-item;
+}
+
+.status-placeholder {
+  @include ls.status-placeholder;
+}
+
+.actions-row {
+  @include ls.actions-row;
+}

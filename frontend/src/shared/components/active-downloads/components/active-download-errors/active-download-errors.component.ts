@@ -1,9 +1,9 @@
 import { Component, input, output } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
-import { timer } from 'rxjs';
+import { EMPTY, switchMap, tap, timer } from 'rxjs';
 
 @Component({
     selector: 'app-active-download-errors',
@@ -19,8 +19,15 @@ export class ActiveDownloadErrorsComponent {
     public readonly openErrorsDialog = output<void>();
 
     constructor() {
-        timer(10_000)
-            .pipe(takeUntilDestroyed())
-            .subscribe(() => this.clear.emit());
+        toObservable(this.errors)
+            .pipe(
+                switchMap((errors) =>
+                    errors.length > 0
+                        ? timer(10_000).pipe(tap(() => this.clear.emit()))
+                        : EMPTY
+                ),
+                takeUntilDestroyed(),
+            )
+            .subscribe();
     }
 }

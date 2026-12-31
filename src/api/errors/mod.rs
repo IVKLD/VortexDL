@@ -109,6 +109,7 @@ impl From<SearchError> for ApiError {
 impl From<LibraryError> for ApiError {
     fn from(err: LibraryError) -> Self {
         match err {
+            LibraryError::Io(e) => Self::internal(e.to_string()),
             LibraryError::Metadata(e) => Self::internal(e.to_string()),
             LibraryError::Database(e) => e.into(),
             LibraryError::TaskJoin(e) => Self::internal(e.to_string()),
@@ -119,6 +120,7 @@ impl From<SettingsError> for ApiError {
     fn from(err: SettingsError) -> Self {
         match err {
             SettingsError::Serialization(e) => Self::bad_request(e.to_string()),
+            SettingsError::Validation(message) => Self::bad_request(message),
             SettingsError::Database(e) => e.into(),
         }
     }

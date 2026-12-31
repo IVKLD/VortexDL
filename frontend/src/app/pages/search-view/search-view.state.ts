@@ -1,7 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { NotificationService } from '@app/services/notification.service';
 import { SettingsState } from '@app/pages/settings-view/settings.state';
 import { DEFAULT_SEARCH_SETTINGS } from '@app/pages/search-view/constants/default-search-settings.constant';
 import { DURATION_OPTIONS } from '@app/pages/search-view/constants/duration-options.constant';
@@ -16,7 +15,6 @@ import { SearchTrackItemRdo } from '@shared/models/search-track-item-rdo.type';
 import { appendUnique } from '@app/pages/search-view/utils/append-unique.util';
 import { playlistUrlFromInput } from '@app/pages/search-view/utils/playlist-url-from-input.util';
 import { SEARCH_SORT_COMPARATORS } from '@app/pages/search-view/constants/search-sort-comparators.constant';
-import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
 import { SortModule } from '@shared/utils/sort-module.util';
 import { SEARCH_HISTORY } from './search-history.token';
 import { SearchFilterService } from './search-filter.service';
@@ -27,7 +25,6 @@ export class SearchViewState {
     private readonly _api = inject(SearchViewService);
     private readonly _filter = inject(SearchFilterService);
     private readonly _history = inject(SEARCH_HISTORY);
-    private readonly _notification = inject(NotificationService);
     private readonly _router = inject(Router);
     private readonly _settingsState = inject(SettingsState);
     private _searchRequestId = 0;
@@ -75,10 +72,8 @@ export class SearchViewState {
 
             this.rawTracks.update((prev) => append ? appendUnique(prev, result.tracks) : result.tracks);
             this.hasMore.set(result.hasMore);
-        } catch (err) {
-            if (requestId === this._searchRequestId) {
-                this._notification.error(parseErrorMessage(err, 'Search failed'));
-            }
+        } catch {
+            // Error notification is shown by SearchViewService.
         } finally {
             if (requestId === this._searchRequestId) this._loading.set(false);
         }
@@ -95,10 +90,8 @@ export class SearchViewState {
 
             this.playlists.update((prev) => append ? appendUnique(prev, result.playlists) : result.playlists);
             this.hasMorePlaylists.set(result.hasMore);
-        } catch (err) {
-            if (requestId === this._searchRequestId) {
-                this._notification.error(parseErrorMessage(err, 'Playlist search failed'));
-            }
+        } catch {
+            // Error notification is shown by SearchViewService.
         } finally {
             if (requestId === this._searchRequestId) this._loading.set(false);
         }
@@ -166,6 +159,7 @@ export class SearchViewState {
         const playlistUrl = playlistUrlFromInput(trimmed);
 
         if (playlistUrl) {
+            this._loading.set(false);
             this.query.set(this._submittedQuery);
             this.showHistory.set(false);
             this._history.add(trimmed);

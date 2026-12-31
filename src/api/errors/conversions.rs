@@ -89,6 +89,7 @@ impl From<ProviderError> for ApiError {
             ProviderError::Network(e) => e.into(),
             ProviderError::Io(e) => e.into(),
             ProviderError::UrlParse(e) => Self::bad_request(e.to_string()),
+            ProviderError::InvalidProxy(e) => Self::bad_request(e),
             ProviderError::UnsupportedPlatform(url) => Self::bad_request(format!(
                 "Unsupported music URL: '{url}'. Supported platforms: SoundCloud and YouTube."
             )),
@@ -163,9 +164,9 @@ impl From<BackupError> for ApiError {
             BackupError::Database(e) => e.into(),
             BackupError::Settings(e) => e.into(),
             BackupError::Serialization(e) => Self::bad_request(e.to_string()),
-            BackupError::InvalidExtension | BackupError::PathTraversal => {
-                Self::bad_request(err.to_string())
-            }
+            BackupError::InvalidExtension
+            | BackupError::PathTraversal
+            | BackupError::InvalidUrl(_) => Self::bad_request(err.to_string()),
             BackupError::UploadNotSupported => Self::new(
                 StatusCode::METHOD_NOT_ALLOWED,
                 ErrorCode::BadRequest,

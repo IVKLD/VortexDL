@@ -16,8 +16,6 @@ export class PlayerInfoComponent {
     public readonly track = input.required<PlayableTrack>();
     public readonly loading = input(false);
 
-    private imageKey = '';
-
     protected readonly imageLoaded = signal(false);
     protected readonly imageFailed = signal(false);
 
@@ -25,14 +23,8 @@ export class PlayerInfoComponent {
 
     constructor() {
         effect(() => {
-            const track = this.track();
-            const key = `${track.id}|${track.artworkUrl ?? ''}`;
+            this.track();
 
-            if (key === this.imageKey) {
-                return;
-            }
-
-            this.imageKey = key;
             this.imageLoaded.set(false);
             this.imageFailed.set(false);
         });

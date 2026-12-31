@@ -19,6 +19,23 @@
     }
 </div>
 
+@if (state.loadError(); as error) {
+    <div
+        class="load-error"
+        role="alert"
+    >
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ error }}</span>
+        <button
+            (click)="state.loadSettings()"
+            mat-stroked-button
+            type="button"
+        >
+            Retry
+        </button>
+    </div>
+}
+
 <form
     id="settings-form"
     [formRoot]="state.settingsForm"

@@ -1,9 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, tap } from 'rxjs';
-import { NotificationService } from '@app/services/notification.service';
-import { WebSocketService } from '@app/services/websocket.service';
-import { withNotification } from '@app/services/utils/with-notification.util';
+import { NotificationService } from '@app/services/notifications/notification.service';
+import { WebSocketService } from '@shared/services/websocket.service';
+import { withNotification } from '@app/services/notifications/utils/with-notification.util';
 import { ProxyTestResultRdo } from '@app/pages/settings-view/models/proxy-test-result-rdo.type';
 
 @Injectable({ providedIn: 'root' })

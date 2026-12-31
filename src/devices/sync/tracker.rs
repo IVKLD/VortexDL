@@ -4,7 +4,7 @@ use tokio::task::JoinHandle;
 
 use crate::{
     devices::{adb, apply_target, enabled_targets, error::DeviceError, registry},
-    events::{MessageLevel, ServerEvent},
+    events::ServerEvent,
     infra::EventBus,
     library::{LibraryService, sync::LibrarySyncService},
     settings::SettingsManager,
@@ -96,9 +96,14 @@ async fn run_device_tracker(
             if adb_settings.auto_sync
                 && let Some(cfg) = adb_settings.find_enabled_device(&id)
             {
+                let remote_dir = cfg.remote_music_dir.trim();
+                if remote_dir.trim_matches('/').is_empty() {
+                    tracing::warn!("ADB device {id}: empty remoteMusicDir; skipping auto sync");
+                    continue;
+                }
                 spawn_sync(
                     id,
-                    cfg.remote_music_dir.clone(),
+                    remote_dir.to_string(),
                     library.clone(),
                     settings.clone(),
                     events.clone(),
@@ -144,21 +149,21 @@ fn spawn_sync(
         let service = LibrarySyncService::new(library, settings, events.clone());
         match apply_target(&service, &device_id, &remote_music_dir).await {
             Ok(outcome) if outcome.is_conflicts() => {
-                let message = format!(
-                    "Library sync with {device_id} has {} conflict(s); resolve them in settings",
-                    outcome.conflicts.len()
-                );
-                tracing::warn!("{message}");
-                events.publish(ServerEvent::Message {
-                    message,
-                    level: MessageLevel::Error,
-                });
+                let error = DeviceError::SyncConflicts {
+                    device_id: device_id.clone(),
+                    conflicts: outcome.conflicts.len(),
+                };
+                let message = error.to_string();
+                tracing::error!("{message}");
+                events.publish(ServerEvent::Error { message });
             }
             Ok(outcome) => {
                 tracing::info!("ADB device {device_id} library sync: {}", outcome.message);
             }
             Err(e) => {
-                tracing::error!("ADB device {device_id} sync failed: {e}");
+                let message = format!("ADB device {device_id} sync failed: {e}");
+                tracing::error!("{message}");
+                events.publish(ServerEvent::Error { message });
             }
         }
     });

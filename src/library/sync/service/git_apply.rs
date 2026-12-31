@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     infra::{FileService, now_ms},
-    library::sync::{error::LibrarySyncError, git, state},
+    library::sync::{error::LibrarySyncError, git, plan::build_peer_manifest_after_actions, state},
 };
 
 impl LibrarySyncService {
@@ -60,21 +60,22 @@ impl LibrarySyncService {
         let repo_music = git::repo_dir().join("music");
         apply_remote_writes(prepared, &local_tracks, |entry, track| {
             let repo_music = repo_music.clone();
+            let old_paths: Vec<PathBuf> = [
+                Some(&prepared.remote_manifest),
+                prepared.base_manifest.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+            .filter_map(|m| m.entries.get(&entry.key))
+            .filter(|old| old.rel_path != entry.rel_path)
+            .map(|old| repo_music.join(&old.rel_path))
+            .collect();
             async move {
-                let old_manifests = [
-                    Some(&prepared.remote_manifest),
-                    prepared.base_manifest.as_ref(),
-                ];
-                for manifest in old_manifests {
-                    if let Some(old) = manifest.and_then(|m| m.entries.get(&entry.key))
-                        && old.rel_path != entry.rel_path
-                    {
-                        let old_path = repo_music.join(&old.rel_path);
-                        let _ = FileService::remove_file_if_exists(&old_path).await;
-                    }
-                }
                 let target = repo_music.join(&entry.rel_path);
                 FileService::copy_atomic(&track.path, &target).await?;
+                for old_path in old_paths {
+                    FileService::remove_file_if_exists(&old_path).await?;
+                }
                 Ok(())
             }
         })
@@ -83,10 +84,11 @@ impl LibrarySyncService {
         apply_remote_deletes(prepared, |rel| {
             let path = repo_music.join(&rel);
             async move {
-                let _ = FileService::remove_file_if_exists(&path).await;
+                FileService::remove_file_if_exists(&path).await?;
+                Ok(())
             }
         })
-        .await;
+        .await?;
 
         let devices_dir = git::repo_dir().join(".vortex").join("devices");
         tokio::fs::create_dir_all(&devices_dir).await?;
@@ -111,8 +113,14 @@ impl LibrarySyncService {
         )
         .await?;
 
-        // Base for the next git three-way merge is the set of peer manifests we just read.
-        save_peer_base(prepared, prepared.remote_manifest.clone(), now)?;
+        let new_remote_manifest = build_peer_manifest_after_actions(
+            &prepared.remote_manifest,
+            &prepared.plan.to_remote_write,
+            &prepared.plan.to_remote_delete,
+            prepared.merged_clock.clone(),
+            now,
+        );
+        save_peer_base(prepared, new_remote_manifest, now)?;
 
         Ok(())
     }

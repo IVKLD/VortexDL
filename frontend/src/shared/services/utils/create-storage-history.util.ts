@@ -4,7 +4,12 @@ export const createStorageHistory = (key: string, maxItems = 10): StorageHistory
     load(): string[] {
         try {
             const stored = localStorage.getItem(key);
-            return stored ? JSON.parse(stored) : [];
+            if (!stored) return [];
+
+            const parsed: unknown = JSON.parse(stored);
+            if (!Array.isArray(parsed)) return [];
+
+            return parsed.filter((item): item is string => typeof item === 'string').slice(0, maxItems);
         } catch {
             return [];
         }

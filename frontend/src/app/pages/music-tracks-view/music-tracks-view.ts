@@ -2,11 +2,11 @@ import {Component, computed, inject} from '@angular/core';
 import { AudioFormat } from '@shared/models/audio-format.enum';
 import { MusicTrack } from '@shared/models/music-track.type';
 import {MusicCard} from '@shared/components/music-card/music-card';
-import {MusicLibraryState} from '@app/services/music-library.state';
-import {MusicDetailModalService} from '@app/services/music-detail-modal.service';
-import {PlayerService} from '@app/services/player.service';
-import {TrackActionsService} from '@app/services/track-actions.service';
-import {TrackRestrictionService} from '@app/services/track-restriction.service';
+import {MusicLibraryState} from '@app/services/library/music-library.state';
+import {MusicDetailModalService} from '@app/services/library/music-detail-modal.service';
+import {PlayerService} from '@app/services/player/player.service';
+import {TrackActionsService} from '@app/services/library/track-actions.service';
+import {TrackRestrictionService} from '@app/services/restrictions/track-restriction.service';
 import {trackRestrictionTooltip} from '@shared/utils/track-restriction-tooltip.util';
 import {isSameTrackId} from '@shared/utils/is-same-track-id.util';
 import {
