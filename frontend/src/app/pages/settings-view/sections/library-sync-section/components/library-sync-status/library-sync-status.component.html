@@ -1,0 +1,96 @@
+<section class="status-card">
+    <header class="status-header">
+        <h3><mat-icon>monitor_heart</mat-icon> Sync Status</h3>
+        <button (click)="state.refreshStatus()" [disabled]="state.isLoadingStatus()" mat-icon-button type="button" title="Refresh sync status">
+            <mat-icon [class.rotating]="state.isLoadingStatus()">refresh</mat-icon>
+        </button>
+    </header>
+
+    @if (state.status(); as status) {
+        <div class="summary-grid">
+            <div class="summary-item">
+                <span>Device</span>
+                <strong>{{ status.deviceName || 'Unnamed device' }}</strong>
+                <small class="truncate">{{ status.deviceId }}</small>
+            </div>
+            <div class="summary-item">
+                <span>Local tracks</span>
+                <strong>{{ status.localTracks }}</strong>
+            </div>
+            <div class="summary-item">
+                <span>Git repository</span>
+                <strong>{{ status.git?.repoInitialized ? 'Initialized' : 'Not initialized' }}</strong>
+                <small>{{ status.git?.branch }}</small>
+            </div>
+            <div class="summary-item">
+                <span>Git remote</span>
+                <strong class="truncate" [title]="status.git?.remoteUrl ?? ''">{{ status.git?.remoteUrl || 'Not configured' }}</strong>
+            </div>
+        </div>
+
+        @if ((status.invalidTracks ?? 0) > 0) {
+            <div class="warning">
+                <mat-icon>warning</mat-icon>
+                <span>{{ status.invalidTracks }} track(s) without source ID are not synced</span>
+            </div>
+        }
+
+        @if (status.git?.enabled && !status.git?.lfsAvailable) {
+            <div class="warning">
+                <mat-icon>warning</mat-icon>
+                <span>git-lfs is not installed on this machine</span>
+            </div>
+        }
+
+        <div class="peers">
+            <h4>Peers</h4>
+            @if (!status.peers?.length) {
+                <p class="empty-peers">No peers known yet.</p>
+            } @else {
+                <div class="peer-table-wrapper">
+                    <table class="peer-table">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Kind</th>
+                                <th>Tracks</th>
+                                <th>Relation</th>
+                                <th>Last synced</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (peer of status.peers ?? []; track peer.deviceId) {
+                                <tr>
+                                    <td>
+                                        <span class="truncate" [title]="peer.name">{{ peer.name || peer.deviceId }}</span>
+                                    </td>
+                                    <td>{{ peer.kind }}</td>
+                                    <td>{{ peer.tracks }}</td>
+                                    <td>
+                                        <span [class]="'relation-badge relation-' + peer.relation">
+                                            {{ relationLabel(peer.relation) }}
+                                        </span>
+                                    </td>
+                                    <td>{{ peer.lastSyncedAt > 0 ? (peer.lastSyncedAt | date: 'medium') : 'Never' }}</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    } @else {
+        @if (state.isLoadingStatus()) {
+            <div class="status-placeholder">Loading sync status…</div>
+        } @else {
+            @if (state.statusError()) {
+                <div class="warning error">
+                    <mat-icon>error_outline</mat-icon>
+                    <span>{{ state.statusError() }}</span>
+                </div>
+            } @else {
+                <div class="status-placeholder">No status available.</div>
+            }
+        }
+    }
+</section>

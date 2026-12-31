@@ -25,11 +25,13 @@ export class TrackActionsService {
   private setPending(id: number, pending: boolean): void {
     this._pending.update((current) => {
       const next = new Set(current);
+
       if (pending) {
         next.add(id);
       } else {
         next.delete(id);
       }
+
       return next;
     });
   }
@@ -43,6 +45,7 @@ export class TrackActionsService {
       this._notification.info(`"${track.artist} – ${track.title}" is already in library`);
       return;
     }
+
     if (!track.permalinkUrl) {
       this._notification.error("Cannot save to library: missing track URL");
       return;
@@ -64,6 +67,7 @@ export class TrackActionsService {
   public sendToPlayer(track: PlayableTrack): void {
     const isLocal = this._tracksState.isTrackLocal(track.id);
     const url = track.permalinkUrl ?? track.sourceUrl;
+
     if (!isLocal && !url) {
       this._notification.error("Cannot send to player: missing track URL");
       return;
@@ -124,9 +128,11 @@ export class TrackActionsService {
       next: () => {
         this._tracksState.removeTracks(ids);
         const currentId = this._player.currentTrack()?.id;
+
         if (currentId && ids.includes(currentId)) {
           this._player.next();
         }
+
         this._player.removeFromQueue(ids);
       },
     });

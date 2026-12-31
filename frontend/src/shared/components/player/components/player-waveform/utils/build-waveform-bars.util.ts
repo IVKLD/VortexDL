@@ -23,6 +23,7 @@ export function buildWaveformBars(
 
         for (let j = start; j < end && j < samples.length; j++) {
             const value = samples[j] ?? 0;
+
             if (value > max) {
                 max = value;
             }

@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { NotificationType } from '@app/services/models/notification-type.enum';
 import { SettingsTestingService } from './settings.service';
 import {
-    clone, initSettingsFlow, installFakeWebSocket, makeSettings, settle,
+    initSettingsFlow, installFakeWebSocket, makeSettings, settle,
 } from './settings.flow.harness';
 
 describe('Settings flow (state <-> HTTP <-> API contract)', () => {
@@ -139,7 +139,7 @@ describe('Settings flow (state <-> HTTP <-> API contract)', () => {
         const softReload = settingsState.loadSettings();
         await settle();
         http.expectOne(r => r.method === 'GET' && r.url === '/api/settings').flush(
-            clone({ ...makeSettings(), downloads: { ...makeSettings().downloads, maxConcurrent: 99 } }),
+            structuredClone({ ...makeSettings(), downloads: { ...makeSettings().downloads, maxConcurrent: 99 } }),
         );
         await softReload;
         await settle();
@@ -148,7 +148,7 @@ describe('Settings flow (state <-> HTTP <-> API contract)', () => {
         const forcedReload = settingsState.loadSettings(true);
         await settle();
         http.expectOne(r => r.method === 'GET' && r.url === '/api/settings').flush(
-            clone({ ...makeSettings(), downloads: { ...makeSettings().downloads, maxConcurrent: 77 } }),
+            structuredClone({ ...makeSettings(), downloads: { ...makeSettings().downloads, maxConcurrent: 77 } }),
         );
         await forcedReload;
         await settle();

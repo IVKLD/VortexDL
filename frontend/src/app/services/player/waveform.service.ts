@@ -1,5 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { BACKGROUND_REQUEST } from '@shared/interceptors/background-request';
 import { map, Observable, of, tap } from 'rxjs';
 import { WaveformRdo } from './models/waveform-rdo.type';
 
@@ -14,20 +15,25 @@ export class PlayerWaveformService {
 
         if (this.cache.size >= this.maxCacheSize) {
             const oldest = this.cache.keys().next().value;
+
             if (oldest !== undefined) {
                 this.cache.delete(oldest);
             }
         }
+
         this.cache.set(trackId, samples);
     }
 
     public get(trackId: number): Observable<number[]> {
         const cached = this.cache.get(trackId);
+
         if (cached) {
             return of(cached);
         }
 
-        return this._http.get<WaveformRdo>(`/stream/${trackId}/waveform`).pipe(
+        const context = new HttpContext().set(BACKGROUND_REQUEST, true);
+
+        return this._http.get<WaveformRdo>(`/stream/${trackId}/waveform`, { context }).pipe(
             map((response) => response.samples ?? []),
             tap((samples) => this.store(trackId, samples)),
         );

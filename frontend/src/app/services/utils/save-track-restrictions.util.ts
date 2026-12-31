@@ -4,9 +4,11 @@ import { TRACK_RESTRICTIONS_STORAGE_KEY } from '@app/services/utils/track-restri
 export function saveTrackRestrictions(restrictions: ReadonlyMap<number, TrackRestriction>): void {
     try {
         const record: Record<number, TrackRestriction> = {};
+
         for (const [id, restriction] of restrictions) {
             record[id] = restriction;
         }
+
         localStorage.setItem(TRACK_RESTRICTIONS_STORAGE_KEY, JSON.stringify(record));
     } catch {
         // Ignore localStorage errors

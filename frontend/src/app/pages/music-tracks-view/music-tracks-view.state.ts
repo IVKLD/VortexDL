@@ -8,7 +8,6 @@ import { MusicSortOption } from '@app/pages/music-tracks-view/models/music-sort-
 import { TrackSearch } from './track-search.service';
 import { TrackSelection } from './track-selection.service';
 
-
 @Injectable({ providedIn: 'root' })
 export class MusicTracksViewState {
     private readonly _api = inject(MusicTracksService);

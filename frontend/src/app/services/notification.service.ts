@@ -36,17 +36,21 @@ export class NotificationService {
 
             if (duration > 0) {
                 this._durations.set(existing.id, duration);
+
                 if (!existing.expanded) {
                     this.scheduleDismiss(existing.id, duration);
                 }
             }
+
             return;
         }
 
         // Limit concurrent notifications
         const activeNotifications = this._notifications().filter(n => !n.dismissing);
+
         if (activeNotifications.length >= this.MAX_NOTIFICATIONS) {
             const oldest = activeNotifications[0];
+
             if (oldest) {
                 this.dismiss(oldest.id);
             }
@@ -73,6 +77,7 @@ export class NotificationService {
 
     private clearDismissTimeout(id: string) {
         const timeout = this._timeouts.get(id);
+
         if (timeout) {
             clearTimeout(timeout);
             this._timeouts.delete(id);
@@ -94,9 +99,11 @@ export class NotificationService {
     /** Errors expand/collapse in place; other notifications are dismissed. */
     public activate(id: string) {
         const target = this._notifications().find(n => n.id === id);
+
         if (!target || target.dismissing) {
             return;
         }
+
         if (target.type !== NotificationType.Error) {
             this.dismiss(id);
             return;
@@ -106,10 +113,12 @@ export class NotificationService {
         this._notifications.update(prev =>
             prev.map(n => n.id === id ? { ...n, expanded } : n)
         );
+
         if (expanded) {
             this.clearDismissTimeout(id);
         } else {
             const duration = this._durations.get(id);
+
             if (duration && duration > 0) {
                 this.scheduleDismiss(id, duration);
             }

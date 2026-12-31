@@ -7,7 +7,6 @@ import { UserSettingsRdo } from '@app/pages/settings-view/models/user-settings-r
 import { UserSettingsDto } from '@app/pages/settings-view/models/user-settings-dto.type';
 import { ProxyTestResultRdo } from '@app/pages/settings-view/models/proxy-test-result-rdo.type';
 import { withNotification } from '@shared/utils/with-notification.util';
-import { StorageInfo } from '@app/pages/settings-view/models/storage-info.type';
 import { SyncAction } from '@app/pages/settings-view/models/sync-action.enum';
 import { SyncProviderPayload } from '@app/pages/settings-view/models/sync-provider-payload.type';
 
@@ -25,23 +24,6 @@ export class SettingsService {
             withNotification(this._notification, null, 'Failed to update settings')
         );
     }
-
-    public getAdbDevices() {
-        return this._http.get<string[]>('/devices');
-    }
-
-    public getDeviceStorages(deviceId: string) {
-        return this._http.get<StorageInfo[]>(`/devices/${deviceId}/storage`);
-    }
-
-
-    public pullFromDevice(deviceId: string, mirror: boolean) {
-        return this._http.post<{ pulled: number; deleted: number; failed: number }>(
-            `/devices/${deviceId}/pull`,
-            { mirror }
-        );
-    }
-
 
     public syncBackup(action: SyncAction, provider: SyncProviderPayload) {
         const actionLabel = action === SyncAction.Export ? 'exported' : 'imported';

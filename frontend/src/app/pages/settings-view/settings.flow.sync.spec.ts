@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { NotificationType } from '@app/services/models/notification-type.enum';
 import { SyncProviderType } from '@app/pages/settings-view/models/sync-provider-type.enum';
-import { clone, initSettingsFlow, makeSettings, settle } from './settings.flow.harness';
+import { initSettingsFlow, makeSettings, settle } from './settings.flow.harness';
 
 describe('Settings flow: import/export sync provider contract', () => {
     afterEach(() => {
@@ -53,7 +53,7 @@ describe('Settings flow: import/export sync provider contract', () => {
         });
         syncReq.flush({});
         await settle();
-        http.expectOne(r => r.method === 'GET' && r.url === '/api/settings').flush(clone(imported));
+        http.expectOne(r => r.method === 'GET' && r.url === '/api/settings').flush(structuredClone(imported));
         await importPromise;
         await settle();
 
@@ -142,7 +142,7 @@ describe('Settings flow: import/export sync provider contract', () => {
         });
         okReq.flush({});
         await settle();
-        http.expectOne(r => r.method === 'GET' && r.url === '/api/settings').flush(clone(makeSettings()));
+        http.expectOne(r => r.method === 'GET' && r.url === '/api/settings').flush(structuredClone(makeSettings()));
         await okImport;
         await settle();
         expect(syncState.isImporting()).toBe(false);

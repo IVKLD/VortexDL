@@ -60,35 +60,52 @@ export class SearchViewState {
     public readonly results = computed(() => {
         const { duration, sort } = this.config();
         return this._filter.apply(this.rawTracks(), duration, sort);
-    });;    private requestTracks(query: string, offset: number): Observable<SearchRdo> {
+    });
+
+    private requestTracks(query: string, offset: number): Observable<SearchRdo> {
         const limit = this._settingsState.settingsModel().system?.limitPerPage ?? 20;
         const { provider, duration } = this.config();
         const dur = provider === SearchProvider.YouTube ? duration : undefined;
         return this._api.searchTracks(query, limit, offset, provider, dur);
-    };    private requestPlaylists(query: string, offset: number): Observable<PlaylistSearchRdo> {
+    }
+
+    private requestPlaylists(query: string, offset: number): Observable<PlaylistSearchRdo> {
         const limit = this._settingsState.settingsModel().system?.limitPerPage ?? 20;
         return this._api.searchPlaylists(query, limit, offset);
-    };    private refetchIfSearched(): void {
+    }
+
+    private refetchIfSearched(): void {
         if (this.hasSearched() && this._submittedQuery && !this.selectedPlaylist()) {
             this.search(this._submittedQuery);
         }
-    };    public setKind(kind: SearchContentKind) {
+    }
+
+    public setKind(kind: SearchContentKind) {
         if (this.config().kind === kind) return;
         this.config.update((c) => ({ ...c, kind }));
         this.refetchIfSearched();
-    };    public setProvider(provider: SearchProvider) {
+    }
+
+    public setProvider(provider: SearchProvider) {
         if (this.config().provider === provider) return;
         this.config.update((c) => ({ ...c, provider }));
         this.refetchIfSearched();
-    };    public setDuration(duration: SearchDurationFilter) {
+    }
+
+    public setDuration(duration: SearchDurationFilter) {
         if (this.config().duration === duration) return;
         this.config.update((c) => ({ ...c, duration }));
+
         if (this.config().provider === SearchProvider.YouTube && this.hasSearched() && this._submittedQuery) {
             this.search(this._submittedQuery);
         }
-    };    public setSortOption(sort: SearchSortOption) {
+    }
+
+    public setSortOption(sort: SearchSortOption) {
         this.config.update((c) => ({ ...c, sort }));
-    };    public clear() {
+    }
+
+    public clear() {
         this._searchRequestId++;
         this._playlistRequestId++;
         this._submittedQuery = '';
@@ -105,10 +122,12 @@ export class SearchViewState {
 
     public search(query: string) {
         const trimmed = query.trim();
+
         if (!trimmed) {
             this.clear();
             return;
         }
+
         const searchId = ++this._searchRequestId;
         this._playlistRequestId++;
         this._submittedQuery = trimmed;
@@ -120,6 +139,7 @@ export class SearchViewState {
         this._history.add(trimmed);
 
         const playlistUrl = playlistUrlFromInput(trimmed);
+
         if (playlistUrl) {
             this.rawTracks.set([]);
             this.playlists.set([]);
@@ -174,6 +194,7 @@ export class SearchViewState {
                 this.config().provider !== SearchProvider.SoundCloud) {
                 return;
             }
+
             this.requestPlaylists(q, this.playlists().length).subscribe({
                 next: (res) => {
                     if (searchId !== this._searchRequestId) return;

@@ -1,5 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { SettingsService } from '../../settings.service';
+import { AdbService } from './adb.service';
 import { WebSocketService } from '@app/services/websocket.service';
 import { finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,7 +9,7 @@ import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form
 
 @Injectable()
 export class AdbState {
-    private readonly _api = inject(SettingsService);
+    private readonly _api = inject(AdbService);
     private readonly _ws = inject(WebSocketService);
 
     public readonly connectedDevices = signal<string[]>([]);

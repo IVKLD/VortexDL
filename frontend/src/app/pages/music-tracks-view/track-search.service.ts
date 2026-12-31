@@ -19,6 +19,7 @@ export class TrackSearch {
 
     private getFuse(tracks: MusicTrack[]): Fuse<MusicTrack> {
         let fuse = this._fuseCache.get(tracks);
+
         if (!fuse) {
             fuse = new Fuse(tracks, {
                 keys: [
@@ -31,11 +32,13 @@ export class TrackSearch {
             });
             this._fuseCache.set(tracks, fuse);
         }
+
         return fuse;
     }
 
     public filter(tracks: MusicTrack[]): MusicTrack[] {
         const q = this.query().trim();
+
         if (!q) {
             return tracks;
         }

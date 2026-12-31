@@ -98,6 +98,7 @@ export class ProxyCheckerDialogComponent {
         textarea.style.opacity = '0';
         document.body.appendChild(textarea);
         textarea.select();
+
         try {
             return document.execCommand('copy');
         } catch {
@@ -113,6 +114,7 @@ export class ProxyCheckerDialogComponent {
 
     protected testAll(): void {
         const proxies = this.parsedProxies();
+
         if (proxies.length > 0) {
             this._startTest$.next(proxies);
         }
@@ -128,6 +130,7 @@ export class ProxyCheckerDialogComponent {
         };
 
         const clipboard = navigator.clipboard;
+
         if (clipboard && typeof clipboard.writeText === 'function') {
             clipboard.writeText(text).then(markCopied, () => {
                 if (this._fallbackCopy(text)) markCopied();

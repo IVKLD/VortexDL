@@ -11,6 +11,7 @@ export const withNotification = <T>(
         tap(() => {
             if (!successMsg) return;
             const msg = typeof successMsg === 'function' ? successMsg() : successMsg;
+
             if (msg) {
                 notification.success(msg);
             }

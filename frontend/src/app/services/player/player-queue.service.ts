@@ -23,6 +23,7 @@ export class PlayerQueueService {
 
     public setQueue(tracks: PlayableTrack[], currentTrack: PlayableTrack | null): void {
         this._queue.set(this.restrictions.filterPlayable(tracks));
+
         if (this._shuffle()) {
             this.generateShuffleQueue(currentTrack);
         }
@@ -30,6 +31,7 @@ export class PlayerQueueService {
 
     public removeFromQueue(ids: number[]): void {
         this._queue.update(q => q.filter(t => !ids.includes(t.id)));
+
         if (this._shuffle()) {
             this.shuffleQueue = this.shuffleQueue.filter(t => !ids.includes(t.id));
         }
@@ -39,17 +41,20 @@ export class PlayerQueueService {
         const newVal = !this._shuffle();
         this._shuffle.set(newVal);
         localStorage.setItem('player_shuffle', newVal.toString());
+
         if (newVal) {
             this.generateShuffleQueue(currentTrack);
         } else {
             this.shuffleQueue = [];
             this.shuffleIndex = -1;
         }
+
         return newVal;
     }
 
     public generateShuffleQueue(current: PlayableTrack | null): void {
         const q = shuffleArray(this.restrictions.filterPlayable(this._queue()));
+
         if (q.length === 0) {
             this.shuffleQueue = [];
             this.shuffleIndex = -1;
@@ -58,11 +63,13 @@ export class PlayerQueueService {
 
         if (current) {
             const idx = q.findIndex(t => t.id === current.id);
+
             if (idx !== -1) {
                 q.splice(idx, 1);
                 q.unshift(current);
             }
         }
+
         this.shuffleQueue = q;
         this.shuffleIndex = current ? 0 : -1;
     }
@@ -70,6 +77,7 @@ export class PlayerQueueService {
     public onTrackSelected(track: PlayableTrack): void {
         if (this._shuffle()) {
             const idx = this.shuffleQueue.findIndex(t => t.id === track.id);
+
             if (idx !== -1) {
                 this.shuffleIndex = idx;
             } else {
@@ -86,23 +94,29 @@ export class PlayerQueueService {
             if (this.shuffleQueue.length === 0) {
                 this.generateShuffleQueue(currentTrack);
             }
+
             const length = this.shuffleQueue.length;
+
             for (let step = 1; step <= length; step++) {
                 const idx = (this.shuffleIndex + step + length) % length;
                 const candidate = this.shuffleQueue[idx];
+
                 if (candidate && !this.restrictions.isRestricted(candidate)) {
                     this.shuffleIndex = idx;
                     return candidate;
                 }
             }
+
             return null;
         }
 
         const currentIndex = q.findIndex(t => t.id === currentTrack.id);
+
         for (let step = 1; step <= q.length; step++) {
             const candidate = q[(currentIndex + step + q.length) % q.length];
             if (candidate && !this.restrictions.isRestricted(candidate)) return candidate;
         }
+
         return null;
     }
 
@@ -114,23 +128,29 @@ export class PlayerQueueService {
             if (this.shuffleQueue.length === 0) {
                 this.generateShuffleQueue(currentTrack);
             }
+
             const length = this.shuffleQueue.length;
+
             for (let step = 1; step <= length; step++) {
                 const idx = (this.shuffleIndex - step + 2 * length) % length;
                 const candidate = this.shuffleQueue[idx];
+
                 if (candidate && !this.restrictions.isRestricted(candidate)) {
                     this.shuffleIndex = idx;
                     return candidate;
                 }
             }
+
             return null;
         }
 
         const currentIndex = q.findIndex(t => t.id === currentTrack.id);
+
         for (let step = 1; step <= q.length; step++) {
             const candidate = q[(currentIndex - step + 2 * q.length) % q.length];
             if (candidate && !this.restrictions.isRestricted(candidate)) return candidate;
         }
+
         return null;
     }
 }

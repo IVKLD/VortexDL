@@ -7,6 +7,11 @@ import {
     inputsBeforeUsageRule,
     sortClassMembersRule,
 } from "./eslint.local-rules.mjs";
+import {
+    classMemberSpacingRule,
+    entitySpacingRule,
+    htmlLayoutRule,
+} from "./eslint.spacing-rules.mjs";
 
 const MAX_LINES = 250;
 const MAX_LINES_OPTIONS = {
@@ -20,6 +25,9 @@ const localPlugin = {
         "ban-deep-selectors": banDeepSelectorsRule,
         "sort-class-members": sortClassMembersRule,
         "inputs-before-usage": inputsBeforeUsageRule,
+        "entity-spacing": entitySpacingRule,
+        "class-member-spacing": classMemberSpacingRule,
+        "html-layout": htmlLayoutRule,
     },
 };
 
@@ -45,6 +53,24 @@ const scssProcessor = {
                 line: MAX_LINES + 1,
                 column: 1,
             });
+        }
+
+        let blankRun = 0;
+        for (let i = 0; i < lineCount; i += 1) {
+            if (lines[i].trim() === "") {
+                blankRun += 1;
+                if (blankRun > 1) {
+                    errors.push({
+                        ruleId: "no-multiple-empty-lines",
+                        severity: 2,
+                        message: "More than 1 blank line not allowed.",
+                        line: i + 1,
+                        column: 1,
+                    });
+                }
+            } else {
+                blankRun = 0;
+            }
         }
 
         const forbidden = FORBIDDEN_DEEP.map(pattern => ({
@@ -82,6 +108,16 @@ export default tseslint.config(
         processor: angular.processInlineTemplates,
         rules: {
             "max-lines": ["error", MAX_LINES_OPTIONS],
+            "no-multiple-empty-lines": ["error", { max: 1, maxEOF: 1, maxBOF: 0 }],
+            "max-statements-per-line": ["error", { max: 1 }],
+            "padding-line-between-statements": ["error",
+                { blankLine: "always", prev: "import", next: "*" },
+                { blankLine: "any", prev: "import", next: "import" },
+                { blankLine: "always", prev: "multiline-block-like", next: "*" },
+                { blankLine: "always", prev: "*", next: "multiline-block-like" },
+            ],
+            "local/entity-spacing": "error",
+            "local/class-member-spacing": "error",
             "@angular-eslint/directive-selector": [
                 "error",
                 { type: "attribute", prefix: "app", style: "camelCase" },
@@ -112,12 +148,15 @@ export default tseslint.config(
     },
     {
         files: ["**/*.html"],
+        plugins: { local: localPlugin },
         extends: [
             ...angular.configs.templateRecommended,
             ...angular.configs.templateAccessibility,
         ],
         rules: {
             "max-lines": ["error", MAX_LINES_OPTIONS],
+            "no-multiple-empty-lines": ["error", { max: 1, maxEOF: 1, maxBOF: 0 }],
+            "local/html-layout": "error",
             "@angular-eslint/template/prefer-self-closing-tags": "error",
             "@angular-eslint/template/label-has-associated-control": ["error", {
                 controlComponents: [

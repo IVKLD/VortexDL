@@ -77,9 +77,11 @@ export class Header {
 
     private updateHeader() {
         let route = this._route.root;
+
         while (route.firstChild) {
             route = route.firstChild;
         }
+
         const data = route.snapshot.data;
         this.headerService.config.set(data['header']);
         this.headerService.searchBind.set(data['headerSearch'] || null);
@@ -88,6 +90,7 @@ export class Header {
 
     protected onSearchKeydown(event: KeyboardEvent) {
         const bind = this.headerService.searchBind();
+
         if (event.key === 'Enter' && bind && bind.onSubmit) {
             bind.onSubmit(bind.formField().value().trim());
         }
@@ -100,6 +103,7 @@ export class Header {
         this._settingsService.getSettings().subscribe({
             next: (settings) => {
                 const profileUrl = settings.soundcloud.profileUrl?.trim() || '';
+
                 if (!profileUrl) {
                     this._notification.error('Please configure SoundCloud URL in settings first');
                     this._localSyncing.set(false);
@@ -128,5 +132,4 @@ export class Header {
         });
     }
 }
-
 

@@ -1,11 +1,5 @@
 import {
-  Component,
-  DestroyRef,
-  effect,
-  inject,
-  input,
-  output,
-  signal,
+  Component, DestroyRef, effect, inject, input, output, signal,
 } from "@angular/core";
 import { MatIcon } from "@angular/material/icon";
 import { MatIconButton } from "@angular/material/button";
@@ -19,7 +13,7 @@ import { FieldTree, FormField } from "@angular/forms/signals";
 import { SettingsState } from "@app/pages/settings-view/settings.state";
 import { AdbDeviceSettings } from '@app/pages/settings-view/models/adb-device-settings.type';
 import { StorageInfo } from '@app/pages/settings-view/models/storage-info.type';
-import { SettingsService } from "@app/pages/settings-view/settings.service";
+import { AdbService } from "@app/pages/settings-view/sections/adb-section/adb.service";
 import { NotificationService } from "@app/services/notification.service";
 import { DownloadTrackingService } from '@app/services/download-tracking.service';
 import { OperationProgress } from '@app/services/models/operation-progress.type';
@@ -59,7 +53,7 @@ export class AdbDeviceListComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly _settingsState = inject(SettingsState);
 
-  private readonly settingsService = inject(SettingsService);
+  private readonly adbService = inject(AdbService);
   private readonly librarySyncService = inject(LibrarySyncService);
   private readonly notification = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
@@ -97,16 +91,18 @@ export class AdbDeviceListComponent {
   private toggleSyncing(deviceId: string, isSyncing: boolean) {
     this.syncingDevices.update((set) => {
       const next = new Set(set);
+
       if (isSyncing) {
         next.add(deviceId);
       } else {
         next.delete(deviceId);
       }
+
       return next;
     });
   }
 
-private refreshTracks(): void {
+  private refreshTracks(): void {
     this.tracksState
       .refresh()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -120,12 +116,14 @@ private refreshTracks(): void {
     }
 
     let obs = this._storagesCache.get(deviceId);
+
     if (!obs) {
-      obs = this.settingsService
+      obs = this.adbService
         .getDeviceStorages(deviceId)
         .pipe(shareReplay(1));
       this._storagesCache.set(deviceId, obs);
     }
+
     return obs;
   }
 
@@ -148,7 +146,6 @@ private refreshTracks(): void {
     return pullOp ?? syncOp;
   }
 
-
   protected async syncDevice(deviceId: string) {
     if (this.isSyncing(deviceId)) {
       return;
@@ -167,9 +164,11 @@ private refreshTracks(): void {
           plan.conflicts,
           plan.peerName || deviceId,
         );
+
         if (!chosen) {
           return;
         }
+
         resolutions = chosen;
       }
 
@@ -217,7 +216,7 @@ private refreshTracks(): void {
 
     this.toggleSyncing(deviceId, true);
 
-    this.settingsService
+    this.adbService
       .pullFromDevice(deviceId, mirror)
       .pipe(
         finalize(() => this.toggleSyncing(deviceId, false)),
@@ -228,11 +227,13 @@ private refreshTracks(): void {
           const msg = mirror
             ? `Mirrored from ${deviceId}: ${res.pulled} imported, ${res.deleted} deleted`
             : `Imported ${res.pulled} tracks from ${deviceId}`;
+
           if (res.failed > 0) {
             this.notification.error(`${msg} (${res.failed} failed)`);
           } else {
             this.notification.success(msg);
           }
+
           this.refreshTracks();
         },
         error: (err) => {

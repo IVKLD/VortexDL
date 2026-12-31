@@ -10,6 +10,7 @@ const KNOWN_HOST_PREFIX = /^(?:(?:www|m)\.)?(?:soundcloud\.com|on\.soundcloud\.c
  */
 export function playlistUrlFromInput(input: string): string | null {
     let candidate = input.trim();
+
     if (!candidate) {
         return null;
     }
@@ -18,10 +19,12 @@ export function playlistUrlFromInput(input: string): string | null {
         if (!KNOWN_HOST_PREFIX.test(candidate)) {
             return null;
         }
+
         candidate = `https://${candidate}`;
     }
 
     const url = parseHttpUrl(candidate);
+
     if (!url) {
         return null;
     }

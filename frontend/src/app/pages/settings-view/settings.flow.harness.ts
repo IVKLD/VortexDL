@@ -11,8 +11,6 @@ import { NetworkState } from './sections/network-section/network.state';
 import { SyncState } from './sections/sync-section/sync.state';
 import { SettingsState } from './settings.state';
 
-export const clone = <T>(v: T): T => structuredClone(v);
-
 export const makeSettings = (patch: Partial<SettingsFormModel> = {}): SettingsFormModel => ({
     soundcloud: { profileUrl: 'https://soundcloud.com/initial-artist', syncInterval: 60, autoSync: true, cachedClientId: 'qa-cid' },
     downloads: { outputPath: '/music', maxConcurrent: 3, namingTemplate: '{artist} - {title}' },
@@ -50,6 +48,7 @@ interface FakeWs {
 
 export const installFakeWebSocket = () => {
     const instances: FakeWs[] = [];
+
     const FakeWebSocket = function (this: unknown, url: string): FakeWs {
         const inst: FakeWs = {
             url,
@@ -68,6 +67,7 @@ export const installFakeWebSocket = () => {
         instances.push(inst);
         return inst;
     };
+
     vi.stubGlobal('WebSocket', FakeWebSocket);
     return instances;
 };
@@ -99,7 +99,7 @@ export async function initSettingsFlow(body: SettingsFormModel = makeSettings())
     expect(settingsState.loaded()).toBe(false);
     await settle(1);
     const req = http.expectOne(r => r.method === 'GET' && r.url === '/api/settings');
-    req.flush(clone(body));
+    req.flush(structuredClone(body));
     await settle();
     expect(settingsState.loaded()).toBe(true);
     expect(settingsState.saveState()).toBe('saved');

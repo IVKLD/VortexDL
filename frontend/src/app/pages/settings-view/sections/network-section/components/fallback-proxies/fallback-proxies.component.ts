@@ -72,9 +72,11 @@ export class FallbackProxiesComponent {
 
                     this.proxyStatuses.update(prev => {
                         const updated = {...prev};
+
                         for (const p of workingProxies) {
                             updated[p] = {loading: false, valid: true};
                         }
+
                         return updated;
                     });
                     this._settingsState.saveSettings();
@@ -110,6 +112,7 @@ export class FallbackProxiesComponent {
         if (proxies.length === 0) return;
 
         this.isTestingAll.set(true);
+
         for (const proxy of proxies) {
             this.proxyStatuses.update(prev => ({
                 ...prev,
@@ -130,6 +133,7 @@ export class FallbackProxiesComponent {
             },
                 error: (err: HttpErrorResponse | Error) => {
                     const errorDetail = parseErrorMessage(err, 'Verification failed');
+
                     for (const proxy of proxies) {
                         if (this.proxyStatuses()[proxy]?.loading) {
                             this.proxyStatuses.update(prev => ({
@@ -138,6 +142,7 @@ export class FallbackProxiesComponent {
                             }));
                         }
                     }
+
                     this.isTestingAll.set(false);
                 },
                 complete: () => {

@@ -8,6 +8,7 @@ export class SearchFilterService {
     private matchesDuration(durationMs: number | null, filter: SearchDurationFilter): boolean {
         if (durationMs == null) return false;
         const seconds = durationMs / 1000;
+
         switch (filter) {
             case SearchDurationFilter.Short:
                 return seconds < 120;
@@ -45,6 +46,7 @@ export class SearchFilterService {
         if (duration === SearchDurationFilter.Any) {
             return tracks;
         }
+
         return tracks.filter((t) => this.matchesDuration(t.duration, duration));
     }
 
@@ -55,6 +57,7 @@ export class SearchFilterService {
         if (sort === SearchSortOption.Relevance) {
             return tracks;
         }
+
         return [...tracks].sort((a, b) => this.compare(a, b, sort));
     }
 

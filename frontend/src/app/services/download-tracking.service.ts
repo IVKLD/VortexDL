@@ -82,10 +82,12 @@ export class DownloadTrackingService {
 
     private handleOperationProgress(operation: OperationProgress) {
         const existingTimer = this._operationTimers.get(operation.id);
+
         if (existingTimer) {
             clearTimeout(existingTimer);
             this._operationTimers.delete(operation.id);
         }
+
         if (operation.done) {
             this._pendingOperations.delete(operation.id);
             this.applyOperation(operation);
@@ -97,16 +99,19 @@ export class DownloadTrackingService {
             this._operationTimers.set(operation.id, timer);
             return;
         }
+
         this._pendingOperations.set(operation.id, operation);
         this.scheduleOperationFlush();
     }
 
     private scheduleOperationFlush() {
         if (this._operationFrame !== null) return;
+
         if (typeof requestAnimationFrame !== 'function') {
             this.flushPendingOperations();
             return;
         }
+
         this._operationFrame = requestAnimationFrame(() => {
             this._operationFrame = null;
             this.flushPendingOperations();
@@ -119,17 +124,21 @@ export class DownloadTrackingService {
         this._pendingOperations.clear();
         this.activeOperations.update((ops) => {
             let next = ops;
+
             for (const operation of pending) {
                 const index = next.findIndex((o) => o.id === operation.id);
+
                 if (index === -1) {
                     next = [...next, operation];
                     continue;
                 }
+
                 if (!operationsEqual(next[index], operation)) {
                     next = [...next];
                     next[index] = operation;
                 }
             }
+
             return next;
         });
     }
@@ -172,14 +181,17 @@ export class DownloadTrackingService {
     private updateActiveDownloads(item: DownloadItem) {
         this.activeDownloads.update(downloads => {
             const index = downloads.findIndex(d => d.id === item.id);
+
             if (item.status === DownloadStatus.Canceled) {
                 return downloads.filter(d => d.id !== item.id);
             }
+
             if (index !== -1) {
                 const updated = [...downloads];
                 updated[index] = { ...updated[index], ...item };
                 return updated;
             }
+
             return [...downloads, item];
         });
     }
@@ -204,15 +216,19 @@ export class DownloadTrackingService {
 
     public dismissOperation(id: string) {
         const timer = this._operationTimers.get(id);
+
         if (timer) {
             clearTimeout(timer);
             this._operationTimers.delete(id);
         }
+
         this._pendingOperations.delete(id);
+
         if (this._pendingOperations.size === 0 && this._operationFrame !== null) {
             cancelAnimationFrame(this._operationFrame);
             this._operationFrame = null;
         }
+
         this.activeOperations.update((ops) => ops.filter((o) => o.id !== id));
     }
 

@@ -1,6 +1,7 @@
 <header>
     <h2><mat-icon>library_music</mat-icon> Library Sync</h2>
 </header>
+
 <div class="switches">
     <app-settings-switch-card
         title="Enable Library Sync"
@@ -13,6 +14,7 @@
         [control]="form().autoSync"
     />
 </div>
+
 <div class="fields">
     <div class="row">
         <mat-form-field class="grow">
@@ -24,8 +26,10 @@
             }
         </mat-form-field>
     </div>
+
     @let remoteUrl = form().remoteUrl().value().trim();
     @let isHttpRemote = remoteUrl.startsWith('http://') || remoteUrl.startsWith('https://');
+
     @if (isHttpRemote) {
         <div class="row">
             <mat-form-field>
@@ -54,6 +58,7 @@
                 <mat-hint>Password or access token (both are supported)</mat-hint>
             </mat-form-field>
         </div>
+
         @if (remoteUrl.startsWith('http://')) {
             <div class="warning">
                 <mat-icon>warning</mat-icon>
@@ -65,50 +70,50 @@
         }
     } @else {
         @if (remoteUrl.length > 0) {
-        <div class="row">
-            <mat-form-field class="grow">
-                <mat-label><mat-icon>key</mat-icon> SSH Authentication</mat-label>
-                <mat-select [formField]="form().sshAuthMode">
-                    <mat-option value="system">System SSH (ssh-agent / ~/.ssh)</mat-option>
-                    <mat-option value="app">VortexDL key (no passphrase)</mat-option>
-                </mat-select>
-                <mat-hint>The server fingerprint is confirmed once on first connection and remembered.</mat-hint>
-            </mat-form-field>
-        </div>
-
-        @if (form().sshAuthMode().value() === 'app') {
-            <div class="summary-item">
-                <span>VortexDL SSH public key</span>
-                @if (state.keyInfo()?.exists) {
-                    <textarea class="simple-textarea" readonly rows="2" [value]="state.keyInfo()?.publicKey"></textarea>
-                    @if (state.keyInfo()?.fingerprint; as fingerprint) {
-                        <small class="fingerprint">{{ fingerprint }}</small>
-                    }
-                    <div class="actions-row">
-                        <button (click)="state.copyPublicKey()" mat-stroked-button type="button">
-                            <mat-icon>content_copy</mat-icon> Copy
-                        </button>
-                        <button (click)="state.generateSshKey(true)" [disabled]="state.isGeneratingKey()" mat-button type="button">
-                            <mat-icon [class.rotating]="state.isGeneratingKey()">autorenew</mat-icon> Regenerate
-                        </button>
-                    </div>
-                } @else {
-                    <div class="actions-row">
-                        <button (click)="state.generateSshKey(false)" [disabled]="state.isGeneratingKey()" mat-flat-button type="button">
-                            <mat-icon [class.rotating]="state.isGeneratingKey()">key</mat-icon> Generate SSH Key
-                        </button>
-                    </div>
-                }
+            <div class="row">
+                <mat-form-field class="grow">
+                    <mat-label><mat-icon>key</mat-icon> SSH Authentication</mat-label>
+                    <mat-select [formField]="form().sshAuthMode">
+                        <mat-option value="system">System SSH (ssh-agent / ~/.ssh)</mat-option>
+                        <mat-option value="app">VortexDL key (no passphrase)</mat-option>
+                    </mat-select>
+                    <mat-hint>The server fingerprint is confirmed once on first connection and remembered.</mat-hint>
+                </mat-form-field>
             </div>
-            <p class="status-placeholder">
-                Add this public key once to Forgejo (Settings → SSH Keys, or Deploy Keys with write access). It is
-                stored locally with 0600 permissions and has no passphrase.
-            </p>
-        } @else {
-            <p class="status-placeholder">
-                Uses your existing system SSH keys or ssh-agent. If the key has a passphrase, load it into ssh-agent first.
-            </p>
-        }
+
+            @if (form().sshAuthMode().value() === 'app') {
+                <div class="summary-item">
+                    <span>VortexDL SSH public key</span>
+                    @if (state.keyInfo()?.exists) {
+                        <textarea class="simple-textarea" readonly rows="2" [value]="state.keyInfo()?.publicKey"></textarea>
+                        @if (state.keyInfo()?.fingerprint; as fingerprint) {
+                            <small class="fingerprint">{{ fingerprint }}</small>
+                        }
+                        <div class="actions-row">
+                            <button (click)="state.copyPublicKey()" mat-stroked-button type="button">
+                                <mat-icon>content_copy</mat-icon> Copy
+                            </button>
+                            <button (click)="state.generateSshKey(true)" [disabled]="state.isGeneratingKey()" mat-button type="button">
+                                <mat-icon [class.rotating]="state.isGeneratingKey()">autorenew</mat-icon> Regenerate
+                            </button>
+                        </div>
+                    } @else {
+                        <div class="actions-row">
+                            <button (click)="state.generateSshKey(false)" [disabled]="state.isGeneratingKey()" mat-flat-button type="button">
+                                <mat-icon [class.rotating]="state.isGeneratingKey()">key</mat-icon> Generate SSH Key
+                            </button>
+                        </div>
+                    }
+                </div>
+                <p class="status-placeholder">
+                    Add this public key once to Forgejo (Settings → SSH Keys, or Deploy Keys with write access). It is
+                    stored locally with 0600 permissions and has no passphrase.
+                </p>
+            } @else {
+                <p class="status-placeholder">
+                    Uses your existing system SSH keys or ssh-agent. If the key has a passphrase, load it into ssh-agent first.
+                </p>
+            }
         }
     }
 
@@ -159,92 +164,4 @@
 
 <mat-divider />
 
-<section class="status-card">
-    <header class="status-header">
-        <h3><mat-icon>monitor_heart</mat-icon> Sync Status</h3>
-        <button (click)="state.refreshStatus()" [disabled]="state.isLoadingStatus()" mat-icon-button type="button" title="Refresh sync status">
-            <mat-icon [class.rotating]="state.isLoadingStatus()">refresh</mat-icon>
-        </button>
-    </header>
-
-    @if (state.status(); as status) {
-        <div class="summary-grid">
-            <div class="summary-item">
-                <span>Device</span>
-                <strong>{{ status.deviceName || 'Unnamed device' }}</strong>
-                <small class="truncate">{{ status.deviceId }}</small>
-            </div>
-            <div class="summary-item">
-                <span>Local tracks</span>
-                <strong>{{ status.localTracks }}</strong>
-            </div>
-            <div class="summary-item">
-                <span>Git repository</span>
-                <strong>{{ status.git?.repoInitialized ? 'Initialized' : 'Not initialized' }}</strong>
-                <small>{{ status.git?.branch }}</small>
-            </div>
-            <div class="summary-item">
-                <span>Git remote</span>
-                <strong class="truncate" [title]="status.git?.remoteUrl ?? ''">{{ status.git?.remoteUrl || 'Not configured' }}</strong>
-            </div>
-        </div>
-
-        @if ((status.invalidTracks ?? 0) > 0) {
-            <div class="warning">
-                <mat-icon>warning</mat-icon>
-                <span>{{ status.invalidTracks }} track(s) without source ID are not synced</span>
-            </div>
-        }
-        @if (status.git?.enabled && !status.git?.lfsAvailable) {
-            <div class="warning">
-                <mat-icon>warning</mat-icon>
-                <span>git-lfs is not installed on this machine</span>
-            </div>
-        }
-
-        <div class="peers">
-            <h4>Peers</h4>
-            @if (!status.peers?.length) {
-                <p class="empty-peers">No peers known yet.</p>
-            } @else {
-                <div class="peer-table-wrapper">
-                    <table class="peer-table">
-                        <thead>
-                            <tr><th>Name</th><th>Kind</th><th>Tracks</th><th>Relation</th><th>Last synced</th></tr>
-                        </thead>
-                        <tbody>
-                            @for (peer of status.peers ?? []; track peer.deviceId) {
-                                <tr>
-                                    <td>
-                                        <span class="truncate" [title]="peer.name">{{ peer.name || peer.deviceId }}</span>
-                                    </td>
-                                    <td>{{ peer.kind }}</td>
-                                    <td>{{ peer.tracks }}</td>
-                                    <td>
-                                        <span [class]="'relation-badge relation-' + peer.relation">
-                                            {{ relationLabel(peer.relation) }}
-                                        </span>
-                                    </td>
-                                    <td>{{ peer.lastSyncedAt > 0 ? (peer.lastSyncedAt | date: 'medium') : 'Never' }}</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-        </div>
-    } @else {
-        @if (state.isLoadingStatus()) {
-            <div class="status-placeholder">Loading sync status…</div>
-        } @else {
-            @if (state.statusError()) {
-                <div class="warning error">
-                    <mat-icon>error_outline</mat-icon>
-                    <span>{{ state.statusError() }}</span>
-                </div>
-            } @else {
-                <div class="status-placeholder">No status available.</div>
-            }
-        }
-    }
-</section>
+<app-library-sync-status />

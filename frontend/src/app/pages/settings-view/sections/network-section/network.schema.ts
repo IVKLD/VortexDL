@@ -5,9 +5,11 @@ import { isValidProxyUrl } from '@app/pages/settings-view/sections/network-secti
 export const networkSchema = schema<NetworkSettings>((f) => {
     validate(f.proxyUrl, (ctx) => {
         const val = ctx.value();
+
         if (val && !isValidProxyUrl(val)) {
             return { kind: 'pattern', message: 'Invalid proxy URL (e.g. socks5://127.0.0.1:1080)' };
         }
+
         return null;
     });
 });

@@ -43,6 +43,7 @@ const track = (id: number) => ({
     playbackCount: null,
     genre: null,
 });
+
 type Track = ReturnType<typeof track>;
 
 describe('SearchViewState', () => {

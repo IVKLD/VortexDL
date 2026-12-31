@@ -46,6 +46,7 @@ export class LibrarySyncConflictsDialogComponent {
 
     protected setResolution(key: string, event: MatButtonToggleChange): void {
         const value: unknown = event.value;
+
         if (value === 'local' || value === 'remote' || value === 'skip') {
             this.resolutions.update((current) => ({ ...current, [key]: value }));
         }

@@ -7,18 +7,20 @@ export class GlobalErrorHandler implements ErrorHandler {
         const stack = error instanceof Error ? error.stack : undefined;
 
         const chunkErrorRegex = /Loading chunk [\d]+ failed/;
+
         if (chunkErrorRegex.test(message)) {
             console.error('Network error: Failed to load a code chunk. Please check your connection or reload the page.');
         }
 
         console.error('------- RUNTIME ERROR -------');
         console.error('Message:', message);
+
         if (stack) {
             console.error('Stack Trace:', stack);
         }
+
         console.error('Original Error Object:', error);
         console.error('-----------------------------');
     }
 }
-
 

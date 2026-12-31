@@ -201,7 +201,7 @@ pub async fn check_devices(client: &Client, primary: &ServerProcess) {
         .send()
         .await
         .expect("GET devices");
-    assert!(devices_resp.status().is_success());
+    crate::support::check_devices_response(devices_resp).await;
     let pull_missing = client
         .post(primary.url("/api/devices/nonexistent-device/pull"))
         .json(&json!({ "mirror": false }))
@@ -222,15 +222,7 @@ async fn check_no_player_errors(client: &Client, primary: &ServerProcess) {
         .send()
         .await
         .expect("POST devices sync");
-    assert_eq!(sync_resp.status(), StatusCode::CONFLICT);
-    let sync_json: Value = sync_resp.json().await.expect("sync error json");
-    assert_eq!(sync_json["code"], "CONFLICT");
-    assert!(
-        sync_json["error"]
-            .as_str()
-            .is_some_and(|m| m.contains("player") && m.contains("connected")),
-        "unclear sync error: {sync_json}"
-    );
+    crate::support::assert_device_conflict(sync_resp, &["player", "connected"]).await;
 
     let player_resp = client
         .post(primary.url("/api/download/player"))
@@ -238,13 +230,6 @@ async fn check_no_player_errors(client: &Client, primary: &ServerProcess) {
         .send()
         .await
         .expect("POST download player");
-    assert_eq!(player_resp.status(), StatusCode::CONFLICT);
-    let player_json: Value = player_resp.json().await.expect("player error json");
-    assert_eq!(player_json["code"], "CONFLICT");
-    assert!(
-        player_json["error"]
-            .as_str()
-            .is_some_and(|m| m.contains("No configured and enabled ADB player")),
-        "unclear player error: {player_json}"
-    );
+    crate::support::assert_device_conflict(player_resp, &["No configured and enabled ADB player"])
+        .await;
 }

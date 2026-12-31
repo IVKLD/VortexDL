@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { apply, form } from '@angular/forms/signals';
 import { NotificationService } from '@app/services/notification.service';
 import { SettingsService } from './settings.service';
-import { firstValueFrom } from 'rxjs';
+import { ReplaySubject, firstValueFrom } from 'rxjs';
 import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
 import { soundcloudSchema } from './sections/soundcloud-section/soundcloud.schema';
 import { downloadsSchema, systemSchema } from './sections/downloads-section/downloads.schema';
@@ -23,20 +23,27 @@ export class SettingsState {
     private readonly _loaded = signal(false);
     private readonly _saving = signal(false);
     private readonly _saveFailed = signal(false);
+    private readonly _configLoaded$ = new ReplaySubject<void>(1);
 
-    /** True once server settings were fetched successfully; auto-discovery must not dirty the form earlier. */
+    /** True once server settings were fetched successfully. */
     public readonly loaded = this._loaded.asReadonly();
+
+    /** Emits after each successful server load has been applied to the form. */
+    public readonly configLoaded$ = this._configLoaded$.asObservable();
 
     public readonly saveState = computed<SettingsSaveState>(() => {
         if (this._saving()) {
             return 'saving';
         }
+
         if (this._saveFailed()) {
             return 'error';
         }
+
         if (this.settingsForm().dirty()) {
             return 'dirty';
         }
+
         return this._loaded() ? 'saved' : 'idle';
     });
 
@@ -83,6 +90,7 @@ export class SettingsState {
         }
 
         const currentForm = this.settingsForm();
+
         if (!currentForm.dirty()) {
             return;
         }
@@ -121,16 +129,21 @@ export class SettingsState {
 
     public async loadSettings(force = false): Promise<void> {
         const loadId = ++this._loadGeneration;
+
         try {
             const settings = await firstValueFrom(this._api.getSettings());
+
             if (loadId !== this._loadGeneration) {
                 return;
             }
-            if (force || !this.settingsForm().dirty()) {
+
+            if (force || !this._loaded() || !this.settingsForm().dirty()) {
                 this.settingsForm().reset(settings);
             }
+
             this._saveFailed.set(false);
             this._loaded.set(true);
+            this._configLoaded$.next();
         } catch {
             this._notification.error('Failed to load settings');
         }
@@ -140,6 +153,7 @@ export class SettingsState {
         if (this._suspendDepth > 0) {
             return;
         }
+
         this._enqueueSave();
     }
 
@@ -149,18 +163,22 @@ export class SettingsState {
      */
     public async runExternalSync<T>(operation: () => Promise<T>): Promise<T> {
         this._suspendDepth++;
+
         try {
             while (true) {
                 const pending = this._saveQueue;
                 await pending;
+
                 if (pending === this._saveQueue) {
                     break;
                 }
             }
+
             this._saveGeneration++;
             return await operation();
         } finally {
             this._suspendDepth--;
+
             if (this._suspendDepth === 0) {
                 this._saveGeneration++;
                 this.saveSettings();

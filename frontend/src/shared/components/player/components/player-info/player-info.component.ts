@@ -27,9 +27,11 @@ export class PlayerInfoComponent {
         effect(() => {
             const track = this.track();
             const key = `${track.id}|${track.artworkUrl ?? ''}`;
+
             if (key === this.imageKey) {
                 return;
             }
+
             this.imageKey = key;
             this.imageLoaded.set(false);
             this.imageFailed.set(false);

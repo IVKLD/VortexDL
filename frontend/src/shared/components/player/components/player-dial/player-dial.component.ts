@@ -47,6 +47,7 @@ export class PlayerDialComponent implements OnDestroy {
 
     private runLoop = (): void => {
         this.updateUI();
+
         if (this.player.isPlaying() || this.isDragging || this.isHovered) {
             this.animationFrameId = requestAnimationFrame(this.runLoop);
         } else {
@@ -75,6 +76,7 @@ export class PlayerDialComponent implements OnDestroy {
         if (this.animationFrameId !== undefined) {
             return;
         }
+
         this.animationFrameId = requestAnimationFrame(this.runLoop);
     }
 
@@ -88,9 +90,11 @@ export class PlayerDialComponent implements OnDestroy {
     private updateUI(): void {
         if (this.isLoading()) {
             this.renderer.setStyle(this.progressCircle().nativeElement, 'stroke-dashoffset', '276.46');
+
             if (this.isHovered || this.isDragging) {
                 this.updateTimerText('--:-- / --:--');
             }
+
             return;
         }
 
@@ -116,6 +120,7 @@ export class PlayerDialComponent implements OnDestroy {
 
     private startDrag(clientX: number, clientY: number): boolean {
         this.cleanupDrag();
+
         if (this.isLoading() || this.player.seekDuration() <= 0) {
             return false;
         }
@@ -139,6 +144,7 @@ export class PlayerDialComponent implements OnDestroy {
         const dy = clientY - this.cachedCenterY;
 
         let angle = Math.atan2(dy, dx) + Math.PI / 2;
+
         if (angle < 0) {
             angle += 2 * Math.PI;
         }
@@ -151,27 +157,31 @@ export class PlayerDialComponent implements OnDestroy {
         if (this.isDragging) {
             this.player.seek(this.dragProgress);
         }
+
         this.cleanupDrag();
     }
 
     private cleanupDrag(): void {
         this.isDragging = false;
+
         if (this.dragMoveListener) {
             this.dragMoveListener();
             this.dragMoveListener = undefined;
         }
+
         if (this.dragUpListener) {
             this.dragUpListener();
             this.dragUpListener = undefined;
         }
     }
 
-
     protected onTogglePlay(event: Event): void {
         event.stopPropagation();
+
         if (this.isLoading()) {
             return;
         }
+
         this.player.togglePlay();
     }
 
@@ -202,6 +212,7 @@ export class PlayerDialComponent implements OnDestroy {
         
         this.dragMoveListener = this.renderer.listen('document', 'touchmove', (moveEvent: TouchEvent) => {
             const moveTouch = moveEvent.touches[0];
+
             if (moveTouch) {
                 this.updateDragProgress(moveTouch.clientX, moveTouch.clientY);
             }

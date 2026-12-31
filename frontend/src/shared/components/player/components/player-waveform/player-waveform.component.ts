@@ -36,13 +36,17 @@ export class PlayerWaveformComponent implements OnDestroy {
     );
     protected readonly ratio = computed(() => {
         const dragging = this.draggingRatio();
+
         if (dragging !== null) {
             return dragging;
         }
+
         const duration = this.player.duration();
+
         if (duration <= 0) {
             return 0;
         }
+
         return Math.max(0, Math.min(1, this.player.progress() / duration));
     });
     protected readonly clipPath = computed(() => `inset(0 ${(1 - this.ratio()) * 100}% 0 0)`);
@@ -90,14 +94,17 @@ export class PlayerWaveformComponent implements OnDestroy {
 
     private ratioFromEvent(event: PointerEvent, element: HTMLElement): number {
         const rect = element.getBoundingClientRect();
+
         if (rect.width <= 0) {
             return 0;
         }
+
         return Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
     }
 
     private seekRatio(ratio: number): void {
         const duration = this.player.seekDuration();
+
         if (duration > 0) {
             this.player.seek(ratio * duration);
         }
@@ -107,7 +114,9 @@ export class PlayerWaveformComponent implements OnDestroy {
         if (this.loading() || this.player.loadingTrackId() !== null || (event.pointerType === 'mouse' && event.button !== 0)) {
             return;
         }
+
         const element = event.currentTarget as HTMLElement | null;
+
         if (!element || this.player.seekDuration() <= 0) {
             return;
         }
@@ -122,10 +131,13 @@ export class PlayerWaveformComponent implements OnDestroy {
         if (event.pointerId !== this.draggingPointerId) {
             return;
         }
+
         const element = event.currentTarget as HTMLElement | null;
+
         if (!element) {
             return;
         }
+
         this.draggingRatio.set(this.ratioFromEvent(event, element));
     }
 
@@ -133,11 +145,14 @@ export class PlayerWaveformComponent implements OnDestroy {
         if (event.pointerId !== this.draggingPointerId) {
             return;
         }
+
         const element = event.currentTarget as HTMLElement | null;
         const ratio = element ? this.ratioFromEvent(event, element) : this.ratio();
+
         if (element && element.hasPointerCapture(event.pointerId)) {
             element.releasePointerCapture(event.pointerId);
         }
+
         this.draggingPointerId = null;
         this.draggingRatio.set(null);
         this.seekRatio(ratio);
@@ -147,10 +162,13 @@ export class PlayerWaveformComponent implements OnDestroy {
         if (event.pointerId !== this.draggingPointerId) {
             return;
         }
+
         const element = event.currentTarget as HTMLElement | null;
+
         if (element && element.hasPointerCapture(event.pointerId)) {
             element.releasePointerCapture(event.pointerId);
         }
+
         this.draggingPointerId = null;
         this.draggingRatio.set(null);
     }
@@ -159,10 +177,13 @@ export class PlayerWaveformComponent implements OnDestroy {
         if (this.loading() || this.player.loadingTrackId() !== null || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) {
             return;
         }
+
         const duration = this.player.seekDuration();
+
         if (duration <= 0) {
             return;
         }
+
         const delta = event.key === 'ArrowRight' ? 5 : -5;
         this.player.seek(Math.max(0, Math.min(duration, this.player.progress() + delta)));
         event.preventDefault();

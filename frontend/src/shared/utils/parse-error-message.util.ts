@@ -8,9 +8,11 @@ const sanitizeUrls = (message: string): string =>
     message.replace(/https?:\/\/[^\s)"'`]+(?:\?[^\s)"'`]+)?/g, (url) => {
         try {
             const parsed = new URL(url);
+
             if (parsed.search && parsed.search.length > 20) {
                 return `${parsed.origin}${parsed.pathname}`;
             }
+
             return url;
         } catch {
             const queryIdx = url.indexOf('?');
@@ -51,6 +53,7 @@ const parseHttpErrorObject = (errObj: unknown): string => {
     if (!errObj || typeof errObj !== 'object') {
         return '';
     }
+
     const message = ('error' in errObj && typeof errObj.error === 'string' ? errObj.error : undefined)
         || ('message' in errObj && typeof errObj.message === 'string' ? errObj.message : undefined);
     const code = 'code' in errObj && typeof errObj.code === 'string' ? errObj.code : undefined;
@@ -58,27 +61,35 @@ const parseHttpErrorObject = (errObj: unknown): string => {
     if (message && code) {
         return `${message} [${code}]`;
     }
+
     if (message) {
         return message;
     }
+
     return code ?? '';
 };
 
 const parseHttpError = (error: HttpErrorResponse, fallback: string): string => {
     const errObj = error.error;
+
     if (typeof errObj === 'string' && errObj.trim().length > 0) {
         return errObj;
     }
+
     const fromObject = parseHttpErrorObject(errObj);
+
     if (fromObject) {
         return fromObject;
     }
+
     if (error.message) {
         return error.message;
     }
+
     if (error.status) {
         return `HTTP ${error.status} ${error.statusText}`;
     }
+
     return fallback;
 };
 
@@ -86,9 +97,11 @@ const parseObjectError = (error: object): string => {
     if ('message' in error && typeof (error as { message: unknown }).message === 'string') {
         return (error as { message: string }).message;
     }
+
     if ('error' in error && typeof (error as { error: unknown }).error === 'string') {
         return (error as { error: string }).error;
     }
+
     return String(error);
 };
 
@@ -96,20 +109,25 @@ const extractRawErrorMessage = (error: unknown, fallback: string): string => {
     if (typeof error === 'string') {
         return error;
     }
+
     if (isMediaError(error)) {
         return formatMediaError(error);
     }
+
     if (error instanceof HttpErrorResponse) {
         return parseHttpError(error, fallback);
     }
+
     if (error instanceof Error) {
         return error.name && error.name !== 'Error'
             ? `${error.message || fallback} [${error.name}]`
             : error.message;
     }
+
     if (typeof error === 'object' && error !== null) {
         return parseObjectError(error);
     }
+
     return String(error);
 };
 

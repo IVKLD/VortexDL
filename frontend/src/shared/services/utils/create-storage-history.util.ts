@@ -26,11 +26,13 @@ export const createStorageHistory = (key: string, maxItems = 10): StorageHistory
     },
     remove(current: string[], item: string): string[] {
         const updated = current.filter(i => i !== item);
+
         try {
             localStorage.setItem(key, JSON.stringify(updated));
         } catch {
             // Ignore localStorage error
         }
+
         return updated;
     },
     clear(): string[] {
@@ -39,6 +41,7 @@ export const createStorageHistory = (key: string, maxItems = 10): StorageHistory
         } catch {
             // Ignore localStorage error
         }
+
         return [];
     },
 });

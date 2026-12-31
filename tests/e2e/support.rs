@@ -174,3 +174,42 @@ pub async fn start_mock_remote(state: MockRemoteState) -> String {
     });
     format!("http://{addr}")
 }
+
+pub async fn check_devices_response(resp: reqwest::Response) {
+    match resp.status() {
+        StatusCode::OK => {
+            let devices: Vec<String> = resp.json().await.expect("devices json");
+            assert!(devices.iter().all(|id| !id.is_empty()));
+        }
+        StatusCode::SERVICE_UNAVAILABLE => {
+            let err: Value = resp.json().await.expect("devices error json");
+            assert_eq!(err["code"], "DEVICE_ERROR");
+            assert!(
+                err["error"].as_str().is_some_and(|m| !m.is_empty()),
+                "unclear devices error: {err}"
+            );
+        }
+        status => panic!("unexpected GET /api/devices status: {status}"),
+    }
+}
+
+pub async fn assert_device_conflict(resp: reqwest::Response, expected_parts: &[&str]) {
+    let status = resp.status();
+    let err: Value = resp.json().await.expect("device error json");
+    if status == StatusCode::SERVICE_UNAVAILABLE {
+        assert_eq!(err["code"], "DEVICE_ERROR");
+        assert!(
+            err["error"].as_str().is_some_and(|m| !m.is_empty()),
+            "unclear device error: {err}"
+        );
+        return;
+    }
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(err["code"], "CONFLICT");
+    assert!(
+        err["error"]
+            .as_str()
+            .is_some_and(|m| expected_parts.iter().all(|part| m.contains(part))),
+        "unclear device error: {err}"
+    );
+}

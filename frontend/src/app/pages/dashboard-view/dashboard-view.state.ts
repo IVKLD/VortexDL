@@ -51,9 +51,11 @@ export class DashboardViewState {
         if (tracks.length === 0) return [];
 
         const buckets = new Map<AudioFormat, { count: number; sizeBytes: number }>();
+
         for (const track of tracks) {
             const fmt = track.format || AudioFormat.UNKNOWN;
             const prev = buckets.get(fmt);
+
             if (prev) {
                 prev.count++;
                 prev.sizeBytes += track.size || 0;

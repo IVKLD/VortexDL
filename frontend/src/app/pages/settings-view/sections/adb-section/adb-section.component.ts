@@ -1,12 +1,15 @@
-import { Component, effect, inject, input } from '@angular/core';
+import { Component, DestroyRef, Injector, inject, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconButton } from '@angular/material/button';
 import { MatDivider } from '@angular/material/divider';
 import { FieldTree } from '@angular/forms/signals';
+import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { combineLatest } from 'rxjs';
 import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
 import { SettingsSwitchCardComponent } from '../../components/settings-switch-card/settings-switch-card.component';
 import { AdbDeviceListComponent } from './components/adb-device-list/adb-device-list.component';
 import { AdbState } from './adb.state';
+import { AdbService } from './adb.service';
 import { SettingsState } from '../../settings.state';
 
 @Component({
@@ -18,7 +21,7 @@ import { SettingsState } from '../../settings.state';
         SettingsSwitchCardComponent,
         AdbDeviceListComponent,
     ],
-    providers: [AdbState],
+    providers: [AdbState, AdbService],
     templateUrl: './adb-section.component.html',
     styleUrl: './adb-section.component.scss',
 })
@@ -29,13 +32,15 @@ export class AdbSectionComponent {
     public readonly form = input.required<FieldTree<SettingsFormModel['adb']>>();
 
     constructor() {
-        effect(() => {
-            // Never mutate the form with auto-discovered devices before server settings arrive,
-            // otherwise the initial GET is skipped because the form is already dirty.
-            if (!this.settingsState.loaded()) {
-                return;
-            }
-            this.state.syncDevicesWithConfig(this.form());
-        });
+        const injector = inject(Injector);
+        const destroyRef = inject(DestroyRef);
+
+        combineLatest([
+            this.settingsState.configLoaded$,
+            toObservable(this.form, { injector }),
+            toObservable(this.state.connectedDevices, { injector }),
+        ])
+            .pipe(takeUntilDestroyed(destroyRef))
+            .subscribe(([, form]) => this.state.syncDevicesWithConfig(form));
     }
 }

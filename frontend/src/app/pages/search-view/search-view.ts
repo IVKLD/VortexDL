@@ -79,7 +79,6 @@ export class SearchView {
         }
     }
 
-
     protected togglePlay(track: SearchTrackItemRdo) {
         if (this.restrictions.isRestricted(track)) return;
         this.player.setQueue(this.state.results());

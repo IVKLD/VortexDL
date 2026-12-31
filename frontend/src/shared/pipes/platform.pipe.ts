@@ -7,6 +7,7 @@ import { SupportedPlatform } from '@shared/models/supported-platform.enum';
 export class PlatformPipe implements PipeTransform {
     transform(input?: string): SupportedPlatform | false {
         const lower = input?.toLowerCase();
+
         if (!lower) {
             return false;
         }
@@ -14,6 +15,7 @@ export class PlatformPipe implements PipeTransform {
         if (lower.includes('youtube') || lower.includes('youtu.be')) {
             return SupportedPlatform.YouTube;
         }
+
         if (lower.includes('soundcloud')) {
             return SupportedPlatform.SoundCloud;
         }

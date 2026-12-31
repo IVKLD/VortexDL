@@ -18,6 +18,7 @@ interface MockWebSocketInstance {
 
 const installFakeWebSocket = () => {
     const instances: MockWebSocketInstance[] = [];
+
     const FakeWebSocket = function (this: unknown, url: string) {
         const inst: MockWebSocketInstance = {
             url,
@@ -46,6 +47,7 @@ const installFakeWebSocket = () => {
         instances.push(inst);
         return inst;
     };
+
     vi.stubGlobal('WebSocket', FakeWebSocket);
     return instances;
 };
@@ -84,6 +86,7 @@ describe('WebSocketService (http page)', () => {
 
     it('connect retries with exponential backoff, caps at 30s and resets after open', () => {
         vi.useFakeTimers();
+
         try {
             const service = TestBed.inject(WebSocketService);
             const sub = service.connect('/api/download/events').subscribe();

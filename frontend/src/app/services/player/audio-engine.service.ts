@@ -37,6 +37,7 @@ export class AudioEngineService {
         if (this.pendingSeek === null) {
             return;
         }
+
         const target = Math.min(this.pendingSeek, duration);
         this.pendingSeek = null;
         this._audio.currentTime = target;
@@ -48,30 +49,38 @@ export class AudioEngineService {
             clearTimeout(this.durationTimer);
             this.durationTimer = undefined;
         }
+
         this.pendingDuration = null;
     }
 
     private syncDuration(): void {
         const raw = this._audio.duration;
         const validDuration = Number.isFinite(raw) && raw > 0 ? raw : 0;
+
         if (validDuration <= 0) {
             return;
         }
+
         this.applyPendingSeek(validDuration);
+
         if (validDuration === this.duration()) {
             this.clearDurationTimer();
             return;
         }
+
         if (this.durationTimer !== undefined && this.pendingDuration === validDuration) {
             return;
         }
+
         this.clearDurationTimer();
         this.pendingDuration = validDuration;
         this.durationTimer = setTimeout(() => {
             this.durationTimer = undefined;
+
             if (this.pendingDuration !== validDuration) {
                 return;
             }
+
             this.pendingDuration = null;
             this.duration.set(validDuration);
         }, DURATION_SETTLE_MS);
@@ -83,6 +92,7 @@ export class AudioEngineService {
                 if (this.pendingSeek !== null) {
                     return;
                 }
+
                 this.progress.set(this._audio.currentTime);
             });
 
@@ -127,13 +137,16 @@ export class AudioEngineService {
         if (!Number.isFinite(time) || time < 0) {
             return;
         }
+
         const max = this._audio.duration;
         const metadataReady = this._audio.readyState >= 1 && Number.isFinite(max) && max > 0;
+
         if (!metadataReady) {
             this.pendingSeek = time;
             this.progress.set(time);
             return;
         }
+
         const target = Math.min(time, max);
         this.pendingSeek = null;
         this._audio.currentTime = target;
