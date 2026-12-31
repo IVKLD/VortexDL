@@ -47,6 +47,7 @@ export class SyncState {
                     val.password.trim().length > 0
                 );
             }
+
             case SyncProviderType.Local:
                 return this.localPathForm().valid() && this.localPath().trim().length > 0;
             case SyncProviderType.Url:
@@ -67,12 +68,14 @@ export class SyncState {
                     },
                 };
             }
+
             case SyncProviderType.Local:
                 return {
                     local: {
                         path: this.localPath().trim(),
                     },
                 };
+
             case SyncProviderType.Url: {
                 const token = this.restoreToken().trim();
                 return {
@@ -93,10 +96,12 @@ export class SyncState {
 
         const busy = action === SyncAction.Export ? this.isExporting : this.isImporting;
         busy.set(true);
+
         try {
             await this._settingsState.runExternalSync(async () => {
                 try {
                     await firstValueFrom(this._api.syncBackup(action, payload));
+
                     if (action === SyncAction.Import) {
                         // Reload settings inside the same auto-save pause so we never overwrite the import.
                         await this._settingsState.loadSettings(true);

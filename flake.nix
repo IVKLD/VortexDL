@@ -1,5 +1,5 @@
 {
-  description = "VortexDL - High-performance SoundCloud downloader";
+  description = "VortexDL - Multi-threaded music downloader & synchronization station for SoundCloud and YouTube";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -21,6 +21,7 @@
     in
     systemOutputs // {
       nixosModules.default = import ./nix/modules/nixos.nix { inherit self; };
+      # Compatibility aliases kept for existing consumers; prefer *.default.
       nixosModules.vortexdl = self.nixosModules.default;
 
       homeManagerModules.default = import ./nix/modules/home-manager.nix { inherit self; };

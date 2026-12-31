@@ -62,7 +62,7 @@ fn classifies_real_soundcloud_protocol_strings() {
 }
 
 #[test]
-fn deserializes_raw_track_and_classifies_protocols() {
+fn deserializes_raw_track_protocol_fields() {
     let payload = json!({
         "id": 42,
         "title": "ignored field",
@@ -71,6 +71,7 @@ fn deserializes_raw_track_and_classifies_protocols() {
                 {
                     "url": "https://api.example/1",
                     "preset": "aac_160k",
+                    "snipped": false,
                     "format": { "protocol": "hls", "mime_type": "audio/mpegurl" }
                 },
                 {
@@ -103,53 +104,96 @@ fn deserializes_raw_track_and_classifies_protocols() {
     });
 
     let track: RawTrack = serde_json::from_value(payload).expect("raw track");
-    let protocols: Vec<_> = track
+    let transcodings = track
         .media
         .as_ref()
         .and_then(|media| media.transcodings.as_ref())
-        .expect("transcodings")
+        .expect("transcodings");
+    let protocols: Vec<_> = transcodings
         .iter()
-        .map(|transcoding| TranscodingKind::parse(transcoding.protocol()))
+        .map(|transcoding| transcoding.protocol())
         .collect();
 
     assert_eq!(
         protocols,
         vec![
-            TranscodingKind::Hls,
-            TranscodingKind::Progressive,
-            TranscodingKind::Drm,
-            TranscodingKind::Drm,
-            TranscodingKind::Unsupported("dash".to_string()),
-            TranscodingKind::Unsupported(String::new()),
+            Some("hls"),
+            Some("progressive"),
+            Some("cbc-encrypted-hls"),
+            Some("ctr-encrypted-hls"),
+            Some("dash"),
+            None,
         ]
     );
+    assert_eq!(
+        transcodings[0].url.as_deref(),
+        Some("https://api.example/1")
+    );
+    assert_eq!(transcodings[0].preset.as_deref(), Some("aac_160k"));
+    assert_eq!(transcodings[0].snipped, Some(false));
 }
+
+type CachedTranscodingSpec = (StreamType, &'static str, bool, Option<&'static str>);
+type CachedTrackCase = (&'static str, &'static [CachedTranscodingSpec], bool);
 
 #[test]
 fn cached_track_is_usable_only_with_playable_known_protocol() {
-    assert!(cached_track_has_playable_protocol(&cached_track(vec![
-        cached_transcoding(Some(StreamType::Hls), "aac_160k", false, Some("/1")),
-    ])));
-    assert!(cached_track_has_playable_protocol(&cached_track(vec![
-        cached_transcoding(Some(StreamType::None), "aac_160k", false, Some("/1")),
-        cached_transcoding(Some(StreamType::Progressive), "mp3_128", false, Some("/2")),
-    ])));
-    assert!(!cached_track_has_playable_protocol(&cached_track(vec![
-        cached_transcoding(Some(StreamType::None), "aac_160k", false, Some("/1")),
-    ])));
-    assert!(!cached_track_has_playable_protocol(&cached_track(vec![
-        cached_transcoding(Some(StreamType::Encrypted), "aac_160k", false, Some("/1")),
-    ])));
-    assert!(cached_track_has_playable_protocol(&cached_track(vec![
-        cached_transcoding(Some(StreamType::Hls), "mp3_1_0", true, Some("/1")),
-    ])));
-    assert!(!cached_track_has_playable_protocol(&cached_track(vec![
-        cached_transcoding(Some(StreamType::Hls), "abr_sq", false, Some("/1")),
-    ])));
-    assert!(!cached_track_has_playable_protocol(&cached_track(vec![
-        cached_transcoding(Some(StreamType::Hls), "aac_160k", false, None),
-    ])));
-    assert!(!cached_track_has_playable_protocol(&cached_track(vec![])));
+    let cases: [CachedTrackCase; 8] = [
+        (
+            "known hls",
+            &[(StreamType::Hls, "aac_160k", false, Some("/1"))],
+            true,
+        ),
+        (
+            "mixed entries",
+            &[
+                (StreamType::None, "aac_160k", false, Some("/1")),
+                (StreamType::Progressive, "mp3_128", false, Some("/2")),
+            ],
+            true,
+        ),
+        (
+            "unknown only",
+            &[(StreamType::None, "aac_160k", false, Some("/1"))],
+            false,
+        ),
+        (
+            "encrypted only",
+            &[(StreamType::Encrypted, "aac_160k", false, Some("/1"))],
+            false,
+        ),
+        (
+            "snipped preview",
+            &[(StreamType::Hls, "mp3_1_0", true, Some("/1"))],
+            true,
+        ),
+        (
+            "adaptive preset",
+            &[(StreamType::Hls, "abr_sq", false, Some("/1"))],
+            false,
+        ),
+        (
+            "missing url",
+            &[(StreamType::Hls, "aac_160k", false, None)],
+            false,
+        ),
+        ("empty", &[], false),
+    ];
+
+    for (name, entries, expected) in cases {
+        let transcodings = entries
+            .iter()
+            .map(|(protocol, preset, snipped, url)| {
+                cached_transcoding(Some(protocol.clone()), preset, *snipped, *url)
+            })
+            .collect();
+        let track = cached_track(transcodings);
+        assert_eq!(
+            cached_track_has_playable_protocol(&track),
+            expected,
+            "{name}"
+        );
+    }
 }
 
 #[test]

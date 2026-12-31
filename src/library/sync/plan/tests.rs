@@ -29,6 +29,30 @@ fn manifest(device: &str, clock: &[(&str, u64)], entries: Vec<ManifestEntry>) ->
     m
 }
 
+fn tombstone(key: &str, deleted_at: u64) -> Tombstone {
+    Tombstone {
+        key: key.to_string(),
+        deleted_at,
+    }
+}
+
+fn local_with_tombstone(clock: u64, key: &str, deleted_at: u64) -> LibraryManifest {
+    let mut local = manifest("laptop", &[("laptop", clock)], vec![]);
+    local
+        .tombstones
+        .insert(key.to_string(), tombstone(key, deleted_at));
+    local
+}
+
+fn plan_with(
+    base: &LibraryManifest,
+    local: &LibraryManifest,
+    remote: &LibraryManifest,
+    resolutions: &BTreeMap<String, Resolution>,
+) -> SyncPlan {
+    compute_plan("git", "Git", Some(base), local, remote, resolutions, 120)
+}
+
 #[test]
 fn empty_laptop_merges_without_deleting_player() {
     let local = manifest("laptop", &[("laptop", 1)], vec![entry("sc:2", 20, 100)]);
@@ -65,15 +89,7 @@ fn local_addition_pushes_only_new_track() {
         vec![entry("sc:1", 10, 100), entry("sc:2", 20, 110)],
     );
     let remote = manifest("desktop", &[("laptop", 1)], vec![entry("sc:1", 10, 100)]);
-    let plan = compute_plan(
-        "git",
-        "Git",
-        Some(&base),
-        &local,
-        &remote,
-        &BTreeMap::new(),
-        120,
-    );
+    let plan = plan_with(&base, &local, &remote, &BTreeMap::new());
     assert!(plan.conflicts.is_empty());
     assert_eq!(plan.to_remote_write.len(), 1);
     assert_eq!(plan.to_remote_write[0].key, "sc:2");
@@ -84,24 +100,9 @@ fn local_addition_pushes_only_new_track() {
 #[test]
 fn delete_propagates_when_other_side_unchanged() {
     let base = manifest("git", &[("laptop", 1)], vec![entry("sc:1", 10, 100)]);
-    let mut local = manifest("laptop", &[("laptop", 2)], vec![]);
-    local.tombstones.insert(
-        "sc:1".to_string(),
-        Tombstone {
-            key: "sc:1".to_string(),
-            deleted_at: 110,
-        },
-    );
+    let local = local_with_tombstone(2, "sc:1", 110);
     let remote = manifest("desktop", &[("laptop", 1)], vec![entry("sc:1", 10, 100)]);
-    let plan = compute_plan(
-        "git",
-        "Git",
-        Some(&base),
-        &local,
-        &remote,
-        &BTreeMap::new(),
-        120,
-    );
+    let plan = plan_with(&base, &local, &remote, &BTreeMap::new());
     assert!(plan.conflicts.is_empty());
     assert_eq!(plan.to_remote_delete.len(), 1);
     assert_eq!(plan.to_remote_delete[0].key, "sc:1");
@@ -111,25 +112,10 @@ fn delete_propagates_when_other_side_unchanged() {
 #[test]
 fn delete_vs_modify_requires_resolution() {
     let base = manifest("git", &[("laptop", 1)], vec![entry("sc:1", 10, 100)]);
-    let mut local = manifest("laptop", &[("laptop", 2)], vec![]);
-    local.tombstones.insert(
-        "sc:1".to_string(),
-        Tombstone {
-            key: "sc:1".to_string(),
-            deleted_at: 110,
-        },
-    );
+    let local = local_with_tombstone(2, "sc:1", 110);
     let remote = manifest("desktop", &[("laptop", 1)], vec![entry("sc:1", 11, 105)]);
 
-    let plan = compute_plan(
-        "git",
-        "Git",
-        Some(&base),
-        &local,
-        &remote,
-        &BTreeMap::new(),
-        120,
-    );
+    let plan = plan_with(&base, &local, &remote, &BTreeMap::new());
     assert_eq!(plan.conflicts.len(), 1);
     assert_eq!(plan.conflicts[0].key, "sc:1");
     assert!(matches!(
@@ -141,22 +127,14 @@ fn delete_vs_modify_requires_resolution() {
 
     let mut keep_remote = BTreeMap::new();
     keep_remote.insert("sc:1".to_string(), Resolution::Remote);
-    let plan = compute_plan(
-        "git",
-        "Git",
-        Some(&base),
-        &local,
-        &remote,
-        &keep_remote,
-        120,
-    );
+    let plan = plan_with(&base, &local, &remote, &keep_remote);
     assert!(plan.conflicts.is_empty());
     assert_eq!(plan.to_local_write.len(), 1);
     assert_eq!(plan.to_local_write[0].size, 11);
 
     let mut skip = BTreeMap::new();
     skip.insert("sc:1".to_string(), Resolution::Skip);
-    let plan = compute_plan("git", "Git", Some(&base), &local, &remote, &skip, 120);
+    let plan = plan_with(&base, &local, &remote, &skip);
     assert!(plan.conflicts.is_empty());
     assert!(plan.skipped_keys.contains("sc:1"));
 }

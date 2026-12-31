@@ -1,31 +1,54 @@
 @let currentTrack = track();
 
-<button (click)="shuffleChange.emit()" [class.active]="shuffle()" mat-icon-button
-        matTooltip="Shuffle" matTooltipPosition="above">
+<button
+    (click)="shuffleChange.emit()"
+    [class.active]="shuffle()"
+    mat-icon-button
+    matTooltip="Shuffle"
+    matTooltipPosition="above"
+>
     <mat-icon>shuffle</mat-icon>
 </button>
 
-<button (click)="saveToLibrary.emit(currentTrack)" [disabled]="isLocal() || loading()" mat-icon-button
-        [matTooltip]="isLocal() ? 'Already in library' : 'Save to library'" matTooltipPosition="above">
+<button
+    (click)="saveToLibrary.emit(currentTrack)"
+    [disabled]="isLocal() || loading()"
+    mat-icon-button
+    [matTooltip]="isLocal() ? 'Already in library' : 'Save to library'"
+    matTooltipPosition="above"
+>
     <mat-icon>{{ isLocal() ? 'library_add_check' : 'library_add' }}</mat-icon>
 </button>
 
-<button (click)="sendToPlayer.emit(currentTrack)" [disabled]="loading()" mat-icon-button
-        matTooltip="Send to player" matTooltipPosition="above">
+<button
+    (click)="sendToPlayer.emit(currentTrack)"
+    [disabled]="loading()"
+    mat-icon-button
+    matTooltip="Send to player"
+    matTooltipPosition="above"
+>
     <mat-icon>send_to_mobile</mat-icon>
 </button>
 
 @if (currentTrack.sourceUrl || currentTrack.permalinkUrl; as link) {
-    <button (click)="openSource.emit(link)" mat-icon-button matTooltip="Original source"
-            matTooltipPosition="above">
+    <button
+        (click)="openSource.emit(link)"
+        mat-icon-button
+        matTooltip="Original source"
+        matTooltipPosition="above"
+    >
         <mat-icon>open_in_new</mat-icon>
     </button>
 }
 
 @if (isLocal()) {
-    <button (click)="deleteTrack.emit(currentTrack)" class="delete-btn" mat-icon-button
-            matTooltip="Delete from library"
-            matTooltipPosition="above">
+    <button
+        (click)="deleteTrack.emit(currentTrack)"
+        class="delete-btn"
+        mat-icon-button
+        matTooltip="Delete from library"
+        matTooltipPosition="above"
+    >
         <mat-icon>delete</mat-icon>
     </button>
 }

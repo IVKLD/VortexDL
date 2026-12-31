@@ -14,6 +14,6 @@ pub async fn remove_tracks(
     State(state): State<AppState>,
     Json(ids): Json<Vec<i64>>,
 ) -> Result<impl IntoResponse, LibraryError> {
-    state.library_service().remove_tracks(ids).await?;
+    state.library.remove_tracks(ids).await?;
     Ok(StatusCode::OK)
 }

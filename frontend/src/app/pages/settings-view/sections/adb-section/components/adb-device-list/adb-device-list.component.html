@@ -2,9 +2,9 @@
 
 @if (fields.length === 0) {
   <app-empty-pane
-    icon="cable"
-    heading="No devices configured"
-    description="Connect an ADB device to your PC to automatically list it here."
+      icon="cable"
+      heading="No devices configured"
+      description="Connect an ADB device to your PC to automatically list it here."
   />
 } @else {
   <div class="list">
@@ -12,14 +12,20 @@
       @let device = field().value();
       @let isConnected = isDeviceConnected(device.deviceId);
 
-      <div [class.disabled]="!device.enabled" class="card">
+      <div
+          [class.disabled]="!device.enabled"
+          class="card"
+      >
         <header>
           <div class="device-info">
             <mat-icon>phone_android</mat-icon>
-            <span class="truncate device-id" [title]="device.deviceId">{{ device.deviceId }}</span>
+            <span
+                class="truncate device-id"
+                [title]="device.deviceId"
+            >{{ device.deviceId }}</span>
             <app-status-badge
-              [variant]="isConnected ? 'success' : 'error'"
-              dot
+                [variant]="isConnected ? StatusBadgeVariant.Success : StatusBadgeVariant.Error"
+                dot
             >
               {{ isConnected ? "active" : "disconnected" }}
             </app-status-badge>
@@ -29,9 +35,9 @@
             @if (isConnected) {
               <button
                 [disabled]="
-                  isSyncing(device.deviceId) || !device.remoteMusicDir
+                  actions.isSyncing(device.deviceId) || !device.remoteMusicDir
                 "
-                (click)="pullFromDevice(device.deviceId, false)"
+                (click)="actions.pullFromDevice(device.deviceId, false)"
                 class="sync-btn"
                 mat-icon-button
                 type="button"
@@ -41,9 +47,9 @@
               </button>
               <button
                 [disabled]="
-                  isSyncing(device.deviceId) || !device.remoteMusicDir
+                  actions.isSyncing(device.deviceId) || !device.remoteMusicDir
                 "
-                (click)="pullFromDevice(device.deviceId, true)"
+                (click)="actions.pullFromDevice(device.deviceId, true)"
                 class="sync-btn"
                 mat-icon-button
                 type="button"
@@ -53,16 +59,16 @@
               </button>
               <button
                 [disabled]="
-                  isSyncing(device.deviceId) || !device.remoteMusicDir
+                  actions.isSyncing(device.deviceId) || !device.remoteMusicDir
                 "
-                (click)="syncDevice(device.deviceId)"
+                (click)="actions.syncDevice(device.deviceId)"
                 class="sync-btn"
                 mat-icon-button
                 type="button"
                 title="Sync music to device"
               >
-                <mat-icon [class.rotating]="isSyncing(device.deviceId)"
-                  >sync</mat-icon
+                <mat-icon [class.rotating]="actions.isSyncing(device.deviceId)"
+                >sync</mat-icon
                 >
               </button>
             }
@@ -71,14 +77,14 @@
               [aria-label]="
                 (device.enabled ? 'Disable ' : 'Enable ') + device.deviceId
               "
-              (change)="triggerSave()"
+              (change)="settingsState.saveSettings()"
             />
             <button
-              (click)="remove.emit($index)"
-              class="delete-btn"
-              mat-icon-button
-              type="button"
-              title="Delete device configuration"
+                (click)="remove.emit($index)"
+                class="delete-btn"
+                mat-icon-button
+                type="button"
+                title="Delete device configuration"
             >
               <mat-icon>delete</mat-icon>
             </button>
@@ -89,10 +95,10 @@
           <mat-label>Storage Location</mat-label>
           @if (isConnected && device.enabled) {
             <mat-select
-              [formField]="field.remoteMusicDir"
-              placeholder="Select storage"
-              (selectionChange)="triggerSave()"
-              (focusout)="$event.stopPropagation()"
+                [formField]="field.remoteMusicDir"
+                placeholder="Select storage"
+                (selectionChange)="settingsState.saveSettings()"
+                (focusout)="$event.stopPropagation()"
             >
               @for (
                 storage of getDeviceStorages(device.deviceId) | async;
@@ -104,32 +110,25 @@
               }
             </mat-select>
           } @else {
-            <input matInput disabled placeholder="Device not connected"
-              [value]="device.remoteMusicDir || ''" />
+            <input
+                matInput
+                disabled
+                placeholder="Device not connected"
+                [value]="device.remoteMusicDir || ''"
+            />
           }
         </mat-form-field>
 
-        @if (getDeviceOperation(device.deviceId); as op) {
-          <div class="device-progress" [class.error]="!!op.error" [class.done]="op.done && !op.error">
-            <div class="progress-meta">
-              <span class="truncate">{{ op.phase }}</span>
-              @if (op.total !== null && op.total > 0) {
-                <small>{{ op.current }} / {{ op.total }}</small>
-              }
-            </div>
-            <div class="progress-slot">
-              @switch (true) {
-                @case (op.total !== null && op.total > 0) {
-                  <mat-progress-bar mode="determinate" [value]="operationPercent(op)" />
-                }
-                @case (!op.done) {
-                  <mat-progress-bar mode="indeterminate" />
-                }
-                @case (!op.error) {
-                  <mat-progress-bar mode="determinate" [value]="100" />
-                }
-              }
-            </div>
+        @if (actions.getDeviceOperation(device.deviceId); as op) {
+          <div
+              class="device-progress"
+              [class.error]="op.status === OperationStatus.Failed"
+              [class.done]="op.status === OperationStatus.Done"
+          >
+            <app-operation-progress
+                [operation]="op"
+                showCount
+            />
           </div>
         }
       </div>

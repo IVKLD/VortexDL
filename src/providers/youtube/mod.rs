@@ -1,27 +1,25 @@
-pub mod client;
+mod client;
 pub mod discovery;
 pub mod playlist;
 pub mod resolve;
+mod search;
 #[cfg(test)]
 mod tests;
 
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 pub use client::ClientBuilder;
-use yt_audio_downloader::{
-    AudioByteStream, AudioFormat, AudioStreamResponse, Client, VideoMetadata,
-};
+use yt_audio_downloader::{AudioByteStream, AudioFormat, AudioStreamResponse, Client};
 
 use crate::{
-    downloader::DownloadTask,
-    infra,
+    infra::net,
     providers::{ProgressCallback, ProviderError},
     settings::SettingsManager,
 };
 
 #[derive(Clone)]
 pub struct YouTubeProvider {
-    client: Arc<Client>,
+    pub(crate) client: Arc<Client>,
     settings: SettingsManager,
 }
 
@@ -30,52 +28,81 @@ impl YouTubeProvider {
         Self { client, settings }
     }
 
-    /// Stream audio bytes for a resolved stream info within a byte range.
-    pub async fn stream(
-        &self,
-        info: &AudioStreamResponse,
-        start_offset: u64,
-        end_offset: Option<u64>,
-    ) -> Result<AudioByteStream, ProviderError> {
-        let stream = self
-            .client
-            .stream_from_info(info, start_offset, end_offset)
-            .await?;
-        Ok(stream)
-    }
-
-    pub fn is_youtube_url(&self, query: &str) -> bool {
-        yt_audio_downloader::is_youtube_url(query)
-    }
-
-    pub async fn fetch_metadata(&self, url: &str) -> Option<VideoMetadata> {
-        self.client.fetch_metadata(url).await.ok()
-    }
-
-    pub async fn search_page(
-        &self,
-        query: &str,
-        continuation: Option<&str>,
-    ) -> Option<(Vec<VideoMetadata>, Option<String>)> {
-        self.client.search_page(query, continuation).await.ok()
-    }
-
     pub async fn download(
         &self,
-        task: &DownloadTask,
+        file_path: &Path,
         url_or_id: &str,
         on_progress: Option<ProgressCallback>,
     ) -> Result<(), ProviderError> {
-        self.client
-            .download(
-                url_or_id,
-                &task.file_path,
-                AudioFormat::Mp3,
-                on_progress.as_ref(),
-            )
-            .await?;
-
-        infra::verify_audio_file(&task.file_path, 0).await?;
-        Ok(())
+        let direct_err = match self
+            .client
+            .download(url_or_id, file_path, AudioFormat::Mp3, on_progress.as_ref())
+            .await
+        {
+            Ok(downloaded) => {
+                move_downloaded_file(&downloaded.file_path, file_path).await?;
+                return Ok(());
+            }
+            Err(err) => ProviderError::from(err),
+        };
+        let settings = self.settings.read().await.clone();
+        let path = file_path.to_path_buf();
+        let target = url_or_id.to_string();
+        net::race_fallback_clients(
+            &settings,
+            direct_err,
+            |settings, proxy| async move {
+                ClientBuilder::new(&settings)
+                    .with_proxy(Some(&proxy))
+                    .build()
+                    .await
+            },
+            move |client, _proxy| {
+                let path = path.clone();
+                let target = target.clone();
+                let on_progress = on_progress.clone();
+                async move {
+                    let downloaded = client
+                        .download(&target, &path, AudioFormat::Mp3, on_progress.as_ref())
+                        .await?;
+                    move_downloaded_file(&downloaded.file_path, &path).await?;
+                    Ok(())
+                }
+            },
+        )
+        .await
     }
+
+    pub async fn stream_from_info(
+        &self,
+        info: &AudioStreamResponse,
+        start: u64,
+        end: Option<u64>,
+        proxy_url: Option<&str>,
+    ) -> Result<AudioByteStream, ProviderError> {
+        let client = match proxy_url {
+            Some(proxy) => {
+                let settings = self.settings.read().await.clone();
+                Arc::new(
+                    ClientBuilder::new(&settings)
+                        .with_proxy(Some(proxy))
+                        .build()
+                        .await?,
+                )
+            }
+            None => self.client.clone(),
+        };
+
+        client
+            .stream_from_info(info, start, end)
+            .await
+            .map_err(ProviderError::from)
+    }
+}
+
+async fn move_downloaded_file(actual: &Path, expected: &Path) -> Result<(), ProviderError> {
+    if actual != expected {
+        tokio::fs::rename(actual, expected).await?;
+    }
+    Ok(())
 }

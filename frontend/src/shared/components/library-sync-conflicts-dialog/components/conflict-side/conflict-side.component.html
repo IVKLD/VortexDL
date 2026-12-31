@@ -1,0 +1,33 @@
+<div
+    class="side"
+    [class.selected]="selected()"
+    [class.missing]="!entry()"
+>
+    <div class="side-title">
+        <mat-icon>{{ icon() }}</mat-icon>
+        <span>{{ side() }}</span>
+        @if (showDeviceName()) {
+            <span class="device-name truncate">({{ deviceName() }})</span>
+        }
+    </div>
+    @if (entry(); as sideEntry) {
+        <dl class="meta">
+            <div>
+                <dt>Size</dt>
+                <dd>{{ sideEntry.size | fileSize }}</dd>
+            </div>
+            <div>
+                <dt>Path</dt>
+                <dd
+                    class="truncate"
+                    [title]="sideEntry.relPath"
+                >{{ sideEntry.relPath }}</dd>
+            </div>
+        </dl>
+    } @else {
+        <div class="missing-label">
+            <mat-icon>delete_outline</mat-icon>
+            <span>{{ missingLabel() }}</span>
+        </div>
+    }
+</div>

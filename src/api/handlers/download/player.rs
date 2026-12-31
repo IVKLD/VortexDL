@@ -19,6 +19,6 @@ pub async fn start_player_download(
     State(state): State<AppState>,
     Json(body): Json<DownloadRequest>,
 ) -> Result<impl IntoResponse, DownloadError> {
-    let status = state.download_service().enqueue_to_player(body.url).await?;
+    let status = state.download_service.enqueue_to_player(body.url).await?;
     Ok((StatusCode::ACCEPTED, Json(status)))
 }

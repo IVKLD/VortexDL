@@ -1,10 +1,8 @@
 use serde::Deserialize;
-use soundcloud_rs::{StreamType, Track};
+pub use soundcloud_rs::TranscodingKind;
+use soundcloud_rs::{PROTOCOL_ENCRYPTED, PROTOCOL_HLS, PROTOCOL_PROGRESSIVE, StreamType, Track};
 
-const PROTOCOL_HLS: &str = "hls";
-const PROTOCOL_PROGRESSIVE: &str = "progressive";
-const PROTOCOL_ENCRYPTED: &str = "encrypted";
-const PRESET_ABR_SQ: &str = "abr_sq";
+use super::protocols::{is_ready_playable_transcoding, track_transcodings};
 
 /// Minimal adapters over SoundCloud's raw JSON response.
 ///
@@ -14,34 +12,25 @@ const PRESET_ABR_SQ: &str = "abr_sq";
 /// that distinction explicit in this crate.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct RawTrack {
-    #[serde(default)]
     pub media: Option<RawMedia>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct RawMedia {
-    #[serde(default)]
     pub transcodings: Option<Vec<RawTranscoding>>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct RawTranscoding {
-    #[serde(default)]
     pub url: Option<String>,
-    #[serde(default)]
     pub preset: Option<String>,
-    #[serde(default)]
     pub snipped: Option<bool>,
-    #[serde(default)]
     pub format: Option<RawFormat>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct RawFormat {
-    #[serde(default)]
     pub protocol: Option<String>,
-    #[serde(default)]
-    pub mime_type: Option<String>,
 }
 
 impl RawTranscoding {
@@ -49,35 +38,6 @@ impl RawTranscoding {
         self.format
             .as_ref()
             .and_then(|format| format.protocol.as_deref())
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TranscodingKind {
-    Hls,
-    Progressive,
-    Drm,
-    Unsupported(String),
-}
-
-impl TranscodingKind {
-    pub fn parse(protocol: Option<&str>) -> Self {
-        let Some(protocol) = protocol.map(str::trim).filter(|p| !p.is_empty()) else {
-            return Self::Unsupported(String::new());
-        };
-
-        let normalized = protocol.to_ascii_lowercase();
-        if normalized == PROTOCOL_HLS {
-            Self::Hls
-        } else if normalized == PROTOCOL_PROGRESSIVE {
-            Self::Progressive
-        } else if normalized.contains("encrypted") {
-            // Covers `cbc-encrypted-hls`, `ctr-encrypted-hls`, and future
-            // encrypted SoundCloud protocol variants.
-            Self::Drm
-        } else {
-            Self::Unsupported(protocol.to_string())
-        }
     }
 }
 
@@ -109,24 +69,9 @@ pub struct TranscodingCandidate<'a> {
 /// tracks containing only `None`/adaptive/URL-less entries must be refetched
 /// as raw JSON. Snipped preview entries are still playable as a fallback.
 pub fn cached_track_has_playable_protocol(track: &Track) -> bool {
-    track
-        .media
-        .as_ref()
-        .and_then(|media| media.transcodings.as_deref())
-        .is_some_and(|transcodings| {
-            transcodings.iter().any(|transcoding| {
-                let protocol = transcoding
-                    .format
-                    .as_ref()
-                    .and_then(|format| format.protocol.as_ref());
-                matches!(protocol, Some(StreamType::Hls | StreamType::Progressive))
-                    && transcoding.preset.as_deref() != Some(PRESET_ABR_SQ)
-                    && transcoding
-                        .url
-                        .as_deref()
-                        .is_some_and(|url| !url.trim().is_empty())
-            })
-        })
+    track_transcodings(track)
+        .iter()
+        .any(is_ready_playable_transcoding)
 }
 
 impl From<&Track> for RawTrack {
@@ -149,7 +94,6 @@ impl From<&Track> for RawTrack {
                                 // All unknown protocols were collapsed to `None` by the SDK.
                                 Some(StreamType::None) | None => None,
                             },
-                            mime_type: format.mime_type.clone(),
                         }),
                     })
                     .collect()

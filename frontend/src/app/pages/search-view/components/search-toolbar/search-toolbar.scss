@@ -80,46 +80,38 @@
 
 .provider-filters {
   .filter-chip {
-    &.youtube {
-      background: var(--vortex-platform-youtube-bg);
-      border-color: var(--vortex-platform-youtube-border);
-      color: var(--vortex-platform-youtube);
+    &.youtube,
+    &.soundcloud {
+      background: var(--provider-bg);
+      border-color: var(--provider-border);
+      color: var(--provider-color);
       opacity: 0.5;
 
       &:hover:not(:disabled) {
-        background: var(--vortex-platform-youtube-bg);
-        color: var(--vortex-platform-youtube);
+        background: var(--provider-bg);
+        color: var(--provider-color);
         opacity: 0.75;
       }
 
       &.active {
-        background: var(--vortex-platform-youtube-bg);
-        border-color: var(--vortex-platform-youtube-border);
-        color: var(--vortex-platform-youtube);
+        background: var(--provider-bg);
+        border-color: var(--provider-border);
+        color: var(--provider-color);
         opacity: 1;
         box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
       }
     }
 
+    &.youtube {
+      --provider-bg: var(--vortex-platform-youtube-bg);
+      --provider-border: var(--vortex-platform-youtube-border);
+      --provider-color: var(--vortex-platform-youtube);
+    }
+
     &.soundcloud {
-      background: var(--vortex-platform-soundcloud-bg);
-      border-color: var(--vortex-platform-soundcloud-border);
-      color: var(--vortex-platform-soundcloud);
-      opacity: 0.5;
-
-      &:hover:not(:disabled) {
-        background: var(--vortex-platform-soundcloud-bg);
-        color: var(--vortex-platform-soundcloud);
-        opacity: 0.75;
-      }
-
-      &.active {
-        background: var(--vortex-platform-soundcloud-bg);
-        border-color: var(--vortex-platform-soundcloud-border);
-        color: var(--vortex-platform-soundcloud);
-        opacity: 1;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-      }
+      --provider-bg: var(--vortex-platform-soundcloud-bg);
+      --provider-border: var(--vortex-platform-soundcloud-border);
+      --provider-color: var(--vortex-platform-soundcloud);
     }
   }
 }

@@ -10,7 +10,7 @@ import { Directive, signal } from '@angular/core';
 export class PasswordToggleDirective {
     public readonly hide = signal(true);
 
-    public toggle(): void {
+    public toggle() {
         this.hide.update((v) => !v);
     }
 }

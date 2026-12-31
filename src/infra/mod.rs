@@ -1,14 +1,18 @@
 mod audio_verify;
 pub mod db;
-pub mod error;
-pub mod events;
-pub mod fs;
+mod error;
+mod events;
+mod fs;
+mod hostname;
 pub mod net;
+mod shell;
 
 pub use audio_verify::verify_audio_file;
 pub use error::{AudioVerifyError, DbError, DbInitError};
 pub use events::EventBus;
-pub use fs::FileService;
+pub use fs::{FileService, size_and_mtime};
+pub use hostname::hostname_or;
+pub use shell::shell_quote;
 
 pub const APP_DIR: &str = "vortex-dl";
 pub const DB_NAME: &str = "vortex.redb";
@@ -30,6 +34,24 @@ pub fn init_logging() {
 pub fn system_time_to_secs(t: std::time::SystemTime) -> u64 {
     t.duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+pub fn now_secs() -> u64 {
+    system_time_to_secs(std::time::SystemTime::now())
+}
+
+pub fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+pub fn now_nanos() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
         .unwrap_or(0)
 }
 

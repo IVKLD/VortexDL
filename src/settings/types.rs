@@ -167,18 +167,11 @@ impl Default for LibrarySyncSettings {
 #[derive(Serialize, Deserialize, Debug, Clone, Default, ToSchema)]
 #[serde(default, rename_all = "camelCase")]
 pub struct UserSettings {
-    #[serde(default)]
     pub soundcloud: SoundcloudSettings,
-    #[serde(default)]
     pub downloads: DownloadSettings,
-    #[serde(default)]
     pub adb: AdbSettings,
-    #[serde(default)]
     pub network: NetworkSettings,
-    #[serde(default)]
     pub system: SystemSettings,
-    #[serde(default)]
     pub webdav: WebDavSettings,
-    #[serde(default)]
     pub library_sync: LibrarySyncSettings,
 }

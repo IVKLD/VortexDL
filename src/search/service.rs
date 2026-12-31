@@ -6,6 +6,8 @@ use crate::{
     },
 };
 
+const CONTINUATION_KEY_SEPARATOR: char = '\u{1f}';
+
 #[derive(Clone)]
 pub struct SearchService {
     pub(super) soundcloud: SoundCloudProvider,
@@ -48,8 +50,8 @@ impl SearchService {
         duration: SearchDurationFilter,
     ) -> Result<SearchResponse, SearchError> {
         if offset == 0
-            && self.youtube.is_youtube_url(query)
-            && let Some(meta) = self.youtube.fetch_metadata(query).await
+            && yt_audio_downloader::is_youtube_url(query)
+            && let meta = self.youtube.fetch_metadata(query).await?
         {
             let (id, vid, item) = SearchTrackItem::from_youtube_meta(&meta);
             self.cache.insert_youtube_id(id, vid);
@@ -59,24 +61,24 @@ impl SearchService {
             });
         }
 
+        let key_prefix = continuation_prefix(query, duration);
         let continuation = if offset > 0 {
-            self.cache.continuation(query)
+            let key = continuation_key(&key_prefix, offset);
+            let Some(token) = self.cache.continuation(&key) else {
+                return Ok(SearchResponse::empty());
+            };
+            Some(token)
         } else {
+            self.cache.clear_continuations(&key_prefix);
             None
         };
 
-        let Some((videos, next_token)) = self
+        let (videos, next_token) = self
             .youtube
             .search_page(query, continuation.as_deref())
-            .await
-        else {
-            return Ok(SearchResponse::empty());
-        };
+            .await?;
 
-        let has_more = next_token.is_some();
-        self.cache.set_continuation(query, next_token);
-
-        let tracks = videos
+        let tracks: Vec<SearchTrackItem> = videos
             .into_iter()
             .filter(|meta| duration.matches(meta.duration_seconds))
             .take(limit)
@@ -86,6 +88,11 @@ impl SearchService {
                 item
             })
             .collect();
+
+        let next_offset = offset + tracks.len();
+        let next_key = continuation_key(&key_prefix, next_offset);
+        self.cache.set_continuation(&next_key, next_token);
+        let has_more = self.cache.continuation(&next_key).is_some();
 
         Ok(SearchResponse { tracks, has_more })
     }
@@ -109,4 +116,17 @@ impl SearchService {
 
         Ok(SearchResponse { tracks, has_more })
     }
+}
+
+fn continuation_prefix(query: &str, duration: SearchDurationFilter) -> String {
+    [
+        query.trim().to_lowercase(),
+        SearchProviderParam::Youtube.as_str().to_string(),
+        duration.as_str().to_string(),
+    ]
+    .join(&CONTINUATION_KEY_SEPARATOR.to_string())
+}
+
+fn continuation_key(prefix: &str, offset: usize) -> String {
+    format!("{prefix}{CONTINUATION_KEY_SEPARATOR}{offset}")
 }

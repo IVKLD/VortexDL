@@ -9,9 +9,16 @@ import { DurationPipe } from '@shared/pipes/duration.pipe';
 import { CompactNumberPipe } from '@shared/pipes/compact-number.pipe';
 import { PlatformChipComponent } from '@shared/components/platform-chip/platform-chip.component';
 import { PlatformPipe } from '@shared/pipes/platform.pipe';
-import { SearchTrackItemRdo } from '@app/pages/search-view/models/search-track-item-rdo.type';
-import { TrackRestrictionService } from '@app/services/track-restriction.service';
+import { SearchTrackItemRdo } from '@shared/models/search-track-item-rdo.type';
+import { TrackRestrictionService } from '@app/services/restrictions/track-restriction.service';
+import { PlayerService } from '@app/services/player/player.service';
+import { DownloadTrackingService } from '@app/services/downloads/download-tracking.service';
+import { TrackActionsService } from '@app/services/library/track-actions.service';
+import { MusicLibraryState } from '@app/services/library/music-library.state';
+import { MusicDetailModalService } from '@app/services/library/music-detail-modal.service';
+import { isSameTrackId } from '@shared/utils/is-same-track-id.util';
 import { trackRestrictionTooltip } from '@shared/utils/track-restriction-tooltip.util';
+import { SearchProvider } from '@app/pages/search-view/models/search-provider.enum';
 
 @Component({
     selector: 'app-search-result-item',
@@ -31,29 +38,54 @@ import { trackRestrictionTooltip } from '@shared/utils/track-restriction-tooltip
     styleUrl: './search-result-item.scss',
 })
 export class SearchResultItemComponent {
-    private readonly restrictions = inject(TrackRestrictionService);
+    private readonly _player = inject(PlayerService);
+    private readonly _restrictions = inject(TrackRestrictionService);
+    private readonly _state = inject(MusicLibraryState);
+    private readonly _tracking = inject(DownloadTrackingService);
+    private readonly _actions = inject(TrackActionsService);
+    private readonly _details = inject(MusicDetailModalService);
 
     readonly track = input.required<SearchTrackItemRdo>();
-    readonly isPlaying = input<boolean>(false);
-    readonly isLoadingStream = input<boolean>(false);
-    readonly isDownloaded = input<boolean>(false);
-    readonly isDownloading = input<boolean>(false);
 
-    protected readonly restriction = computed(() => this.restrictions.resolve(this.track()));
+    protected readonly isPlaying = computed(() =>
+        isSameTrackId(this._player.playingTrackId(), this.track().id)
+    );
+    protected readonly isLoadingStream = computed(() =>
+        isSameTrackId(this._player.loadingTrackId(), this.track().id)
+    );
+    protected readonly isDownloaded = computed(() => this._state.trackIds().has(this.track().id));
+    protected readonly isDownloading = computed(() =>
+        this._tracking.activeDownloads().some((download) => download.id === this.track().id)
+    );
+    protected readonly restriction = computed(() => this._restrictions.resolve(this.track()));
     protected readonly isRestricted = computed(() => this.restriction() !== null);
-    protected readonly restrictionTooltip = computed(() => {
-        const restriction = this.restriction();
-        return restriction ? trackRestrictionTooltip(restriction) : '';
+    protected readonly restrictionTooltip = computed(() =>
+        trackRestrictionTooltip(this.restriction())
+    );
+    protected readonly showGenre = computed(() => {
+        const genre = this.track().genre?.toLowerCase();
+        return Boolean(genre) && genre !== SearchProvider.YouTube && genre !== SearchProvider.SoundCloud;
     });
 
     readonly playTrack = output<SearchTrackItemRdo>();
-    readonly downloadTrack = output<SearchTrackItemRdo>();
-    readonly downloadDirect = output<SearchTrackItemRdo>();
-    readonly deleteTrack = output<SearchTrackItemRdo>();
-    readonly openDetails = output<SearchTrackItemRdo>();
 
-    protected onPlayTrack(): void {
-        if (this.isRestricted()) return;
+    protected onPlayTrack() {
         this.playTrack.emit(this.track());
+    }
+
+    protected onDownloadTrack() {
+        this._actions.downloadTrack(this.track());
+    }
+
+    protected onDownloadDirect() {
+        this._actions.downloadDirect(this.track());
+    }
+
+    protected onDeleteTrack() {
+        this._actions.delete([this.track().id]);
+    }
+
+    protected onOpenDetails() {
+        this._details.open(this.track());
     }
 }

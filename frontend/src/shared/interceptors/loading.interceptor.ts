@@ -1,6 +1,6 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { LoadingService } from '@app/services/loading.service';
+import { LoadingService } from '@shared/services/loading.service';
 import { finalize } from 'rxjs';
 import { BACKGROUND_REQUEST } from './background-request';
 

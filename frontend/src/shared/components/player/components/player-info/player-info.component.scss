@@ -55,7 +55,7 @@
       object-fit: cover;
       border-radius: inherit;
       opacity: 0;
-      transition: opacity 0.2s ease, transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), filter 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+      transition: opacity 0.2s ease, transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 
       &.visible {
         opacity: 1;
@@ -77,6 +77,7 @@
         font-size: 48px;
         width: 48px;
         height: 48px;
+        transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1);
       }
     }
 
@@ -85,8 +86,7 @@
       inset: 0;
       z-index: 2;
       border-radius: inherit;
-      background: color-mix(in srgb, var(--mat-sys-scrim) 45%, transparent);
-      backdrop-filter: blur(4px);
+      background: color-mix(in srgb, var(--mat-sys-scrim) 50%, transparent);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -104,12 +104,19 @@
     }
 
     &:hover {
-      border-color: var(--mat-sys-outline);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+      border-color: color-mix(in srgb, var(--mat-sys-primary) 45%, var(--mat-sys-outline-variant));
+      box-shadow: 0 16px 40px color-mix(in srgb, var(--mat-sys-scrim) 55%, transparent);
 
       img {
         transform: scale(1.06);
-        filter: brightness(0.88);
+      }
+
+      .placeholder {
+        background: var(--mat-sys-surface-container-highest);
+
+        mat-icon {
+          opacity: 0;
+        }
       }
 
       .overlay-hint {
@@ -122,7 +129,7 @@
     }
 
     &:focus-visible {
-      outline: 2px solid var(--mat-sys-outline);
+      outline: 2px solid var(--mat-sys-primary);
       outline-offset: 2px;
     }
   }

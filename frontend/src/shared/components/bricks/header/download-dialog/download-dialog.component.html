@@ -3,7 +3,10 @@
     @if (urlField().value() | platform; as platform) {
         <app-platform-chip [platform]="platform"/>
     }
-    <button mat-dialog-close mat-icon-button>
+    <button
+        mat-dialog-close
+        mat-icon-button
+    >
         <mat-icon>close</mat-icon>
     </button>
 </header>
@@ -14,10 +17,12 @@
             <mat-icon>link</mat-icon>
             SoundCloud or YouTube URL
         </mat-label>
-        <input (keyup.enter)="onDownload()" [formField]="urlField" matInput/>
-        @if (urlField().invalid()) {
-            <mat-error>{{ urlField().errors()[0]?.message || 'Invalid value' }}</mat-error>
-        }
+        <input
+            (keyup.enter)="onDownload()"
+            [formField]="urlField"
+            matInput
+        />
+        <mat-error [appFieldError]="urlField()" />
         <mat-hint>SoundCloud or YouTube Track / Playlist URL</mat-hint>
     </mat-form-field>
 
@@ -26,10 +31,17 @@
             <h3>Recent URLs</h3>
             <mat-list>
                 @for (item of history(); track item) {
-                    <mat-list-item (click)="selectHistory(item)" [class.active]="urlField().value() === item">
+                    <mat-list-item
+                        (click)="applyHistoryItem(item)"
+                        [class.active]="urlField().value() === item"
+                    >
                         <div class="item">
                             <span class="url-text truncate">{{ item }}</span>
-                            <button (click)="removeFromHistory(item)" mat-icon-button>
+                            <button
+                                (click)="$event.stopPropagation(); removeFromHistory(item)"
+                                mat-icon-button
+                                type="button"
+                            >
                                 <mat-icon>close</mat-icon>
                             </button>
                         </div>
@@ -41,9 +53,17 @@
 </mat-dialog-content>
 
 <mat-dialog-actions>
-    <button (click)="onDownloadDirect()" [disabled]="urlField().invalid()" mat-stroked-button>
+    <button
+        (click)="onDownloadDirect()"
+        [disabled]="urlField().invalid()"
+        mat-stroked-button
+    >
         <mat-icon>save</mat-icon>
         Download to browser
     </button>
-    <button (click)="onDownload()" [disabled]="urlField().invalid() || isDownloading()" mat-flat-button>Download</button>
+    <button
+        (click)="onDownload()"
+        [disabled]="urlField().invalid() || isDownloading()"
+        mat-flat-button
+    >Download</button>
 </mat-dialog-actions>

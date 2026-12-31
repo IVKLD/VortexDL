@@ -1,0 +1,33 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--operation-progress-gap, 6px);
+  min-width: 0;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.phase {
+  font-size: var(--operation-phase-font-size, inherit);
+  opacity: var(--operation-phase-opacity, 1);
+}
+
+.count {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-slot {
+  height: 4px;
+}
+
+mat-progress-bar {
+  height: 4px;
+  border-radius: 4px;
+}

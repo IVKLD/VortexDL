@@ -16,9 +16,10 @@ pub use known_hosts::trust_host;
 pub use remote::{git_remote_env, test_connection};
 use sha2::{Digest, Sha256};
 
-use crate::{infra::APP_DIR, library::sync::error::LibrarySyncError};
-
-const DEFAULT_SSH_PORT: u16 = 22;
+use crate::{
+    infra::APP_DIR,
+    library::sync::{error::LibrarySyncError, model::HostKey},
+};
 
 fn config_dir() -> PathBuf {
     dirs::config_dir()
@@ -45,13 +46,6 @@ fn ensure_ssh_dir() -> Result<(), LibrarySyncError> {
     Ok(())
 }
 
-fn key_parts(line: &str) -> Option<(&str, &str)> {
-    let mut parts = line.split_whitespace();
-    let key_type = parts.next()?;
-    let blob = parts.next()?;
-    (!key_type.starts_with('#')).then_some((key_type, blob))
-}
-
 fn fingerprint_blob(blob_base64: &str) -> Result<String, LibrarySyncError> {
     let bytes = STANDARD
         .decode(blob_base64)
@@ -61,8 +55,8 @@ fn fingerprint_blob(blob_base64: &str) -> Result<String, LibrarySyncError> {
 }
 
 fn fingerprint_public_line(line: &str) -> Result<String, LibrarySyncError> {
-    let (_, blob) = key_parts(line).ok_or_else(|| {
+    let key = HostKey::parse_public_line(line).ok_or_else(|| {
         LibrarySyncError::InvalidRemoteUrl("invalid SSH public key file".to_string())
     })?;
-    fingerprint_blob(blob)
+    fingerprint_blob(&key.key_base64)
 }

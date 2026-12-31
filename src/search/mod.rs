@@ -1,8 +1,8 @@
-pub mod cache;
-pub mod error;
-pub mod playlists;
-pub mod service;
-pub mod types;
+mod cache;
+mod error;
+mod playlists;
+mod service;
+mod types;
 
 pub use cache::SearchCache;
 pub use error::SearchError;

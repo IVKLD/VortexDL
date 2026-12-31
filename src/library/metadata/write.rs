@@ -22,11 +22,12 @@ pub struct SaveTrackArgs<'a> {
     pub artist: &'a str,
     pub artwork_url: Option<&'a Url>,
     pub source_url: Option<&'a Url>,
+    pub platform: SourcePlatform,
     pub artwork_data: Option<Vec<u8>>,
 }
 
 /// What: Writes ID3v2.3 tags and embedded cover artwork into an audio file.
-/// Flow: Called by `finalize_single_track` after downloading completes.
+/// Flow: Called by `LibraryService::register_downloaded_track` after downloading completes.
 /// Why:  Ensures downloaded tracks have consistent artist/title tags, embedded album artwork,
 ///       and custom metadata (like track ID) so VortexDL can recognize them on future rescans.
 pub fn save_track_info(args: SaveTrackArgs) -> Result<(), MetadataError> {
@@ -35,10 +36,9 @@ pub fn save_track_info(args: SaveTrackArgs) -> Result<(), MetadataError> {
     tag.set_title(args.title);
     tag.set_artist(args.artist);
 
-    let platform =
-        SourcePlatform::detect_from_optional_url(args.source_url.map(|u| u.as_str())).as_str();
+    let platform = args.platform;
 
-    let source_id = if platform == "youtube" {
+    let source_id = if platform == SourcePlatform::YouTube {
         args.source_url
             .and_then(|u| yt_audio_downloader::extract_video_id(u.as_str()).ok())
             .unwrap_or_else(|| args.sc_id.to_string())
@@ -47,7 +47,7 @@ pub fn save_track_info(args: SaveTrackArgs) -> Result<(), MetadataError> {
     };
 
     set_txxx(&mut tag, TAG_TRACK_ID, &source_id);
-    set_txxx(&mut tag, TAG_PLATFORM, platform);
+    set_txxx(&mut tag, TAG_PLATFORM, platform.as_str());
 
     if let Some(url) = args.artwork_url {
         set_txxx(&mut tag, TAG_ARTWORK_URL, url.as_str());

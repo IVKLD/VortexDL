@@ -1,0 +1,69 @@
+<div class="row">
+    <mat-form-field class="grow">
+        <mat-label><mat-icon>link</mat-icon> Remote URL</mat-label>
+        <input
+            [formField]="form().remoteUrl"
+            matInput
+            placeholder="https://github.com/user/music-library.git"
+        />
+        <mat-hint>Git remote repository URL used to synchronize your library</mat-hint>
+        <mat-error [appFieldError]="form().remoteUrl()" />
+    </mat-form-field>
+</div>
+
+@let remoteUrl = form().remoteUrl().value().trim();
+@let isHttpRemote = remoteUrl.startsWith('http://') || remoteUrl.startsWith('https://');
+
+@if (isHttpRemote) {
+    <div class="row">
+        <mat-form-field>
+            <mat-label><mat-icon>person</mat-icon> Username</mat-label>
+            <input
+                [formField]="form().username"
+                matInput
+                placeholder="forgejo-user"
+                autocomplete="username"
+            />
+            <mat-hint>Forgejo/Gitea login for HTTP Git</mat-hint>
+        </mat-form-field>
+        <app-password-field
+            [field]="form().password"
+            hint="Password or access token (both are supported)"
+            icon="key"
+            label="Password / Access Token"
+            autocomplete="current-password"
+            class="grow"
+        />
+    </div>
+
+    @if (remoteUrl.startsWith('http://')) {
+        <div class="warning">
+            <mat-icon>warning</mat-icon>
+            <span>
+                Plain HTTP sends login and token unencrypted. Use it only on a trusted local network; prefer SSH
+                or enable HTTPS on Forgejo.
+            </span>
+        </div>
+    }
+} @else {
+    @if (remoteUrl.length > 0) {
+        <div class="row">
+            <mat-form-field class="grow">
+                <mat-label><mat-icon>key</mat-icon> SSH Authentication</mat-label>
+                <mat-select [formField]="form().sshAuthMode">
+                    <mat-option [value]="SshAuthMode.System">System SSH (ssh-agent / ~/.ssh)</mat-option>
+                    <mat-option [value]="SshAuthMode.App">VortexDL key (no passphrase)</mat-option>
+                </mat-select>
+                <mat-hint>The server fingerprint is confirmed once on first connection and remembered.</mat-hint>
+            </mat-form-field>
+        </div>
+
+        @if (form().sshAuthMode().value() === SshAuthMode.App) {
+            <app-library-sync-key />
+        } @else {
+            <p class="status-placeholder">
+                Uses your existing system SSH keys or ssh-agent. If the key has a passphrase, load it into ssh-agent first.
+            </p>
+        }
+    }
+}

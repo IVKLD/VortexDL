@@ -11,37 +11,13 @@
 .pane {
   grid-column: 1;
   grid-row: 1;
-  opacity: 1;
-  transition: opacity 0.28s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-              filter 0.25s ease;
-
-  @starting-style {
-    opacity: 0;
-  }
 }
 
 .results-pane {
-  grid-column: 1;
-  grid-row: 1;
   display: none;
-  opacity: 0;
-  will-change: opacity;
-  transition: opacity 0.28s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-              filter 0.25s ease,
-              display 0.3s allow-discrete;
 
   &.visible {
     display: block;
-    opacity: 1;
-    
-    @starting-style {
-      opacity: 0;
-    }
-  }
-
-  &.dimmed {
-    opacity: 0.45;
-    pointer-events: none;
   }
 }
 

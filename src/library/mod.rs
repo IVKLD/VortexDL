@@ -1,8 +1,8 @@
-pub mod error;
+mod error;
 mod index;
-pub mod metadata;
+mod metadata;
 mod scanner;
-pub mod service;
+mod service;
 pub mod sync;
 mod types;
 

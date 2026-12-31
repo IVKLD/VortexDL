@@ -58,21 +58,29 @@ impl SearchCache {
         insert_bounded(&mut inner.soundcloud_tracks, id, track, MAX_TRACKS);
     }
 
-    pub fn continuation(&self, query: &str) -> Option<String> {
+    pub fn continuation(&self, key: &str) -> Option<String> {
         self.inner
             .lock_unpoisoned()
             .continuations
-            .get(&query.to_lowercase())
+            .get(&key.to_lowercase())
             .cloned()
     }
 
-    pub fn set_continuation(&self, query: &str, token: Option<String>) {
+    pub fn set_continuation(&self, key: &str, token: Option<String>) {
         let mut inner = self.inner.lock_unpoisoned();
-        let key = query.to_lowercase();
+        let key = key.to_lowercase();
         if let Some(token) = token {
             insert_bounded(&mut inner.continuations, key, token, MAX_CONTINUATIONS);
         } else {
             inner.continuations.remove(&key);
         }
+    }
+
+    pub fn clear_continuations(&self, key_prefix: &str) {
+        let prefix = key_prefix.to_lowercase();
+        self.inner
+            .lock_unpoisoned()
+            .continuations
+            .retain(|key, _| !key.starts_with(&prefix));
     }
 }

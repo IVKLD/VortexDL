@@ -42,6 +42,14 @@ for d in /storage/*; do
 done
 "#;
 
+fn storage_type_for_path(path: &str) -> StorageType {
+    if path.contains("/storage/") && !path.contains("/emulated/") {
+        StorageType::SdCard
+    } else {
+        StorageType::Internal
+    }
+}
+
 fn process_volume(
     root_entry: Option<(String, String)>,
     subs: Vec<String>,
@@ -51,12 +59,8 @@ fn process_volume(
     let Some((name, root)) = root_entry else {
         return;
     };
-    let is_internal = name == "emulated";
-    let storage_type = if is_internal {
-        StorageType::Internal
-    } else {
-        StorageType::SdCard
-    };
+    let storage_type = storage_type_for_path(&root);
+    let is_internal = matches!(&storage_type, StorageType::Internal);
 
     if subs.is_empty() {
         let key = root.to_lowercase();
@@ -94,7 +98,10 @@ fn process_volume(
     }
 }
 
-pub async fn get_device_storages(device: &str) -> Result<Vec<StorageInfo>, DeviceError> {
+pub async fn get_device_storages(
+    device: &str,
+    custom_path: Option<&str>,
+) -> Result<Vec<StorageInfo>, DeviceError> {
     let mut storages = Vec::new();
 
     match adb::exec_shell(device, PROBE_SCRIPT.trim()).await {
@@ -125,6 +132,22 @@ pub async fn get_device_storages(device: &str) -> Result<Vec<StorageInfo>, Devic
         }
         Err(e) => {
             tracing::warn!("Failed to query /storage via ADB: {e}");
+        }
+    }
+
+    if let Some(custom_path) = custom_path {
+        let already_listed = storages
+            .iter()
+            .any(|s| s.path.eq_ignore_ascii_case(custom_path));
+        if !already_listed && device_dir_exists(device, custom_path).await {
+            storages.insert(
+                0,
+                StorageInfo {
+                    name: format!("Configured ({custom_path})"),
+                    path: custom_path.to_string(),
+                    storage_type: storage_type_for_path(custom_path),
+                },
+            );
         }
     }
 

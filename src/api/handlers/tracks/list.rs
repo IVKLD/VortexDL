@@ -30,7 +30,7 @@ pub async fn get_tracks(
     Query(query): Query<TracksQuery>,
 ) -> impl IntoResponse {
     let records: Vec<TrackRecord> = state
-        .library_service()
+        .library
         .map_tracks(
             query.sort.as_deref(),
             query.order.as_deref(),

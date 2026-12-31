@@ -1,8 +1,16 @@
 @let currentTrack = track();
 
-<div class="cover-wrapper" (click)="openDetails.emit(currentTrack)" role="button" tabindex="0">
+<div
+    class="cover-wrapper"
+    (click)="openDetails.emit(currentTrack)"
+    role="button"
+    tabindex="0"
+>
     @if (loading()) {
-        <div class="skeleton-block cover-skeleton" aria-hidden="true"></div>
+        <div
+            class="skeleton-block cover-skeleton"
+            aria-hidden="true"
+        ></div>
     } @else if (currentTrack.artworkUrl) {
         @if (imageFailed()) {
             <div class="placeholder">
@@ -10,12 +18,17 @@
             </div>
         } @else {
             @if (!imageLoaded()) {
-                <div class="skeleton-block cover-skeleton" aria-hidden="true"></div>
+                <div
+                    class="skeleton-block cover-skeleton"
+                    aria-hidden="true"
+                ></div>
             }
             <img
                 [ngSrc]="currentTrack.artworkUrl"
+                ngSrcset="1x, 2x"
                 alt="Artwork"
                 height="160"
+                priority
                 width="160"
                 [class.visible]="imageLoaded()"
                 (load)="onImageLoad()"
@@ -36,8 +49,14 @@
 
 <div class="details">
     @if (loading()) {
-        <span class="skeleton-block skeleton-line title" aria-hidden="true"></span>
-        <span class="skeleton-block skeleton-line artist" aria-hidden="true"></span>
+        <span
+            class="skeleton-block skeleton-line title"
+            aria-hidden="true"
+        ></span>
+        <span
+            class="skeleton-block skeleton-line artist"
+            aria-hidden="true"
+        ></span>
     } @else {
         <h3 class="truncate">{{ currentTrack.title }}</h3>
         <p class="truncate">{{ currentTrack.artist }}</p>

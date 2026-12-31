@@ -9,6 +9,7 @@ import {
 } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { ConfirmDialogData } from '@shared/components/dialogs/confirm/models/confirm-dialog-data.type';
+import { DialogResult } from '@shared/models/dialog-result.enum';
 
 @Component({
     selector: 'app-confirm-dialog',
@@ -18,4 +19,5 @@ import { ConfirmDialogData } from '@shared/components/dialogs/confirm/models/con
 })
 export class ConfirmDialogComponent {
     protected readonly data = inject<ConfirmDialogData>(MAT_DIALOG_DATA);
+    protected readonly DialogResult = DialogResult;
 }

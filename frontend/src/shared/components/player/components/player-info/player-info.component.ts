@@ -16,8 +16,6 @@ export class PlayerInfoComponent {
     public readonly track = input.required<PlayableTrack>();
     public readonly loading = input(false);
 
-    private imageKey = '';
-
     protected readonly imageLoaded = signal(false);
     protected readonly imageFailed = signal(false);
 
@@ -25,22 +23,18 @@ export class PlayerInfoComponent {
 
     constructor() {
         effect(() => {
-            const track = this.track();
-            const key = `${track.id}|${track.artworkUrl ?? ''}`;
-            if (key === this.imageKey) {
-                return;
-            }
-            this.imageKey = key;
+            this.track();
+
             this.imageLoaded.set(false);
             this.imageFailed.set(false);
         });
     }
 
-    protected onImageLoad(): void {
+    protected onImageLoad() {
         this.imageLoaded.set(true);
     }
 
-    protected onImageError(): void {
+    protected onImageError() {
         this.imageFailed.set(true);
     }
 }

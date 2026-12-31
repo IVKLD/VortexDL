@@ -3,13 +3,10 @@ use std::time::Duration;
 use tokio::task::JoinHandle;
 
 use crate::{
-    devices::{adb, error::DeviceError, registry},
-    downloader::{MessageLevel, ServerEvent},
+    devices::{adb, apply_target, enabled_targets, error::DeviceError, registry},
+    events::ServerEvent,
     infra::EventBus,
-    library::{
-        LibraryService,
-        sync::{LibrarySyncService, SyncApplyRequest},
-    },
+    library::{LibraryService, sync::LibrarySyncService},
     settings::SettingsManager,
 };
 
@@ -99,9 +96,14 @@ async fn run_device_tracker(
             if adb_settings.auto_sync
                 && let Some(cfg) = adb_settings.find_enabled_device(&id)
             {
+                let remote_dir = cfg.remote_music_dir.trim();
+                if remote_dir.trim_matches('/').is_empty() {
+                    tracing::warn!("ADB device {id}: empty remoteMusicDir; skipping auto sync");
+                    continue;
+                }
                 spawn_sync(
                     id,
-                    cfg.remote_music_dir.clone(),
+                    remote_dir.to_string(),
                     library.clone(),
                     settings.clone(),
                     events.clone(),
@@ -125,16 +127,14 @@ pub async fn sync_connected(library: LibraryService, settings: SettingsManager, 
     };
 
     let connected = registry::get_connected_devices();
-    for id in connected.iter() {
-        if let Some(cfg) = adb_settings.find_enabled_device(id) {
-            spawn_sync(
-                id.to_string(),
-                cfg.remote_music_dir.clone(),
-                library.clone(),
-                settings.clone(),
-                events.clone(),
-            );
-        }
+    for (device_id, remote_music_dir) in enabled_targets(&adb_settings, connected) {
+        spawn_sync(
+            device_id,
+            remote_music_dir,
+            library.clone(),
+            settings.clone(),
+            events.clone(),
+        );
     }
 }
 
@@ -147,26 +147,23 @@ fn spawn_sync(
 ) {
     tokio::spawn(async move {
         let service = LibrarySyncService::new(library, settings, events.clone());
-        match service
-            .apply_adb(&device_id, &remote_music_dir, &SyncApplyRequest::default())
-            .await
-        {
-            Ok(outcome) if outcome.status == "conflicts" => {
-                let message = format!(
-                    "Library sync with {device_id} has {} conflict(s); resolve them in settings",
-                    outcome.conflicts.len()
-                );
-                tracing::warn!("{message}");
-                events.publish(ServerEvent::Message {
-                    message,
-                    level: MessageLevel::Error,
-                });
+        match apply_target(&service, &device_id, &remote_music_dir).await {
+            Ok(outcome) if outcome.is_conflicts() => {
+                let error = DeviceError::SyncConflicts {
+                    device_id: device_id.clone(),
+                    conflicts: outcome.conflicts.len(),
+                };
+                let message = error.to_string();
+                tracing::error!("{message}");
+                events.publish(ServerEvent::Error { message });
             }
             Ok(outcome) => {
                 tracing::info!("ADB device {device_id} library sync: {}", outcome.message);
             }
             Err(e) => {
-                tracing::error!("ADB device {device_id} sync failed: {e}");
+                let message = format!("ADB device {device_id} sync failed: {e}");
+                tracing::error!("{message}");
+                events.publish(ServerEvent::Error { message });
             }
         }
     });

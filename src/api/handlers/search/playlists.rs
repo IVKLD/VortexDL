@@ -25,6 +25,6 @@ pub async fn search_playlists(
     State(state): State<AppState>,
     Query(params): Query<PlaylistQuery>,
 ) -> Result<impl IntoResponse, SearchError> {
-    let response = state.search_service().search_playlists(params).await?;
+    let response = state.search_service.search_playlists(params).await?;
     Ok(Json(response))
 }

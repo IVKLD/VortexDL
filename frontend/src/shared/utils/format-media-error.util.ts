@@ -11,12 +11,15 @@ export const formatMediaError = (error: MediaError | null): string => {
     if (!error) {
         return 'Unknown media error [MEDIA_ERR_UNKNOWN]';
     }
+
     const info = MEDIA_ERROR_CODES[error.code];
+
     if (!info) {
         return error.message
             ? `${error.message} [MEDIA_ERR_${error.code}]`
             : `Unknown media error [MEDIA_ERR_${error.code}]`;
     }
+
     const detail = error.message?.trim();
     return detail
         ? `${info.description}: ${detail} [${info.code}]`

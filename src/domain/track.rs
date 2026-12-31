@@ -3,7 +3,7 @@ use soundcloud_rs::Track;
 use url::Url;
 use yt_audio_downloader::{models::VideoMetadata, youtube_id_to_i64};
 
-use crate::domain::track_name::parse_track_metadata;
+use crate::domain::{SourcePlatform, track_name::parse_track_metadata};
 
 #[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq, Eq, utoipa::ToSchema)]
 pub struct TrackMetadata {
@@ -12,7 +12,7 @@ pub struct TrackMetadata {
     pub title: String,
     pub artwork_url: Option<String>,
     pub source_url: Option<String>,
-    pub platform: String,
+    pub platform: SourcePlatform,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, utoipa::ToSchema)]
@@ -25,6 +25,8 @@ pub struct DiscoveredTrack {
     #[schema(value_type = Option<String>)]
     pub permalink_url: Option<Url>,
     pub duration_ms: Option<u64>,
+    #[serde(default)]
+    pub platform: SourcePlatform,
 }
 
 impl DiscoveredTrack {
@@ -50,6 +52,7 @@ impl DiscoveredTrack {
             artwork_url,
             permalink_url,
             duration_ms,
+            platform: SourcePlatform::SoundCloud,
         })
     }
 }
@@ -71,6 +74,7 @@ impl From<&VideoMetadata> for DiscoveredTrack {
             artwork_url,
             permalink_url,
             duration_ms: Some(meta.duration_seconds.saturating_mul(1000)),
+            platform: SourcePlatform::YouTube,
         }
     }
 }

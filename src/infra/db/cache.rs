@@ -5,7 +5,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     domain::TrackMetadata,
-    infra::{DbError, db::get_db},
+    infra::{
+        DbError,
+        db::{apply_json_changes, get_db, load_json_map},
+    },
 };
 
 const CACHE_TABLE: TableDefinition<&str, &str> = TableDefinition::new("track_cache");
@@ -23,22 +26,7 @@ pub struct TrackCacheRepo;
 
 impl TrackCacheRepo {
     pub fn get_all() -> Result<HashMap<String, CachedTrack>, DbError> {
-        let db = get_db();
-        let read_txn = db.begin_read()?;
-
-        let mut map = HashMap::new();
-        let table = match read_txn.open_table(CACHE_TABLE) {
-            Ok(t) => t,
-            Err(_) => return Ok(map),
-        };
-
-        for (key, value) in table.iter()?.flatten() {
-            if let Ok(cached) = serde_json::from_str::<CachedTrack>(value.value()) {
-                map.insert(key.value().to_string(), cached);
-            }
-        }
-
-        Ok(map)
+        load_json_map(CACHE_TABLE)
     }
 
     pub fn update_batch(
@@ -61,25 +49,7 @@ impl TrackCacheRepo {
         I: IntoIterator<Item = (&'a str, &'a CachedTrack)>,
         R: IntoIterator<Item = &'a str>,
     {
-        let mut to_update = to_update.into_iter().peekable();
-        let mut to_remove = to_remove.into_iter().peekable();
-        if to_update.peek().is_none() && to_remove.peek().is_none() {
-            return Ok(());
-        }
-        let db = get_db();
-        let write_txn = db.begin_write()?;
-        {
-            let mut table = write_txn.open_table(CACHE_TABLE)?;
-            for path in to_remove {
-                table.remove(path)?;
-            }
-            for (path, cached) in to_update {
-                let json = serde_json::to_string(cached)?;
-                table.insert(path, json.as_str())?;
-            }
-        }
-        write_txn.commit()?;
-        Ok(())
+        apply_json_changes(CACHE_TABLE, to_update, to_remove)
     }
 }
 

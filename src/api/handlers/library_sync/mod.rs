@@ -1,12 +1,7 @@
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use axum::{Json, extract::State, http::StatusCode};
 
 use crate::{
     app::AppState,
-    devices::DeviceError,
     library::sync::{
         GenerateSshKeyRequest, GitConnectionTestRequest, GitConnectionTestResult, LibrarySyncError,
         LibrarySyncStatusDto, SshKeyInfoDto, SyncApplyRequest, SyncOutcomeDto, SyncPlanDto,
@@ -25,7 +20,7 @@ use crate::{
 pub async fn get_library_sync_status(
     State(state): State<AppState>,
 ) -> Result<Json<LibrarySyncStatusDto>, LibrarySyncError> {
-    let status = state.library_sync_service().status().await?;
+    let status = state.library_sync_service.status().await?;
     Ok(Json(status))
 }
 
@@ -39,7 +34,7 @@ pub async fn get_library_sync_status(
 pub async fn plan_git_library_sync(
     State(state): State<AppState>,
 ) -> Result<Json<SyncPlanDto>, LibrarySyncError> {
-    let plan = state.library_sync_service().plan_git().await?;
+    let plan = state.library_sync_service.plan_git().await?;
     Ok(Json(plan))
 }
 
@@ -55,7 +50,7 @@ pub async fn apply_git_library_sync(
     State(state): State<AppState>,
     Json(body): Json<SyncApplyRequest>,
 ) -> Result<Json<SyncOutcomeDto>, LibrarySyncError> {
-    let outcome = state.library_sync_service().apply_git(&body).await?;
+    let outcome = state.library_sync_service.apply_git(&body).await?;
     Ok(Json(outcome))
 }
 
@@ -120,64 +115,4 @@ pub async fn trust_ssh_host(
     } = body;
     auth::trust_host(&host, port, &fingerprint, replace).await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-async fn resolve_remote_music_dir(
-    state: &AppState,
-    device_id: &str,
-) -> Result<String, LibrarySyncError> {
-    state
-        .settings
-        .read()
-        .await
-        .adb
-        .remote_music_dir_for(device_id)
-        .map(str::to_string)
-        .ok_or(LibrarySyncError::Device(DeviceError::NotConfigured))
-}
-
-#[utoipa::path(
-    method(post),
-    path = "/api/devices/{device_id}/sync/plan",
-    params(
-        ("device_id" = String, Path, description = "ADB Device ID")
-    ),
-    responses(
-        (status = 200, description = "Plan library synchronization with device", body = SyncPlanDto)
-    )
-)]
-pub async fn plan_device_library_sync(
-    State(state): State<AppState>,
-    Path(device_id): Path<String>,
-) -> Result<Json<SyncPlanDto>, LibrarySyncError> {
-    let remote_dir = resolve_remote_music_dir(&state, &device_id).await?;
-    let plan = state
-        .library_sync_service()
-        .plan_adb(&device_id, &remote_dir)
-        .await?;
-    Ok(Json(plan))
-}
-
-#[utoipa::path(
-    method(post),
-    path = "/api/devices/{device_id}/sync/apply",
-    params(
-        ("device_id" = String, Path, description = "ADB Device ID")
-    ),
-    request_body = SyncApplyRequest,
-    responses(
-        (status = 200, description = "Apply library synchronization with device", body = SyncOutcomeDto)
-    )
-)]
-pub async fn apply_device_library_sync(
-    State(state): State<AppState>,
-    Path(device_id): Path<String>,
-    Json(body): Json<SyncApplyRequest>,
-) -> Result<Json<SyncOutcomeDto>, LibrarySyncError> {
-    let remote_dir = resolve_remote_music_dir(&state, &device_id).await?;
-    let outcome = state
-        .library_sync_service()
-        .apply_adb(&device_id, &remote_dir, &body)
-        .await?;
-    Ok(Json(outcome))
 }

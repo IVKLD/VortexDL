@@ -1,32 +1,38 @@
 use std::{
     collections::{HashMap, HashSet},
     future::Future,
-    path::{Path, PathBuf},
 };
 
-use super::{LibrarySyncService, PreparedSync, now_ms};
+use super::{LibrarySyncService, PreparedSync};
 use crate::{
-    infra::system_time_to_secs,
+    events::OperationEmitter,
+    infra::db::apply_json_changes,
     library::{
         LibraryTrack,
         sync::{
             error::LibrarySyncError,
             model::{LibraryManifest, ManifestEntry, SyncOutcomeDto, Tombstone},
             plan::{DeleteAction, restore_base_for_skipped},
-            state::{self, LocalTrackState, PeerState, SyncMeta},
+            state::{self, LocalTrackState, PeerState, SyncMeta, TOMBS_TABLE, TRACKS_TABLE},
         },
     },
 };
 
 #[derive(Default)]
 pub(super) struct PendingStateChanges {
-    state_upserts: HashMap<String, LocalTrackState>,
-    state_removes: HashSet<String>,
-    tomb_upserts: HashMap<String, Tombstone>,
-    tomb_removes: HashSet<String>,
+    pub(super) state_upserts: HashMap<String, LocalTrackState>,
+    pub(super) state_removes: HashSet<String>,
+    pub(super) tomb_upserts: HashMap<String, Tombstone>,
+    pub(super) tomb_removes: HashSet<String>,
 }
 
 impl PendingStateChanges {
+    fn needs_reindex(&self) -> bool {
+        !self.state_upserts.is_empty()
+            || !self.state_removes.is_empty()
+            || !self.tomb_upserts.is_empty()
+    }
+
     pub(super) fn record_local_write(
         &mut self,
         entry: &ManifestEntry,
@@ -67,9 +73,8 @@ impl PendingStateChanges {
 impl LibrarySyncService {
     pub(super) async fn finish_apply<Fut>(
         &self,
+        operation: &OperationEmitter<'_>,
         prepared: &PreparedSync,
-        op_id: &str,
-        label: &str,
         apply: Fut,
     ) -> Result<SyncOutcomeDto, LibrarySyncError>
     where
@@ -77,7 +82,7 @@ impl LibrarySyncService {
     {
         if !prepared.plan.conflicts.is_empty() {
             return Ok(SyncOutcomeDto {
-                status: "conflicts".to_string(),
+                status: SyncOutcomeDto::STATUS_CONFLICTS.to_string(),
                 pulled: 0,
                 deleted_local: 0,
                 pushed: 0,
@@ -86,11 +91,9 @@ impl LibrarySyncService {
                 message: "Resolve conflicts before syncing".to_string(),
             });
         }
-        self.progress(op_id, label, "Applying library changes...", false, None)
-            .await;
+        operation.start("Applying library changes...");
         if let Err(e) = apply.await {
-            self.progress(op_id, label, &e.to_string(), true, Some(e.to_string()))
-                .await;
+            operation.fail(e.to_string());
             return Err(e);
         }
         let pulled = prepared.plan.to_local_write.len() as u64;
@@ -100,9 +103,9 @@ impl LibrarySyncService {
         let message = format!(
             "Synced: pulled {pulled}, deleted {deleted_local}, pushed {pushed}, removed {deleted_remote}"
         );
-        self.progress(op_id, label, &message, true, None).await;
+        operation.finish(&message, 0, None);
         Ok(SyncOutcomeDto {
-            status: "applied".to_string(),
+            status: SyncOutcomeDto::STATUS_APPLIED.to_string(),
             pulled,
             deleted_local,
             pushed,
@@ -117,30 +120,35 @@ impl LibrarySyncService {
         changes: &mut PendingStateChanges,
         actions: &[DeleteAction],
         local_tracks: &HashMap<String, LibraryTrack>,
-    ) {
+    ) -> Result<(), LibrarySyncError> {
         for action in actions {
-            if let Some(track) = local_tracks.get(&action.key) {
-                let _ = self.library.remove_tracks(vec![track.metadata.id]).await;
+            if let Some(track) = local_tracks.get(&action.key)
+                && let Err(e) = self.library.remove_tracks(vec![track.metadata.id]).await
+            {
+                tracing::error!("Failed to remove local track {}: {e}", action.key);
+                return Err(e.into());
             }
             changes.record_local_delete(action);
         }
+        Ok(())
+    }
+
+    pub(super) async fn apply_pending_state_changes(
+        &self,
+        changes: &PendingStateChanges,
+    ) -> Result<(), LibrarySyncError> {
+        apply_json_changes(TRACKS_TABLE, &changes.state_upserts, &changes.state_removes)?;
+        apply_json_changes(TOMBS_TABLE, &changes.tomb_upserts, &changes.tomb_removes)?;
+        Ok(())
     }
 
     pub(super) async fn flush_state_changes(
         &self,
         changes: &PendingStateChanges,
     ) -> Result<(), LibrarySyncError> {
-        if !changes.state_upserts.is_empty() || !changes.state_removes.is_empty() {
-            state::apply_track_state_changes(&changes.state_upserts, &changes.state_removes)?;
-        }
-        if !changes.tomb_upserts.is_empty() || !changes.tomb_removes.is_empty() {
-            state::apply_tombstone_changes(&changes.tomb_upserts, &changes.tomb_removes)?;
-        }
-        if !changes.state_upserts.is_empty()
-            || !changes.state_removes.is_empty()
-            || !changes.tomb_upserts.is_empty()
-        {
-            self.library.reindex().await;
+        self.apply_pending_state_changes(changes).await?;
+        if changes.needs_reindex() {
+            self.library.reindex().await?;
         }
         Ok(())
     }
@@ -195,34 +203,4 @@ pub(super) fn old_remote_rel_path(prepared: &PreparedSync, key: &str) -> Option<
                 .and_then(|b| b.entries.get(key))
         })
         .map(|e| e.rel_path.clone())
-}
-
-pub(super) async fn copy_file_atomic(
-    source: &Path,
-    target: &Path,
-) -> Result<(u64, u64), LibrarySyncError> {
-    if let Some(parent) = target.parent() {
-        tokio::fs::create_dir_all(parent).await?;
-    }
-    let tmp = PathBuf::from(format!("{}.part", target.display()));
-    if let Err(e) = tokio::fs::copy(source, &tmp).await {
-        let _ = tokio::fs::remove_file(&tmp).await;
-        return Err(LibrarySyncError::Io(e));
-    }
-    if let Err(e) = tokio::fs::rename(&tmp, target).await {
-        let _ = tokio::fs::remove_file(&tmp).await;
-        return Err(LibrarySyncError::Io(e));
-    }
-    fs_stats(target).await
-}
-
-pub(super) async fn fs_stats(path: &Path) -> Result<(u64, u64), LibrarySyncError> {
-    let meta = tokio::fs::metadata(path).await?;
-    let size = meta.len();
-    let mtime = meta
-        .modified()
-        .ok()
-        .map(system_time_to_secs)
-        .unwrap_or_else(|| now_ms() / 1000);
-    Ok((size, mtime))
 }

@@ -2,8 +2,10 @@ use std::{future::Future, sync::Arc};
 
 use url::Url;
 
-use crate::downloader::{
-    DownloadError, queue::DownloadQueue, service::DownloadService, types::ServerEvent,
+use crate::{
+    api::types::{ApiStatus, DownloadStartResponse},
+    downloader::{DownloadError, queue::DownloadQueue, service::DownloadService},
+    events::ServerEvent,
 };
 
 pub(super) struct ReservedUrlGuard {
@@ -21,6 +23,27 @@ impl Drop for ReservedUrlGuard {
 }
 
 impl DownloadService {
+    pub(super) fn queued_response(url: &Url, prefix: &str) -> DownloadStartResponse {
+        DownloadStartResponse {
+            status: ApiStatus::Queued,
+            message: format!("{prefix}{url}"),
+        }
+    }
+
+    pub(super) fn spawn_download_job<F, Fut>(&self, url: &Url, job: F) -> Result<(), DownloadError>
+    where
+        F: FnOnce(Self, Url) -> Fut + Send + 'static,
+        Fut: Future<Output = Result<(), DownloadError>> + Send + 'static,
+    {
+        self.reserve_and_spawn(url, move |service, target_url| async move {
+            if let Err(e) = job(service.clone(), target_url).await {
+                service.queue.publish(ServerEvent::Error {
+                    message: format!("Download failed: {e}"),
+                });
+            }
+        })
+    }
+
     pub(super) fn reserve_and_spawn<F, Fut>(&self, url: &Url, job: F) -> Result<(), DownloadError>
     where
         F: FnOnce(Self, Url) -> Fut + Send + 'static,

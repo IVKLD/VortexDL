@@ -175,7 +175,7 @@ vortex-dl [URL] --output /path/to/music
 
 ### Requirements
 
-*   **Rust** (2024 edition, stable)
+*   **Rust** (2024 edition; `rust-toolchain.toml` pins nightly — required for unstable `rustfmt` options in `rustfmt.toml`)
 *   **Node.js** (18+) and **Yarn**
 *   **[Just](https://github.com/casey/just)** (task runner)
 *   **FFmpeg** (for audio transcoding)

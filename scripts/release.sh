@@ -6,13 +6,19 @@ BLUE='\033[0;34m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
+CURRENT_BRANCH=$(git branch --show-current)
+if [[ "$CURRENT_BRANCH" != "main" ]]; then
+    echo -e "${YELLOW}Releases are created automatically when dev is merged into main. Manual release from '${CURRENT_BRANCH}' is forbidden.${NC}"
+    exit 1
+fi
+
 if ! git diff-index --quiet HEAD --; then
     echo -e "${YELLOW}Warning: You have uncommitted changes. Please commit or stash them first.${NC}"
     exit 1
 fi
 
-echo -e "${BLUE}Fetching and rebasing main branch to get latest remote updates...${NC}"
-git pull --rebase origin main
+echo -e "${BLUE}Fetching main branch to get latest remote updates...${NC}"
+git pull --ff-only origin main
 
 CURRENT_VERSION=$(grep "^version =" Cargo.toml | head -n 1 | cut -d '"' -f 2)
 echo -e "${BLUE}Current version:${NC} $CURRENT_VERSION"
@@ -25,10 +31,8 @@ NEW_VERSION=${NEW_VERSION:-$SUGGESTED_VERSION}
 
 echo -e "${BLUE}Updating to version:${NC} $NEW_VERSION"
 
-sed -i "s/^version = \"$CURRENT_VERSION\"/version = \"$NEW_VERSION\"/" Cargo.toml
-sed -i "0,/\"version\": \"$CURRENT_VERSION\"/s/\"version\": \"$CURRENT_VERSION\"/\"version\": \"$NEW_VERSION\"/" frontend/package.json
-
-cargo check --quiet 2>/dev/null || true
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+"$SCRIPT_DIR/bump-version.sh" "$NEW_VERSION"
 
 git add Cargo.toml Cargo.lock frontend/package.json
 

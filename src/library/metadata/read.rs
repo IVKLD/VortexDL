@@ -9,7 +9,7 @@ use id3::{Tag, TagLike};
 use crate::{
     domain::{self, SourcePlatform, TrackMetadata},
     library::metadata::{
-        id3::{get_txxx, get_txxx_with_legacy},
+        id3::{get_tag, get_txxx, get_txxx_with_legacy},
         tags::{
             LEGACY_SC_ARTWORK_URL, LEGACY_SC_IDENTIFIER, LEGACY_SC_SOURCE_URL, TAG_ARTWORK_URL,
             TAG_PLATFORM, TAG_SOURCE_URL, TAG_TRACK_ID,
@@ -41,12 +41,12 @@ fn extract_track_id(tag: Option<&Tag>, source_url: Option<&str>, path: &Path) ->
 }
 
 /// What: Extracts artist, title, source URL, and custom metadata from an audio file on disk.
-/// Flow: Called by `Library::scan_library` for new or modified audio files.
+/// Flow: Called by the library scanner when indexing new or modified audio files.
 /// Why:  Inspects ID3v2 tags (including custom TXXX user frames for track ID, source URL, artwork URL),
 ///       falling back to filename heuristics and stable hash generation for non-tagged local files.
 pub fn extract_track_metadata(path: impl AsRef<Path>) -> Option<TrackMetadata> {
     let path = path.as_ref();
-    let tag = Tag::read_from_path(path).ok();
+    let tag = get_tag(path).ok();
 
     let artwork_url = tag
         .as_ref()
@@ -58,11 +58,8 @@ pub fn extract_track_metadata(path: impl AsRef<Path>) -> Option<TrackMetadata> {
     let platform = tag
         .as_ref()
         .and_then(|t| get_txxx(t, TAG_PLATFORM))
-        .unwrap_or_else(|| {
-            SourcePlatform::detect_from_optional_url(source_url.as_deref())
-                .as_str()
-                .to_string()
-        });
+        .and_then(|value| SourcePlatform::parse(&value))
+        .unwrap_or_else(|| SourcePlatform::detect_from_optional_url(source_url.as_deref()));
 
     let id = extract_track_id(tag.as_ref(), source_url.as_deref(), path);
 

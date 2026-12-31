@@ -67,9 +67,12 @@ impl StreamService {
             return Err(StreamError::TrackNotFound(id));
         };
 
-        let (info, _proxy) = self.youtube.resolve_stream(&url).await?;
+        let (info, proxy_url) = self.youtube.resolve_stream(&url).await?;
         Ok(CachedStream {
-            target: StreamTarget::YouTube(Box::new(info)),
+            target: StreamTarget::YouTube {
+                info: Box::new(info),
+                proxy_url,
+            },
             instant: Instant::now(),
         })
     }

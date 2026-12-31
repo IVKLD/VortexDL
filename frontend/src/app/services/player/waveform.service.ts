@@ -1,33 +1,35 @@
-import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, of, tap } from 'rxjs';
-import { WaveformRdo } from './models/waveform-rdo.type';
+import { PlayerWaveformApiService } from './waveform-api.service';
 
 @Injectable({ providedIn: 'root' })
 export class PlayerWaveformService {
-    private readonly _http = inject(HttpClient);
+    private readonly _api = inject(PlayerWaveformApiService);
     private readonly cache = new Map<number, number[]>();
     private readonly maxCacheSize = 48;
 
-    private store(trackId: number, samples: number[]): void {
+    private store(trackId: number, samples: number[]) {
         if (!samples.length) return;
 
         if (this.cache.size >= this.maxCacheSize) {
             const oldest = this.cache.keys().next().value;
+
             if (oldest !== undefined) {
                 this.cache.delete(oldest);
             }
         }
+
         this.cache.set(trackId, samples);
     }
 
     public get(trackId: number): Observable<number[]> {
         const cached = this.cache.get(trackId);
+
         if (cached) {
             return of(cached);
         }
 
-        return this._http.get<WaveformRdo>(`/stream/${trackId}/waveform`).pipe(
+        return this._api.get(trackId).pipe(
             map((response) => response.samples ?? []),
             tap((samples) => this.store(trackId, samples)),
         );

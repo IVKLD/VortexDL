@@ -11,11 +11,13 @@
             <mat-icon>folder</mat-icon>
             Output Directory
         </mat-label>
-        <input [formField]="downloadsForm().outputPath" matInput placeholder="./downloads">
+        <input
+            [formField]="downloadsForm().outputPath"
+            matInput
+            placeholder="./downloads"
+        >
         <mat-hint>Absolute or relative path where files will be saved</mat-hint>
-        @if (downloadsForm().outputPath().invalid()) {
-            <mat-error>{{ downloadsForm().outputPath().errors()[0]?.message || 'Invalid value' }}</mat-error>
-        }
+        <mat-error [appFieldError]="downloadsForm().outputPath()" />
     </mat-form-field>
 
     <div class="row">
@@ -24,12 +26,13 @@
                 <mat-icon>title</mat-icon>
                 Naming Template
             </mat-label>
-            <input [formField]="downloadsForm().namingTemplate" matInput
-                placeholder="{artist} - {title}">
+            <input
+                [formField]="downloadsForm().namingTemplate"
+                matInput
+                placeholder="{artist} - {title}"
+            >
             <mat-hint>Available: &#123;artist&#125;, &#123;title&#125;</mat-hint>
-            @if (downloadsForm().namingTemplate().invalid()) {
-                <mat-error>{{ downloadsForm().namingTemplate().errors()[0]?.message || 'Invalid value' }}</mat-error>
-            }
+            <mat-error [appFieldError]="downloadsForm().namingTemplate()" />
         </mat-form-field>
 
         <mat-form-field>
@@ -37,11 +40,13 @@
                 <mat-icon>dynamic_feed</mat-icon>
                 Max Concurrent Downloads
             </mat-label>
-            <input [formField]="downloadsForm().maxConcurrent" matInput type="number">
+            <input
+                [formField]="downloadsForm().maxConcurrent"
+                matInput
+                type="number"
+            >
             <mat-hint>Recommended: 3-12 for stability</mat-hint>
-            @if (downloadsForm().maxConcurrent().invalid()) {
-                <mat-error>{{ downloadsForm().maxConcurrent().errors()[0]?.message || 'Invalid value' }}</mat-error>
-            }
+            <mat-error [appFieldError]="downloadsForm().maxConcurrent()" />
         </mat-form-field>
     </div>
 
@@ -51,11 +56,13 @@
                 <mat-icon>replay</mat-icon>
                 Max Retry Attempts
             </mat-label>
-            <input [formField]="systemForm().maxRetries" matInput type="number">
+            <input
+                [formField]="systemForm().maxRetries"
+                matInput
+                type="number"
+            >
             <mat-hint>How many times to retry a failed download</mat-hint>
-            @if (systemForm().maxRetries().invalid()) {
-                <mat-error>{{ systemForm().maxRetries().errors()[0]?.message || 'Invalid value' }}</mat-error>
-            }
+            <mat-error [appFieldError]="systemForm().maxRetries()" />
         </mat-form-field>
 
         <mat-form-field>
@@ -63,11 +70,13 @@
                 <mat-icon>format_list_numbered</mat-icon>
                 Items Per Page
             </mat-label>
-            <input [formField]="systemForm().limitPerPage" matInput type="number">
+            <input
+                [formField]="systemForm().limitPerPage"
+                matInput
+                type="number"
+            >
             <mat-hint>Number of tracks loaded in grids</mat-hint>
-            @if (systemForm().limitPerPage().invalid()) {
-                <mat-error>{{ systemForm().limitPerPage().errors()[0]?.message || 'Invalid value' }}</mat-error>
-            }
+            <mat-error [appFieldError]="systemForm().limitPerPage()" />
         </mat-form-field>
     </div>
 </div>

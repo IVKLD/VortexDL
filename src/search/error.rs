@@ -8,8 +8,5 @@ pub enum SearchError {
     EmptyQuery,
 
     #[error(transparent)]
-    SoundCloud(#[from] soundcloud_rs::Error),
-
-    #[error(transparent)]
     Provider(#[from] ProviderError),
 }

@@ -15,6 +15,10 @@ permissions:
   contents: write
   pull-requests: write
 
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -28,22 +32,10 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: 'yarn'
-          cache-dependency-path: frontend/yarn.lock
-
-      - name: Install just
-        uses: taiki-e/install-action@just
+      - uses: ./.github/actions/setup
 
       - name: Build Releases
-        run: |
-          just dist
+        run: just dist
 
       - name: Upload Release Assets
         uses: softprops/action-gh-release@v2
@@ -54,45 +46,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Configure git identity
+        run: ./scripts/configure-git.sh
+
       - name: Update Nix Package
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
-        run: |
-          VERSION=${RELEASE_TAG#v}
-          BINARY_PATH="target/release/vortex-dl"
-          HASH=$(openssl dgst -sha256 -binary "$BINARY_PATH" | openssl base64)
-          SRI_HASH="sha256-$HASH"
-          
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          
-          git fetch origin main
-          git checkout -B main origin/main
-          
-          sed -i "s|version = \"[^\"]*\";|version = \"$VERSION\";|" nix/package.nix
-          sed -i "s|hash = \"[^\"]*\";|hash = \"$SRI_HASH\";|" nix/package.nix
-          
-          if git diff --quiet nix/package.nix; then
-            echo "nix/package.nix is already up to date"
-            exit 0
-          fi
-          
-          git add nix/package.nix
-          git commit -m "chore: release v$VERSION (update nix package)"
-          
-          git pull --rebase origin main
-          
-          if git push origin main; then
-            echo "Successfully updated nix/package.nix on main"
-          else
-            echo "Direct push to main failed (branch protection?). Creating pull request..."
-            BRANCH="update-nix-v$VERSION"
-            git checkout -b "$BRANCH"
-            git push -u origin "$BRANCH" --force
-            gh pr create \
-              --title "chore: release v$VERSION (update nix package)" \
-              --body "Automated update of \`nix/package.nix\` for release v$VERSION." \
-              --base main \
-              --head "$BRANCH" || true
-          fi
-
+        run: ./scripts/update-nix-package.sh "$RELEASE_TAG" target/release/vortex-dl

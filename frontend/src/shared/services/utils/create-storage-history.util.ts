@@ -4,7 +4,12 @@ export const createStorageHistory = (key: string, maxItems = 10): StorageHistory
     load(): string[] {
         try {
             const stored = localStorage.getItem(key);
-            return stored ? JSON.parse(stored) : [];
+            if (!stored) return [];
+
+            const parsed: unknown = JSON.parse(stored);
+            if (!Array.isArray(parsed)) return [];
+
+            return parsed.filter((item): item is string => typeof item === 'string').slice(0, maxItems);
         } catch {
             return [];
         }
@@ -26,11 +31,13 @@ export const createStorageHistory = (key: string, maxItems = 10): StorageHistory
     },
     remove(current: string[], item: string): string[] {
         const updated = current.filter(i => i !== item);
+
         try {
             localStorage.setItem(key, JSON.stringify(updated));
         } catch {
             // Ignore localStorage error
         }
+
         return updated;
     },
     clear(): string[] {
@@ -39,6 +46,7 @@ export const createStorageHistory = (key: string, maxItems = 10): StorageHistory
         } catch {
             // Ignore localStorage error
         }
+
         return [];
     },
 });

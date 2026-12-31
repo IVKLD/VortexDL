@@ -12,15 +12,9 @@ pub enum LibraryError {
     #[error(transparent)]
     Metadata(#[from] MetadataError),
 
-    #[error("ID3 metadata error: {0}")]
-    Id3(#[from] id3::Error),
-
     #[error(transparent)]
     Database(#[from] DbError),
 
     #[error("Background task error: {0}")]
     TaskJoin(#[from] tokio::task::JoinError),
-
-    #[error("Track not found: {0}")]
-    TrackNotFound(i64),
 }

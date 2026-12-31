@@ -3,16 +3,24 @@
 <div class="header">
     <span>Errors</span>
 
-    <div class="clear-open-block pill-group">
-        <button (click)="clear.emit()" mat-flat-button
-                matTooltip="Clear All">
+    <div class="actions">
+        <button
+            (click)="clear.emit()"
+            aria-label="Clear all"
+            class="action-btn"
+            mat-icon-button
+            matTooltip="Clear All"
+        >
             <mat-icon>delete_sweep</mat-icon>
         </button>
 
-        <mat-divider vertical/>
-
-        <button (click)="openErrorsDialog.emit()" mat-flat-button
-                matTooltip="View all">
+        <button
+            (click)="openErrorsDialog.emit()"
+            aria-label="View all"
+            class="action-btn"
+            mat-icon-button
+            matTooltip="View all"
+        >
             <mat-icon>arrow_outward</mat-icon>
         </button>
     </div>

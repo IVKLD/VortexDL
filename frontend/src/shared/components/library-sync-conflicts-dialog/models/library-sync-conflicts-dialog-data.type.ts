@@ -1,4 +1,4 @@
-import { ConflictDto } from '@app/services/models/conflict-dto.type';
+import { ConflictDto } from '@app/services/library-sync/models/conflict-dto.type';
 
 export interface LibrarySyncConflictsDialogData {
     conflicts: ConflictDto[];

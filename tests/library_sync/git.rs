@@ -1,23 +1,22 @@
-use std::{
-    fs::{self, OpenOptions},
-    io::Write,
-    time::Duration,
-};
+use std::time::Duration;
 
-use reqwest::Client;
 use serde_json::json;
 
 use crate::{
-    common::{ServerProcess, TempWorkspace, write_track},
-    support::{git, init_remote_repo},
+    common::{
+        ServerProcess, TempWorkspace,
+        http::test_client_with_timeout,
+        tracks::{append_bytes, write_track},
+    },
+    support::{
+        assert_conflict_not_applied, assert_conflict_plan, assert_no_file_overwrite, file_size,
+        git, init_remote_repo, spawn_laptop_with_sync_track,
+    },
 };
 
 #[tokio::test]
 async fn git_library_sync_merges_and_asks_on_conflicts() {
-    let client = Client::builder()
-        .timeout(Duration::from_secs(30))
-        .build()
-        .expect("build client");
+    let client = test_client_with_timeout(Duration::from_secs(30));
 
     let workspace = TempWorkspace::new("remote");
     let remote = workspace.path().join("vortexdl-library.git");
@@ -25,16 +24,8 @@ async fn git_library_sync_merges_and_asks_on_conflicts() {
     init_remote_repo(&remote, &seed);
 
     // Laptop starts with one track.
-    let laptop_music = workspace.path().join("laptop-music");
-    write_track(
-        &laptop_music.join("Artist - First.mp3"),
-        101,
-        "Artist",
-        "First",
-        &[b'a'; 64],
-    );
-    let laptop =
-        ServerProcess::spawn_with_env("laptop", &client, laptop_music.clone(), Vec::new()).await;
+    let (laptop_music, laptop) =
+        spawn_laptop_with_sync_track("laptop", &workspace, &client, Vec::new()).await;
     laptop.configure_git(&client, &remote, "laptop").await;
 
     let status = laptop.status(&client).await;
@@ -102,21 +93,8 @@ async fn git_library_sync_merges_and_asks_on_conflicts() {
     // synced representation (git + device) is canonical Artist/Title.ext.
     let laptop_track = laptop_music.join("Artist - First.mp3");
     let desktop_track = desktop_music.join("Artist/First.mp3");
-    {
-        let mut f = OpenOptions::new()
-            .append(true)
-            .open(&laptop_track)
-            .expect("open laptop track");
-        f.write_all(b"laptop-edit").expect("edit laptop track");
-    }
-    {
-        let mut f = OpenOptions::new()
-            .append(true)
-            .open(&desktop_track)
-            .expect("open desktop track");
-        f.write_all(b"desktop-edit-longer")
-            .expect("edit desktop track");
-    }
+    append_bytes(&laptop_track, b"laptop-edit");
+    append_bytes(&desktop_track, b"desktop-edit-longer");
     laptop.reindex(&client).await;
     desktop.reindex(&client).await;
 
@@ -133,37 +111,21 @@ async fn git_library_sync_merges_and_asks_on_conflicts() {
 
     // Desktop now sees a conflict and must not apply anything until resolved.
     let plan = desktop.plan_git(&client).await;
-    let conflicts = plan["conflicts"].as_array().expect("conflicts array");
-    assert_eq!(conflicts.len(), 1, "plan: {plan}");
-    assert_eq!(conflicts[0]["key"], json!("soundcloud:101"));
-    assert_eq!(conflicts[0]["reason"], json!("bothModified"));
+    assert_conflict_plan(&plan);
 
-    let desktop_before = fs::metadata(&desktop_track)
-        .expect("desktop track meta")
-        .len();
+    let desktop_before = file_size(&desktop_track);
     let outcome = desktop.apply_git(&client, json!({})).await;
-    assert_eq!(outcome["status"], json!("conflicts"));
-    let desktop_after = fs::metadata(&desktop_track)
-        .expect("desktop track meta")
-        .len();
-    assert_eq!(
-        desktop_before, desktop_after,
-        "unresolved conflict changed file"
-    );
+    assert_conflict_not_applied(&outcome);
+    assert_no_file_overwrite(&desktop_track, desktop_before);
 
     // Resolve by taking the remote (laptop) version.
     let outcome = desktop
         .apply_git(&client, json!({ "soundcloud:101": "remote" }))
         .await;
     assert_eq!(outcome["status"], json!("applied"));
-    let laptop_size = fs::metadata(&laptop_track)
-        .expect("laptop track meta")
-        .len();
-    let desktop_size = fs::metadata(&desktop_track)
-        .expect("desktop track meta")
-        .len();
     assert_eq!(
-        desktop_size, laptop_size,
+        file_size(&desktop_track),
+        file_size(&laptop_track),
         "resolved remote version must match laptop file size"
     );
 

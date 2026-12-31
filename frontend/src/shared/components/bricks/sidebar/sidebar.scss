@@ -29,31 +29,51 @@
         }
       }
 
-      div {
+      .routers-block {
         display: flex;
-        flex-direction: column;
-        gap: .4em;
-
-        padding: 1em 0;
+        align-items: center;
+        gap: 2px;
+        box-sizing: border-box;
+        margin: 0 0 8px;
+        padding: 4px;
+        border: 1px solid var(--mat-sys-outline-variant);
+        border-radius: 16px;
+        background: var(--mat-sys-surface-container-low);
 
         a {
-          background: var(--mat-sys-surface);
-          text-transform: capitalize;
-          justify-content: flex-start;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex: 1 1 0;
+          width: auto;
+          height: 36px;
+          padding: 0;
+          border-radius: 10px;
+          background: transparent;
+          color: var(--mat-sys-on-surface-variant);
+          transition: background 150ms ease, color 150ms ease;
+
+          &:hover {
+            background: var(--mat-sys-surface-container);
+            color: var(--mat-sys-on-surface);
+          }
 
           &.active {
             background: var(--mat-sys-surface-container-high);
+            color: var(--mat-sys-primary);
           }
 
           mat-icon {
-            font-size: 1.5rem;
-            height: 1.5rem;
-            width: 1.5rem;
+            font-size: 1.35rem;
+            width: 1.35rem;
+            height: 1.35rem;
           }
         }
       }
 
       .support-block {
+        display: flex;
+        flex-direction: column;
         flex: 1 1 auto;
         gap: 1em;
         min-height: 0;
@@ -72,12 +92,10 @@
         }
 
         .routers-block {
-          padding: 6px 0;
-          gap: 3px;
+          padding: 3px;
 
           a {
-            min-height: 36px;
-            --mat-button-text-container-height: 36px;
+            height: 32px;
           }
         }
 
@@ -92,11 +110,10 @@
         }
 
         .routers-block {
-          padding: 4px 0;
+          padding: 2px;
 
           a {
-            min-height: 32px;
-            --mat-button-text-container-height: 32px;
+            height: 28px;
           }
         }
 
@@ -130,6 +147,5 @@
       transition: opacity 500ms ease-out;
     }
   }
-
 
 }

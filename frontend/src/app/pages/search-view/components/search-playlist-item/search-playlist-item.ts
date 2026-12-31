@@ -7,7 +7,7 @@ import { MusicCardTrack } from '@shared/components/music-card/models/music-card-
 import { DurationPipe } from '@shared/pipes/duration.pipe';
 import { PlatformChipComponent } from '@shared/components/platform-chip/platform-chip.component';
 import { PlatformPipe } from '@shared/pipes/platform.pipe';
-import { PlaylistSummary } from '@app/pages/search-view/models/playlist-summary.type';
+import { PlaylistSummary } from '@shared/models/playlist-summary.type';
 
 @Component({
     selector: 'app-search-playlist-item',

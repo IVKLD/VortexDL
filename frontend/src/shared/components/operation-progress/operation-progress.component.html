@@ -1,0 +1,18 @@
+@let op = operation();
+
+<div class="meta">
+    <span class="phase truncate">{{ op.phase }}</span>
+    @if (showCount() && op.total !== null && op.total > 0) {
+        <small class="count">{{ op.current }} / {{ op.total }}</small>
+    }
+</div>
+
+<div class="progress-slot">
+    @let bar = progressBar();
+    @if (bar) {
+        <mat-progress-bar
+            [mode]="bar.mode"
+            [value]="bar.value"
+        />
+    }
+</div>

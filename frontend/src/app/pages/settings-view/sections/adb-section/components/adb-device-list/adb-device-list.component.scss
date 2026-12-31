@@ -83,7 +83,7 @@
         transition: color 0.2s;
 
         &.delete-btn:hover {
-          color: var(--vortex-error);
+          color: var(--mat-sys-error);
         }
 
         &.sync-btn:hover:not(:disabled) {
@@ -108,33 +108,12 @@
     font-size: 0.78rem;
     color: var(--vortex-text-secondary);
 
-    .progress-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-
-      small {
-        flex-shrink: 0;
-        font-variant-numeric: tabular-nums;
-      }
+    &.error {
+      color: var(--mat-sys-error);
     }
 
-    &.error .progress-meta {
-      color: var(--vortex-error, #f44336);
-    }
-
-    &.done .progress-meta {
+    &.done {
       color: var(--vortex-success, #4caf50);
-    }
-
-    .progress-slot {
-      height: 4px;
-    }
-
-    mat-progress-bar {
-      height: 4px;
-      border-radius: 4px;
     }
   }
 }

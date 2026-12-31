@@ -9,7 +9,7 @@ use tokio::sync::broadcast::error::RecvError;
 
 use crate::{
     app::AppState,
-    downloader::{MessageLevel, ServerEvent},
+    events::{MessageLevel, ServerEvent},
 };
 
 async fn send_event(socket: &mut WebSocket, event: &ServerEvent) -> bool {
@@ -20,11 +20,17 @@ async fn send_event(socket: &mut WebSocket, event: &ServerEvent) -> bool {
     }
 }
 
-async fn send_queued_tracks(socket: &mut WebSocket, state: &AppState) -> bool {
-    for item in state.download_queue.get_queue() {
+async fn send_snapshot(socket: &mut WebSocket, state: &AppState) -> bool {
+    for item in state.download_service.snapshot() {
         let update = ServerEvent::TrackUpdate {
             item: Box::new(item),
         };
+        if !send_event(socket, &update).await {
+            return false;
+        }
+    }
+    for operation in state.events.snapshot_operations() {
+        let update = ServerEvent::OperationProgress { operation };
         if !send_event(socket, &update).await {
             return false;
         }
@@ -42,7 +48,7 @@ async fn handle_download_events(mut socket: WebSocket, state: AppState) {
     if !send_event(&mut socket, &welcome).await {
         return;
     }
-    if !send_queued_tracks(&mut socket, &state).await {
+    if !send_snapshot(&mut socket, &state).await {
         return;
     }
 
@@ -54,7 +60,7 @@ async fn handle_download_events(mut socket: WebSocket, state: AppState) {
                 }
             }
             Err(RecvError::Lagged(_)) => {
-                if !send_queued_tracks(&mut socket, &state).await {
+                if !send_snapshot(&mut socket, &state).await {
                     return;
                 }
             }

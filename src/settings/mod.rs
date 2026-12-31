@@ -1,6 +1,6 @@
-pub mod error;
-pub mod manager;
-pub mod types;
+mod error;
+mod manager;
+mod types;
 
 pub use error::SettingsError;
 pub use manager::SettingsManager;

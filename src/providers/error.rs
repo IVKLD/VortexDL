@@ -21,8 +21,8 @@ pub enum ProviderError {
     #[error("Invalid URL: {0}")]
     UrlParse(#[from] url::ParseError),
 
-    #[error("Upstream returned HTTP {0}")]
-    UpstreamStatus(u16),
+    #[error("Invalid proxy configuration: {0}")]
+    InvalidProxy(String),
 
     #[error("Unsupported music URL: '{0}'. Supported platforms: SoundCloud and YouTube.")]
     UnsupportedPlatform(String),

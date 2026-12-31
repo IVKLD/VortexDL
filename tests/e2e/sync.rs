@@ -5,10 +5,14 @@ use reqwest::Client;
 use serde_json::{Value, json};
 
 use crate::{
-    common::ServerProcess,
+    common::{
+        ServerProcess,
+        library::PROBE_TRACK_ID,
+        settings::{get_settings, post_settings},
+    },
     support::{
-        LIBRARY_SYNC_PASS, MockRemoteState, RAW_TOKEN, WEBDAV_PASS, WEBDAV_USER, get_json,
-        sync_status,
+        LIBRARY_SYNC_PASS, MockRemoteState, RAW_TOKEN, WEBDAV_PASS, WEBDAV_USER,
+        assert_expected_settings, sync_status,
     },
 };
 
@@ -41,24 +45,17 @@ pub async fn check_local_backup(client: &Client, primary: &ServerProcess, fetche
     assert!(
         local_content["syncedIds"]
             .as_array()
-            .is_some_and(|ids| ids.contains(&json!(424242))),
+            .is_some_and(|ids| ids.contains(&json!(PROBE_TRACK_ID))),
         "snapshot must include synced track ids: {local_content}"
     );
 
     // Mutate runtime settings, then import back from local snapshot.
     let mut mutated = fetched.clone();
     mutated["system"]["limitPerPage"] = json!(99);
-    client
-        .post(primary.url("/api/settings"))
-        .json(&mutated)
-        .send()
-        .await
-        .expect("POST mutated settings")
-        .error_for_status()
-        .expect("mutated settings status");
+    post_settings(client, primary, &mutated).await;
     let status = sync_status(client, primary, "import", local(&local_json)).await;
     assert_eq!(status, StatusCode::OK);
-    let after_local_import = get_json(client, &primary.url("/api/settings")).await;
+    let after_local_import = get_settings(client, primary).await;
     assert_eq!(
         after_local_import["system"]["limitPerPage"],
         json!(42),
@@ -131,16 +128,13 @@ pub async fn check_webdav_sync(
     let fresh = ServerProcess::spawn("fresh", client).await;
     let fresh_import = sync_status(client, &fresh, "import", webdav(WEBDAV_PASS)).await;
     assert_eq!(fresh_import, StatusCode::OK);
-    let fresh_settings = get_json(client, &fresh.url("/api/settings")).await;
-    assert_eq!(fresh_settings["downloads"]["maxConcurrent"], json!(7));
-    assert_eq!(fresh_settings["system"]["limitPerPage"], json!(42));
-    assert_eq!(fresh_settings["webdav"]["password"], json!(WEBDAV_PASS));
-    assert_eq!(fresh_settings["librarySync"]["username"], json!("git-user"));
+    let fresh_settings = get_settings(client, &fresh).await;
     assert_eq!(
         fresh_settings["librarySync"]["password"],
         json!(""),
         "snapshot must not restore stripped librarySync password"
     );
+    assert_expected_settings(&fresh_settings, WEBDAV_PASS, "");
 }
 
 pub async fn check_url_import(client: &Client, primary: &ServerProcess, mock_url: &str) {
@@ -159,9 +153,6 @@ pub async fn check_url_import(client: &Client, primary: &ServerProcess, mock_url
     let third = ServerProcess::spawn("raw-url", client).await;
     let import = sync_status(client, &third, "import", provider(Some(RAW_TOKEN))).await;
     assert_eq!(import, StatusCode::OK);
-    let third_settings = get_json(client, &third.url("/api/settings")).await;
-    assert_eq!(third_settings["downloads"]["maxConcurrent"], json!(7));
-    assert_eq!(third_settings["system"]["limitPerPage"], json!(42));
-    assert_eq!(third_settings["webdav"]["password"], json!(""));
-    assert_eq!(third_settings["librarySync"]["password"], json!(""));
+    let third_settings = get_settings(client, &third).await;
+    assert_expected_settings(&third_settings, "", "");
 }

@@ -2,74 +2,42 @@
 { config, lib, pkgs, ... }:
 
 let
+  common = import ./common.nix { inherit lib pkgs self; };
   cfg = config.services.vortexdl;
 in
 {
-  options.services.vortexdl = {
-    enable = lib.mkEnableOption "VortexDL service";
+  options.services.vortexdl =
+    common.mkCommonOptions {
+      hostDefault = "0.0.0.0";
+      hostDescription = "Host IP to bind to. Use 0.0.0.0 to make it accessible outside localhost.";
+      dataDirDefault = "/var/lib/vortexdl";
+      dataDirDescription = "Directory to store VortexDL state and data.";
+    } // {
+      enable = lib.mkEnableOption "VortexDL service";
 
-    package = lib.mkOption {
-      type = lib.types.package;
-      default = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      description = "VortexDL package to use.";
-    };
+      openFirewall = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Whether to open the firewall for the specified port.";
+      };
 
-    port = lib.mkOption {
-      type = lib.types.port;
-      default = 3000;
-      description = "Port to listen on.";
-    };
+      user = lib.mkOption {
+        type = lib.types.str;
+        default = "vortexdl";
+        description = "User account under which VortexDL runs.";
+      };
 
-    host = lib.mkOption {
-      type = lib.types.str;
-      default = "0.0.0.0";
-      description = "Host IP to bind to. Use 0.0.0.0 to make it accessible outside localhost.";
+      group = lib.mkOption {
+        type = lib.types.str;
+        default = "vortexdl";
+        description = "Group under which VortexDL runs.";
+      };
     };
-
-    openFirewall = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Whether to open the firewall for the specified port.";
-    };
-
-    dataDir = lib.mkOption {
-      type = lib.types.str;
-      default = "/var/lib/vortexdl";
-      description = "Directory to store VortexDL state and data.";
-    };
-
-    downloadDir = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      description = "Directory where downloaded music will be saved. Defaults to dataDir if null.";
-    };
-
-    user = lib.mkOption {
-      type = lib.types.str;
-      default = "vortexdl";
-      description = "User account under which VortexDL runs.";
-    };
-
-    group = lib.mkOption {
-      type = lib.types.str;
-      default = "vortexdl";
-      description = "Group under which VortexDL runs.";
-    };
-
-    extraArgs = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [];
-      description = "Extra command line arguments for vortexdl.";
-    };
-  };
 
   config = lib.mkIf cfg.enable {
     networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [ cfg.port ];
 
-    environment.systemPackages = [
-      cfg.package
-      pkgs.android-tools
-    ];
+    environment.systemPackages = [ cfg.package ];
 
     services.udev.packages = [ pkgs.android-tools ];
 
@@ -96,30 +64,18 @@ in
       description = "VortexDL Web Service";
       after = [ "network.target" ];
       wantedBy = [ "multi-user.target" ];
-      
-      path = [
-        pkgs.ffmpeg
-        pkgs.yt-dlp
-        pkgs.android-tools
-        pkgs.deno
-        pkgs.python3
-      ];
 
-      serviceConfig = {
-        Type = "simple";
-        User = cfg.user;
-        Group = cfg.group;
-        Restart = "always";
-        RestartSec = "5s";
-        WorkingDirectory = cfg.dataDir;
-        Environment = [
+      serviceConfig = common.mkServiceConfig {
+        inherit cfg;
+        environment = [
           "HOME=${cfg.dataDir}"
           "ANDROID_USER_HOME=${cfg.dataDir}/.android"
         ];
-        
-        ExecStart = "${cfg.package}/bin/vortex-dl --serve --port ${toString cfg.port} --host ${cfg.host}"
-          + (lib.optionalString (cfg.downloadDir != null) " --output ${cfg.downloadDir}")
-          + (lib.optionalString (cfg.extraArgs != []) " ${lib.escapeShellArgs cfg.extraArgs}");
+      } // {
+        Type = "simple";
+        User = cfg.user;
+        Group = cfg.group;
+        ExecStart = common.mkExecStart { inherit cfg; outputDir = cfg.downloadDir; };
       };
     };
   };

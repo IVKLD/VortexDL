@@ -4,14 +4,15 @@ use tokio::process::Command;
 use url::Url;
 
 use crate::{
+    infra::shell_quote,
     library::sync::{
         auth::{
-            DEFAULT_SSH_PORT, app_key_path, askpass_path, ensure_ssh_dir,
+            app_key_path, askpass_path, ensure_ssh_dir,
             known_hosts::{HostKey, HostTrustState, has_known_host, host_trust_state},
             known_hosts_path,
         },
         error::LibrarySyncError,
-        model::{GitConnectionTestRequest, GitConnectionTestResult},
+        model::{DEFAULT_SSH_PORT, GitConnectionTestRequest, GitConnectionTestResult},
     },
     settings::LibrarySyncSettings,
 };
@@ -54,9 +55,6 @@ pub(super) fn parse_remote_location(remote_url: &str) -> Option<RemoteTarget> {
         host: host.to_string(),
         port: DEFAULT_SSH_PORT,
     })
-}
-fn shell_quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "'\\''"))
 }
 fn uses_app_key(mode: &str) -> bool {
     matches!(mode.to_ascii_lowercase().as_str(), "app" | "ssh-app")

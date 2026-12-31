@@ -5,15 +5,19 @@ use std::{
 
 use tracing::{error, info, warn};
 
-use super::{ProgressEmitter, PullSyncResult};
+use super::{
+    PullSyncResult,
+    local_rel_key::{local_rel_keys, plan_remote_entries},
+};
 use crate::{
     devices::{
         DeviceError, files,
         registry::{self, SyncGuard},
     },
-    domain::{self, AudioFormat},
+    domain::AudioFormat,
+    events::{OperationEmitter, OperationKind},
     infra::{EventBus, FileService},
-    library::LibraryService,
+    library::{LibraryService, sync::lock_device},
     settings::SettingsManager,
 };
 
@@ -26,6 +30,7 @@ pub async fn pull_from_device(
     events: &EventBus,
 ) -> Result<PullSyncResult, DeviceError> {
     let _guard = SyncGuard::acquire(device).await;
+    let _device_lock = lock_device(device).await;
     let _pull_guard = registry::PullGuard::acquire();
 
     let label = if mirror {
@@ -33,7 +38,7 @@ pub async fn pull_from_device(
     } else {
         format!("Importing from {device}")
     };
-    let progress = ProgressEmitter::new(events, format!("adb-pull:{device}"), label);
+    let progress = OperationEmitter::for_scope(events, OperationKind::AdbPull, device, label);
     progress.update("Listing device files...", 0, None);
 
     let remote_files = match files::list_files(device, remote_dir).await {
@@ -43,41 +48,26 @@ pub async fn pull_from_device(
             return Err(e);
         }
     };
-    let mut remote_entries: Vec<(String, PathBuf)> = Vec::new();
-    let mut used_flat_names: HashSet<String> = HashSet::new();
-    let mut remote_rel_lower: HashSet<String> = HashSet::new();
-
     let mut sorted_remote: Vec<String> = remote_files.into_iter().collect();
     sorted_remote.sort();
 
+    let mut audio_remote: Vec<(String, String)> = Vec::new();
     for rel in sorted_remote {
         let path = Path::new(&rel);
         if AudioFormat::from_path(path) == AudioFormat::Unknown {
             continue;
         }
-        let Some(filename) = path.file_name().and_then(|f| f.to_str()) else {
+        let Some(filename) = path
+            .file_name()
+            .and_then(|f| f.to_str())
+            .map(str::to_string)
+        else {
             continue;
         };
-
-        // Keep normal flat layout unless two artists share the exact same filename,
-        // in which case nest under the artist folder to preserve the original filename
-        // and avoid creating duplicate files on a subsequent PC -> Player push.
-        let target_rel = if used_flat_names.insert(filename.to_lowercase()) {
-            PathBuf::from(filename)
-        } else {
-            let parent = path
-                .parent()
-                .and_then(|p| p.file_name())
-                .and_then(|n| n.to_str())
-                .unwrap_or("unknown");
-            PathBuf::from(domain::clean_filename(parent)).join(filename)
-        };
-
-        remote_rel_lower.insert(rel.to_lowercase());
-        remote_entries.push((rel, target_rel));
+        audio_remote.push((rel, filename));
     }
 
-    if remote_entries.is_empty() && mirror {
+    if audio_remote.is_empty() && mirror {
         warn!(
             "[{device}] Remote directory {remote_dir} has no audio files; refusing to wipe local library"
         );
@@ -86,7 +76,7 @@ pub async fn pull_from_device(
     }
 
     let output_dir = PathBuf::from(settings.read().await.downloads.output_path.clone());
-    if let Err(e) = FileService::ensure_dir(&output_dir).await {
+    if let Err(e) = tokio::fs::create_dir_all(&output_dir).await {
         error!(
             "Failed to ensure output directory {}: {e}",
             output_dir.display()
@@ -100,36 +90,43 @@ pub async fn pull_from_device(
 
     if mirror {
         progress.update("Reindexing local library...", 0, None);
-        library.reindex().await;
+        if let Err(e) = library.reindex().await {
+            error!("[{device}] Failed to reindex local library: {e}");
+            progress.fail(e.to_string());
+            return Err(DeviceError::AdbIo {
+                operation: "reindex library",
+                source: std::io::Error::other(e),
+            });
+        }
     }
 
     let local_tracks = library.active_tracks().await;
-    let local_rel_lower: HashSet<String> = local_tracks
+    let local_key_sets: Vec<HashSet<String>> = local_tracks
         .iter()
-        .filter_map(|t| {
-            let name = t.path.file_name().and_then(|f| f.to_str())?;
-            let artist_dir = domain::clean_filename(&t.metadata.artist);
-            Some(format!("{artist_dir}/{name}").to_lowercase())
-        })
+        .map(|track| local_rel_keys(track, &output_dir))
+        .collect();
+    let remote_entries =
+        plan_remote_entries(audio_remote, &local_tracks, &local_key_sets, &output_dir);
+    let remote_keys: HashSet<String> = remote_entries
+        .iter()
+        .flat_map(|(_, _, keys)| keys.iter().cloned())
         .collect();
 
     let to_pull: Vec<_> = remote_entries
         .iter()
-        .filter(|(rel, _)| !local_rel_lower.contains(&rel.to_lowercase()))
+        .filter(|(_, _, keys)| !local_key_sets.iter().any(|local| !local.is_disjoint(keys)))
         .collect();
 
-    let to_delete: Vec<_> = if mirror {
+    let to_delete = if mirror {
         local_tracks
             .iter()
-            .filter_map(|track| {
-                let name = track.path.file_name().and_then(|f| f.to_str())?;
-                let artist_dir = domain::clean_filename(&track.metadata.artist);
-                let rel_lower = format!("{artist_dir}/{name}").to_lowercase();
-                if remote_rel_lower.contains(&rel_lower) {
-                    None
-                } else {
-                    Some((track, name))
+            .zip(local_key_sets.iter())
+            .filter_map(|(track, keys)| {
+                if keys.iter().any(|key| remote_keys.contains(key)) {
+                    return None;
                 }
+                let name = track.path.file_name().and_then(|f| f.to_str())?;
+                Some((track, name))
             })
             .collect()
     } else {
@@ -141,29 +138,19 @@ pub async fn pull_from_device(
     let mut result = PullSyncResult::default();
     let remote_root = remote_dir.trim_end_matches('/');
 
-    for (rel, target_rel) in to_pull {
+    for (rel, target_rel, _) in to_pull {
         let remote_full = format!("{remote_root}/{rel}");
-        let mut actual_rel = target_rel.clone();
-        let mut local_full = output_dir.join(&actual_rel);
-        // Never overwrite an existing local file that belongs to a different artist
-        // (checked via `local_rel_lower` above).
-        if local_full.exists() && actual_rel.components().count() == 1 {
-            let parent = Path::new(rel)
-                .parent()
-                .and_then(|p| p.file_name())
-                .and_then(|n| n.to_str())
-                .unwrap_or("unknown");
-            if let Some(filename) = Path::new(rel).file_name().and_then(|f| f.to_str()) {
-                actual_rel = PathBuf::from(domain::clean_filename(parent)).join(filename);
-                local_full = output_dir.join(&actual_rel);
-            }
-        }
+        let local_full = output_dir.join(target_rel);
         progress.update(
-            format!("Importing {}", actual_rel.display()),
+            format!("Importing {}", target_rel.display()),
             completed_ops,
             Some(total_ops),
         );
-        if let Err(e) = FileService::ensure_parent_dir(&local_full).await {
+        let ensure_parent = match local_full.parent() {
+            Some(parent) => tokio::fs::create_dir_all(parent).await,
+            None => Ok(()),
+        };
+        if let Err(e) = ensure_parent {
             result.failed += 1;
             completed_ops += 1;
             error!(
@@ -177,11 +164,10 @@ pub async fn pull_from_device(
             completed_ops += 1;
             continue;
         };
-
         match files::pull_atomic(device, &remote_full, local_str).await {
             Ok(()) => {
                 result.pulled += 1;
-                info!("[{device}] Pulled {rel} -> {}", actual_rel.display());
+                info!("[{device}] Pulled {rel} -> {}", target_rel.display());
             }
             Err(e) => {
                 result.failed += 1;
@@ -216,7 +202,14 @@ pub async fn pull_from_device(
         completed_ops,
         Some(total_ops),
     );
-    library.reindex().await;
+    if let Err(e) = library.reindex().await {
+        error!("[{device}] Failed to reindex local library: {e}");
+        progress.fail(e.to_string());
+        return Err(DeviceError::AdbIo {
+            operation: "reindex library",
+            source: std::io::Error::other(e),
+        });
+    }
     registry::update_last_sync_time(device);
     let summary = if result.failed > 0 {
         format!(
@@ -228,7 +221,11 @@ pub async fn pull_from_device(
     } else {
         format!("{} imported", result.pulled)
     };
-    progress.finish(summary, total_ops, Some(total_ops));
+    if result.failed > 0 {
+        progress.fail(summary);
+    } else {
+        progress.finish(summary, total_ops, Some(total_ops));
+    }
     info!(
         "[{device}] Pull sync complete (mirror={mirror}, pulled={}, deleted={}, failed={})",
         result.pulled, result.deleted, result.failed

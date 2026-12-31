@@ -1,11 +1,15 @@
 use std::collections::BTreeMap;
 
 use super::{LibrarySyncService, PeerInfo, PreparedSync};
-use crate::library::sync::{
-    error::LibrarySyncError,
-    git,
-    model::{
-        LibraryManifest, Resolution, SyncApplyRequest, SyncOutcomeDto, SyncPlanDto, merge_clock,
+use crate::{
+    events::{OperationEmitter, OperationKind},
+    library::sync::{
+        error::LibrarySyncError,
+        git, lock_git,
+        model::{
+            LibraryManifest, Resolution, SyncApplyRequest, SyncOutcomeDto, SyncPlanDto, merge_clock,
+        },
+        state,
     },
 };
 
@@ -79,11 +83,22 @@ impl LibrarySyncService {
             Vec::new()
         };
         let local = self.local_base().await?;
-        let other_manifests: Vec<LibraryManifest> = remote_manifests
+        let base = state::load_peer("git")?.and_then(|p| p.last_manifest);
+        let base_has_state = base
+            .as_ref()
+            .is_some_and(|b| !b.entries.is_empty() || !b.tombstones.is_empty());
+        let manifests: Vec<LibraryManifest> = remote_manifests
             .into_iter()
-            .filter(|m| !m.device_id.is_empty() && m.device_id != local.meta.device_id)
+            .filter(|m| !m.device_id.is_empty())
             .collect();
-        let remote_manifest = merge_peer_manifests(&other_manifests);
+        let remote_manifest = merge_peer_manifests(&manifests);
+        let remote_empty =
+            remote_manifest.entries.is_empty() && remote_manifest.tombstones.is_empty();
+        if remote_empty && base_has_state {
+            return Err(LibrarySyncError::RemoteManifestMissing(format!(
+                "origin/{branch}"
+            )));
+        }
         self.assemble_prepared(
             local,
             remote_manifest,
@@ -98,6 +113,7 @@ impl LibrarySyncService {
         )
     }
     pub async fn plan_git(&self) -> Result<SyncPlanDto, LibrarySyncError> {
+        let _guard = lock_git().await;
         let prepared = self.prepare_git(&BTreeMap::new()).await?;
         Ok(prepared.plan.to_dto())
     }
@@ -106,13 +122,14 @@ impl LibrarySyncService {
         &self,
         request: &SyncApplyRequest,
     ) -> Result<SyncOutcomeDto, LibrarySyncError> {
+        let _guard = lock_git().await;
         let prepared = self.prepare_git(&request.resolutions).await?;
-        self.finish_apply(
-            &prepared,
-            "library-git-sync",
+        let operation = OperationEmitter::for_kind(
+            &self.events,
+            OperationKind::GitLibrarySync,
             "Library sync (git)",
-            self.apply_git_inner(&prepared),
-        )
-        .await
+        );
+        self.finish_apply(&operation, &prepared, self.apply_git_inner(&prepared))
+            .await
     }
 }

@@ -1,9 +1,6 @@
-use std::{
-    path::{Path, PathBuf},
-    sync::OnceLock,
-};
+use std::path::{Path, PathBuf};
 
-use tokio::process::Command;
+use tokio::{process::Command, sync::OnceCell};
 
 use crate::{
     infra::APP_DIR,
@@ -19,15 +16,17 @@ pub fn repo_dir() -> PathBuf {
         .join("library-repo")
 }
 
-pub fn lfs_available() -> bool {
-    static LFS: OnceLock<bool> = OnceLock::new();
-    *LFS.get_or_init(|| {
-        std::process::Command::new("git")
+pub async fn lfs_available() -> bool {
+    static LFS: OnceCell<bool> = OnceCell::const_new();
+    *LFS.get_or_init(|| async {
+        Command::new("git")
             .args(["lfs", "version"])
             .output()
+            .await
             .map(|o| o.status.success())
             .unwrap_or(false)
     })
+    .await
 }
 
 async fn git_capture(
@@ -80,8 +79,11 @@ pub async fn ensure_fetched(
     auth: &LibrarySyncSettings,
 ) -> Result<bool, LibrarySyncError> {
     let repo = repo_dir();
-    if !repo.join(".git").exists() {
-        std::fs::create_dir_all(&repo)?;
+    if !tokio::fs::try_exists(repo.join(".git"))
+        .await
+        .unwrap_or(false)
+    {
+        tokio::fs::create_dir_all(&repo).await?;
         git(&repo, &["init", "-b", branch]).await?;
         git(&repo, &["remote", "add", "origin", remote_url]).await?;
     } else {
@@ -128,27 +130,27 @@ pub async fn ensure_fetched(
 pub async fn read_remote_manifests(branch: &str) -> Result<Vec<LibraryManifest>, LibrarySyncError> {
     let repo = repo_dir();
     let rev = format!("origin/{branch}");
-    let (ok, stdout, _stderr) = git_capture(
-        &repo,
-        &["ls-tree", "-r", "--name-only", &rev, ".vortex/devices"],
-    )
-    .await?;
+    let args = ["ls-tree", "-r", "--name-only", &rev, ".vortex/devices"];
+    let (ok, stdout, stderr) = git_capture(&repo, &args).await?;
     if !ok {
-        return Ok(Vec::new());
+        return Err(LibrarySyncError::GitCommand {
+            args: args.join(" "),
+            stderr: stderr.trim().to_string(),
+        });
     }
     let mut manifests = Vec::new();
     for path in stdout.lines().map(str::trim).filter(|l| !l.is_empty()) {
         let spec = format!("{rev}:{path}");
-        let (ok, json, _stderr) = git_capture(&repo, &["show", &spec]).await?;
+        let (ok, json, stderr) = git_capture(&repo, &["show", &spec]).await?;
         if !ok {
-            continue;
+            return Err(LibrarySyncError::GitCommand {
+                args: format!("show {spec}"),
+                stderr: stderr.trim().to_string(),
+            });
         }
-        match serde_json::from_str::<LibraryManifest>(&json) {
-            Ok(manifest) => manifests.push(manifest),
-            Err(e) => {
-                tracing::warn!("Ignoring invalid remote manifest {path}: {e}");
-            }
-        }
+        let manifest = serde_json::from_str::<LibraryManifest>(&json)
+            .map_err(|e| LibrarySyncError::InvalidManifest(format!("{path}: {e}")))?;
+        manifests.push(manifest);
     }
     Ok(manifests)
 }
@@ -175,13 +177,15 @@ pub async fn checkout_remote(branch: &str, has_remote: bool) -> Result<(), Libra
 }
 
 pub async fn ensure_lfs_setup() -> Result<(), LibrarySyncError> {
-    if !lfs_available() {
+    if !lfs_available().await {
         return Ok(());
     }
     let repo = repo_dir();
     let _ = git(&repo, &["lfs", "install", "--local"]).await;
     let attrs_path = repo.join(".gitattributes");
-    let existing = std::fs::read_to_string(&attrs_path).unwrap_or_default();
+    let existing = tokio::fs::read_to_string(&attrs_path)
+        .await
+        .unwrap_or_default();
     let mut append = String::new();
     for line in LFS_ATTRIBUTES.lines() {
         if !existing.lines().any(|l| l.trim() == line) {
@@ -195,7 +199,7 @@ pub async fn ensure_lfs_setup() -> Result<(), LibrarySyncError> {
             content.push('\n');
         }
         content.push_str(&append);
-        std::fs::write(&attrs_path, content)?;
+        tokio::fs::write(&attrs_path, content).await?;
     }
     Ok(())
 }

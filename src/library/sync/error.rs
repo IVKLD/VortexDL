@@ -2,12 +2,15 @@ use std::io;
 
 use thiserror::Error;
 
-use crate::{devices::DeviceError, infra::DbError};
+use crate::{devices::DeviceError, infra::DbError, library::LibraryError};
 
 #[derive(Debug, Error)]
 pub enum LibrarySyncError {
     #[error(transparent)]
     Database(#[from] DbError),
+
+    #[error(transparent)]
+    Library(#[from] LibraryError),
 
     #[error("I/O error: {0}")]
     Io(#[from] io::Error),
@@ -52,6 +55,9 @@ pub enum LibrarySyncError {
 
     #[error("Remote library manifest is invalid: {0}")]
     InvalidManifest(String),
+
+    #[error("Remote library manifest is missing while a sync base exists: {0}")]
+    RemoteManifestMissing(String),
 
     #[error("Unsafe track path in manifest: {0}")]
     UnsafePath(String),

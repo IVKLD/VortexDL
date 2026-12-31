@@ -6,20 +6,10 @@ use soundcloud_rs::{
 use crate::{
     infra::net,
     providers::{
-        ProviderError,
+        ProviderError, ResolvedPlaylist,
         soundcloud::{ClientBuilder, SoundCloudProvider},
     },
 };
-
-pub struct ResolvedSoundCloudPlaylist {
-    pub id: String,
-    pub title: String,
-    pub author: String,
-    pub artwork_url: Option<String>,
-    pub permalink_url: String,
-    pub duration_ms: Option<i64>,
-    pub tracks: Vec<Track>,
-}
 
 impl SoundCloudProvider {
     pub async fn search_playlists(
@@ -27,7 +17,7 @@ impl SoundCloudProvider {
         query: &str,
         limit: usize,
         offset: usize,
-    ) -> Result<Playlists, soundcloud_rs::Error> {
+    ) -> Result<Playlists, ProviderError> {
         let sc_query = PlaylistsQuery {
             q: Some(query.to_string()),
             limit: Some(limit as i32),
@@ -36,38 +26,57 @@ impl SoundCloudProvider {
             ..Default::default()
         };
 
-        self.client.search_playlists(Some(&sc_query)).await
+        let client = self.client();
+        match client.search_playlists(Some(&sc_query)).await {
+            Ok(playlists) => Ok(playlists),
+            Err(direct_err) => {
+                let settings = self.settings.read().await.clone();
+                net::race_fallback_clients(
+                    &settings,
+                    ProviderError::from(direct_err),
+                    |settings, proxy| async move {
+                        ClientBuilder::new(&settings)
+                            .with_proxy(Some(&proxy))
+                            .build()
+                            .await
+                    },
+                    move |client, _proxy| {
+                        let sc_query = sc_query.clone();
+                        async move {
+                            client
+                                .search_playlists(Some(&sc_query))
+                                .await
+                                .map_err(ProviderError::from)
+                        }
+                    },
+                )
+                .await
+            }
+        }
     }
 
     pub async fn resolve_playlist(
         &self,
         url: &str,
-    ) -> Result<ResolvedSoundCloudPlaylist, ProviderError> {
-        match resolve_playlist_with_client(&self.client, url).await {
+    ) -> Result<ResolvedPlaylist<Track>, ProviderError> {
+        let client = self.client();
+        match resolve_playlist_with_client(&client, url).await {
             Ok(playlist) => Ok(playlist),
             Err(direct_err) => {
                 let settings = self.settings.read().await.clone();
-                if !settings.network.use_proxy || settings.network.fallback_proxies.is_empty() {
-                    return Err(direct_err);
-                }
-
-                let settings_clone = settings.clone();
                 let target_url = url.to_string();
-
-                net::race_proxies(
-                    &settings.network.fallback_proxies,
-                    settings.network.max_concurrent_proxies,
-                    move |proxy| {
-                        let settings = settings_clone.clone();
+                net::race_fallback_clients(
+                    &settings,
+                    direct_err,
+                    |settings, proxy| async move {
+                        ClientBuilder::new(&settings)
+                            .with_proxy(Some(&proxy))
+                            .build()
+                            .await
+                    },
+                    move |client, _proxy| {
                         let url = target_url.clone();
-
-                        async move {
-                            let client = ClientBuilder::new(&settings)
-                                .with_proxy(Some(&proxy))
-                                .build()
-                                .await?;
-                            resolve_playlist_with_client(&client, &url).await
-                        }
+                        async move { resolve_playlist_with_client(&client, &url).await }
                     },
                 )
                 .await
@@ -79,7 +88,7 @@ impl SoundCloudProvider {
 async fn resolve_playlist_with_client(
     client: &Client,
     url: &str,
-) -> Result<ResolvedSoundCloudPlaylist, ProviderError> {
+) -> Result<ResolvedPlaylist<Track>, ProviderError> {
     match client.resolve_url(url).await? {
         ResolvedResource::Playlist(playlist) => {
             let tracks = client.resolve_playlist_tracks(&playlist).await?;
@@ -93,73 +102,58 @@ async fn resolve_playlist_with_client(
     }
 }
 
-fn resolved_from_playlist(playlist: Playlist, tracks: Vec<Track>) -> ResolvedSoundCloudPlaylist {
+fn resolved_from_playlist(playlist: Playlist, tracks: Vec<Track>) -> ResolvedPlaylist<Track> {
     let artwork_url = playlist
         .artwork_url
         .as_deref()
         .map(|url| resize_artwork_url(url, "t500x500"));
     let duration_ms = playlist.duration.or_else(|| sum_duration(&tracks));
-    build_resolved_playlist(
-        playlist
-            .id
-            .map(|id| id.to_string())
-            .or(playlist.urn)
-            .or(playlist.permalink_url.clone()),
-        playlist.title,
-        playlist.user.and_then(|u| u.username),
-        "Unknown",
+    let id = playlist
+        .id
+        .map(|id| id.to_string())
+        .or(playlist.urn)
+        .or_else(|| playlist.permalink_url.clone());
+    let author = playlist.user.and_then(|user| user.username);
+
+    ResolvedPlaylist {
+        id: id.unwrap_or_default(),
+        title: playlist
+            .title
+            .unwrap_or_else(|| "Untitled playlist".to_string()),
+        author: author.unwrap_or_else(|| "Unknown".to_string()),
         artwork_url,
-        playlist.permalink_url,
+        permalink_url: playlist.permalink_url.unwrap_or_default(),
         duration_ms,
         tracks,
-    )
+    }
 }
 
 fn resolved_from_system_playlist(
     playlist: SystemPlaylist,
     tracks: Vec<Track>,
-) -> ResolvedSoundCloudPlaylist {
+) -> ResolvedPlaylist<Track> {
     let artwork_url = playlist
         .artwork_url
         .or(playlist.calculated_artwork_url)
         .map(|url| resize_artwork_url(&url, "t500x500"));
     let author = playlist
         .user
-        .and_then(|u| u.username)
-        .or_else(|| playlist.made_for.and_then(|u| u.username));
+        .and_then(|user| user.username)
+        .or_else(|| playlist.made_for.and_then(|user| user.username));
     let duration_ms = sum_duration(&tracks);
-    build_resolved_playlist(
-        playlist
-            .id
-            .or(playlist.urn)
-            .or(playlist.permalink_url.clone()),
-        playlist.title,
-        author,
-        "SoundCloud",
-        artwork_url,
-        playlist.permalink_url,
-        duration_ms,
-        tracks,
-    )
-}
+    let id = playlist
+        .id
+        .or(playlist.urn)
+        .or_else(|| playlist.permalink_url.clone());
 
-#[allow(clippy::too_many_arguments)]
-fn build_resolved_playlist(
-    id: Option<String>,
-    title: Option<String>,
-    author: Option<String>,
-    author_fallback: &str,
-    artwork_url: Option<String>,
-    permalink_url: Option<String>,
-    duration_ms: Option<i64>,
-    tracks: Vec<Track>,
-) -> ResolvedSoundCloudPlaylist {
-    ResolvedSoundCloudPlaylist {
+    ResolvedPlaylist {
         id: id.unwrap_or_default(),
-        title: title.unwrap_or_else(|| "Untitled playlist".to_string()),
-        author: author.unwrap_or_else(|| author_fallback.to_string()),
+        title: playlist
+            .title
+            .unwrap_or_else(|| "Untitled playlist".to_string()),
+        author: author.unwrap_or_else(|| "SoundCloud".to_string()),
         artwork_url,
-        permalink_url: permalink_url.unwrap_or_default(),
+        permalink_url: playlist.permalink_url.unwrap_or_default(),
         duration_ms,
         tracks,
     }

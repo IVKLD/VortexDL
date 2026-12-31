@@ -1,48 +1,17 @@
-import { required, schema, validate } from '@angular/forms/signals';
-import { isValidHttpUrl } from '@shared/utils/is-valid-http-url.util';
-import { WebDavSettings } from '@app/pages/settings-view/models/webdav-settings.type';
+import { pattern, required, schema } from '@angular/forms/signals';
+import { WebDavPayload } from '@app/pages/settings-view/models/webdav-payload.type';
+import { HTTP_URL_PATTERN } from '@shared/constants/http-url-pattern.constant';
 
-export const webdavSchema = schema<WebDavSettings>((f) => {
-    validate(f.baseUrl, (ctx) => {
-        const raw = ctx.value();
-        const val = raw.trim();
-        if (!val) {
-            return raw === '' ? null : { kind: 'whitespace', message: 'Invalid WebDAV URL (e.g. https://webdav.pcloud.com)' };
-        }
-        return isValidHttpUrl(val)
-            ? null
-            : { kind: 'pattern', message: 'Invalid WebDAV URL (e.g. https://webdav.pcloud.com)' };
-    });
-});
+export const webdavSchema = schema<WebDavPayload>((f) => pattern(f.baseUrl, HTTP_URL_PATTERN, { message: 'Invalid WebDAV URL (e.g. https://webdav.pcloud.com)' }));
 
 export const localPathSchema = schema<string>((f) => {
     required(f, { message: 'Path is required' });
-    validate(f, (ctx) => {
-        const raw = ctx.value();
-        const val = raw.trim();
-        if (!val) {
-            return raw === '' ? null : { kind: 'whitespace', message: 'Path is required' };
-        }
-        if (!val.endsWith('.json')) {
-            return { kind: 'invalidExtension', message: 'Backup file must have a .json extension' };
-        }
-        if (val.split('/').some(segment => segment === '..')) {
-            return { kind: 'pathTraversal', message: 'Path traversal ("..") is not allowed' };
-        }
-        return null;
-    });
+    pattern(f, /\S/, { message: 'Path is required' });
+    pattern(f, /\.json$/, { message: 'Backup file must have a .json extension' });
+    pattern(f, /^(?!.*(?:^|\/)\.\.(?:\/|$))/, { message: 'Path traversal ("..") is not allowed' });
 });
 
 export const restoreUrlSchema = schema<string>((f) => {
     required(f, { message: 'URL is required' });
-    validate(f, (ctx) => {
-        const raw = ctx.value();
-        const val = raw.trim();
-        if (!val) {
-            return raw === '' ? null : { kind: 'whitespace', message: 'URL is required' };
-        }
-        return isValidHttpUrl(val)
-            ? null
-            : { kind: 'pattern', message: 'Enter a valid HTTP/HTTPS URL' };
-    });
+    pattern(f, HTTP_URL_PATTERN, { message: 'Enter a valid HTTP/HTTPS URL' });
 });

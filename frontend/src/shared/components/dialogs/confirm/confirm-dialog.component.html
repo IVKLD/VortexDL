@@ -8,8 +8,17 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-    <button mat-button mat-dialog-close type="button">Cancel</button>
-    <button mat-flat-button [class.danger]="data.danger" [mat-dialog-close]="true" type="button">
+    <button
+        mat-button
+        [mat-dialog-close]="DialogResult.Cancelled"
+        type="button"
+    >Cancel</button>
+    <button
+        mat-flat-button
+        [class.danger]="data.danger"
+        [mat-dialog-close]="DialogResult.Confirmed"
+        type="button"
+    >
         {{ data.confirmLabel }}
     </button>
 </mat-dialog-actions>

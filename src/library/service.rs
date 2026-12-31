@@ -31,6 +31,7 @@ pub struct RegisterDownloadedTrackArgs {
     pub artist: String,
     pub artwork_url: Option<Url>,
     pub source_url: Option<Url>,
+    pub platform: SourcePlatform,
     pub artwork_data: Option<Vec<u8>>,
     pub size: u64,
 }
@@ -46,12 +47,12 @@ impl LibraryService {
         Self { inner, settings }
     }
 
-    pub async fn reindex(&self) -> usize {
+    pub async fn reindex(&self) -> Result<usize, LibraryError> {
         let output_dir = self.settings.read().await.downloads.output_path.clone();
-        let tracks = scan_directory(&output_dir).await;
+        let tracks = scan_directory(&output_dir).await?;
         let count = tracks.len();
         self.inner.write().await.update_tracks(tracks);
-        count
+        Ok(count)
     }
 
     pub async fn get_track(&self, id: i64) -> Option<LibraryTrack> {
@@ -128,37 +129,49 @@ impl LibraryService {
     }
 
     pub async fn remove_tracks(&self, ids: Vec<i64>) -> Result<Vec<LibraryTrack>, LibraryError> {
-        let removed = self.inner.write().await.remove_tracks(&ids);
-        if removed.is_empty() {
-            return Ok(removed);
+        let candidates: Vec<LibraryTrack> = {
+            let storage = self.inner.read().await;
+            let mut seen = HashSet::new();
+            ids.iter()
+                .filter(|id| seen.insert(**id))
+                .filter_map(|id| storage.get_track(*id).cloned())
+                .collect()
+        };
+        if candidates.is_empty() {
+            return Ok(Vec::new());
         }
+
+        let mut removed = Vec::with_capacity(candidates.len());
+        for track in candidates {
+            if let Err(e) = FileService::remove_file_if_exists(&track.path).await {
+                tracing::error!("Failed to remove track file {}: {e}", track.path.display());
+                return Err(LibraryError::Io(e));
+            }
+            removed.push(track);
+        }
+        let removed_ids: Vec<i64> = removed.iter().map(|t| t.metadata.id).collect();
+        self.inner.write().await.remove_tracks(&removed_ids);
 
         let mut to_remove_cache = HashSet::new();
         let now = system_time_to_secs(SystemTime::now());
         let mut audit_records = Vec::with_capacity(removed.len());
-
         for track in &removed {
-            let _ = FileService::remove_file_if_exists(&track.path).await;
             to_remove_cache.insert(track.path.to_string_lossy().into_owned());
-
-            let format = AudioFormat::from_path(&track.path).to_string();
             audit_records.push(DeletedTrackRecord {
                 id: track.metadata.id,
                 title: track.metadata.title.clone(),
                 artist: track.metadata.artist.clone(),
-                format,
+                format: AudioFormat::from_path(&track.path).to_string(),
                 size: track.size,
                 deleted_at: now,
             });
         }
-
         tokio::task::spawn_blocking(move || -> Result<(), LibraryError> {
             TrackCacheRepo::update_batch(&HashMap::new(), &to_remove_cache)?;
             StatsRepo::record_deleted_tracks(&audit_records)?;
             Ok(())
         })
         .await??;
-
         Ok(removed)
     }
 
@@ -169,18 +182,13 @@ impl LibraryService {
         let now = system_time_to_secs(SystemTime::now());
         let mtime = FileService::mtime_secs(&args.path).await.unwrap_or(now);
 
-        let platform =
-            SourcePlatform::detect_from_optional_url(args.source_url.as_ref().map(|u| u.as_str()))
-                .as_str()
-                .to_string();
-
         let metadata = TrackMetadata {
             id: args.id,
             title: args.title.clone(),
             artist: args.artist.clone(),
             artwork_url: args.artwork_url.as_ref().map(|u| u.to_string()),
             source_url: args.source_url.as_ref().map(|u| u.to_string()),
-            platform,
+            platform: args.platform,
         };
 
         let path_str = args.path.to_string_lossy().into_owned();
@@ -190,6 +198,7 @@ impl LibraryService {
         let track_artist = args.artist;
         let artwork_url = args.artwork_url;
         let source_url = args.source_url;
+        let platform = args.platform;
         let artwork_data = args.artwork_data;
         let metadata_clone = metadata.clone();
         let size = args.size;
@@ -202,6 +211,7 @@ impl LibraryService {
                 artist: &track_artist,
                 artwork_url: artwork_url.as_ref(),
                 source_url: source_url.as_ref(),
+                platform,
                 artwork_data,
             })?;
 

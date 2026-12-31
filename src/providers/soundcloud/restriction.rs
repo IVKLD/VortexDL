@@ -1,6 +1,8 @@
-use soundcloud_rs::{StreamType, Track};
+use soundcloud_rs::Track;
 
-use crate::domain::TrackRestriction;
+use crate::{
+    domain::TrackRestriction, providers::soundcloud::protocols::summarize_track_protocols,
+};
 
 const POLICY_BLOCK: &str = "BLOCK";
 const ACCESS_BLOCKED: &str = "blocked";
@@ -12,28 +14,9 @@ const ACCESS_BLOCKED: &str = "blocked";
 /// Snipped previews (`policy: SNIP`, `snipped: true`) stay playable and are not
 /// classified as restricted.
 pub fn soundcloud_track_restriction(track: &Track) -> Option<TrackRestriction> {
-    let transcodings = track
-        .media
-        .as_ref()
-        .and_then(|media| media.transcodings.as_deref())
-        .unwrap_or(&[]);
+    let protocols = summarize_track_protocols(track);
 
-    let has_encrypted = transcodings.iter().any(|transcoding| {
-        let protocol = transcoding
-            .format
-            .as_ref()
-            .and_then(|format| format.protocol.as_ref());
-        matches!(protocol, Some(StreamType::Encrypted))
-    });
-    let has_playable = transcodings.iter().any(|transcoding| {
-        let protocol = transcoding
-            .format
-            .as_ref()
-            .and_then(|format| format.protocol.as_ref());
-        matches!(protocol, Some(StreamType::Hls | StreamType::Progressive))
-    });
-
-    if has_encrypted && !has_playable {
+    if protocols.has_encrypted && !protocols.has_playable {
         return Some(TrackRestriction::Drm);
     }
 
@@ -55,102 +38,95 @@ pub fn soundcloud_track_restriction(track: &Track) -> Option<TrackRestriction> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
     use soundcloud_rs::Track;
 
     use super::soundcloud_track_restriction;
     use crate::domain::TrackRestriction;
 
-    fn track_from_json(value: serde_json::Value) -> Track {
-        serde_json::from_value(value).expect("valid soundcloud track")
-    }
-
-    fn track_with_protocols(protocols: &[&str], policy: Option<&str>) -> Track {
-        let transcodings: Vec<_> = protocols
-            .iter()
-            .map(|protocol| json!({ "format": { "protocol": protocol } }))
-            .collect();
-        track_from_json(json!({
-            "id": 1,
-            "policy": policy,
-            "media": { "transcodings": transcodings }
-        }))
-    }
-
     #[test]
-    fn detects_drm_from_encrypted_only_transcodings() {
-        let track =
-            track_with_protocols(&["cbc-encrypted-hls", "ctr-encrypted-hls"], Some("ALLOW"));
-        assert_eq!(
-            soundcloud_track_restriction(&track),
-            Some(TrackRestriction::Drm)
-        );
-    }
+    fn classifies_track_restrictions() {
+        let cases: [(&str, Value, Option<TrackRestriction>); 7] = [
+            (
+                "encrypted only transcodings",
+                json!({
+                    "id": 1,
+                    "policy": "ALLOW",
+                    "media": { "transcodings": [
+                        { "format": { "protocol": "cbc-encrypted-hls" } },
+                        { "format": { "protocol": "ctr-encrypted-hls" } }
+                    ] }
+                }),
+                Some(TrackRestriction::Drm),
+            ),
+            (
+                "future encrypted variant name",
+                json!({
+                    "id": 1,
+                    "policy": "ALLOW",
+                    "media": { "transcodings": [
+                        { "format": { "protocol": "aes-encrypted-hls" } }
+                    ] }
+                }),
+                Some(TrackRestriction::Drm),
+            ),
+            (
+                "block policy without transcodings",
+                json!({
+                    "id": 1,
+                    "policy": "BLOCK",
+                    "streamable": true,
+                    "media": { "transcodings": [] }
+                }),
+                Some(TrackRestriction::GoPlus),
+            ),
+            (
+                "blocked access with missing media",
+                json!({ "id": 1, "access": "blocked" }),
+                Some(TrackRestriction::GoPlus),
+            ),
+            (
+                "snipped preview",
+                json!({
+                    "id": 1,
+                    "policy": "SNIP",
+                    "duration": 30000,
+                    "full_duration": 268929,
+                    "media": { "transcodings": [
+                        { "snipped": true, "format": { "protocol": "hls" } },
+                        { "snipped": true, "format": { "protocol": "progressive" } }
+                    ] }
+                }),
+                None,
+            ),
+            (
+                "playable track",
+                json!({
+                    "id": 1,
+                    "policy": "ALLOW",
+                    "media": { "transcodings": [
+                        { "format": { "protocol": "hls" } }
+                    ] }
+                }),
+                None,
+            ),
+            (
+                "mixed encrypted and playable",
+                json!({
+                    "id": 1,
+                    "policy": "ALLOW",
+                    "media": { "transcodings": [
+                        { "format": { "protocol": "cbc-encrypted-hls" } },
+                        { "format": { "protocol": "progressive" } }
+                    ] }
+                }),
+                None,
+            ),
+        ];
 
-    #[test]
-    fn encrypted_protocol_is_detected_even_with_future_variant_name() {
-        let track = track_with_protocols(&["aes-encrypted-hls"], Some("ALLOW"));
-        assert_eq!(
-            soundcloud_track_restriction(&track),
-            Some(TrackRestriction::Drm)
-        );
-    }
-
-    #[test]
-    fn detects_go_plus_from_block_policy_without_transcodings() {
-        let track = track_from_json(json!({
-            "id": 1,
-            "policy": "BLOCK",
-            "streamable": true,
-            "media": { "transcodings": [] }
-        }));
-        assert_eq!(
-            soundcloud_track_restriction(&track),
-            Some(TrackRestriction::GoPlus)
-        );
-    }
-
-    #[test]
-    fn detects_go_plus_from_blocked_access_and_missing_media() {
-        let track = track_from_json(json!({ "id": 1, "access": "blocked" }));
-        assert_eq!(
-            soundcloud_track_restriction(&track),
-            Some(TrackRestriction::GoPlus)
-        );
-    }
-
-    #[test]
-    fn snipped_preview_is_not_restricted() {
-        let track = track_from_json(json!({
-            "id": 1,
-            "policy": "SNIP",
-            "duration": 30000,
-            "full_duration": 268929,
-            "media": {
-                "transcodings": [
-                    {
-                        "snipped": true,
-                        "format": { "protocol": "hls" }
-                    },
-                    {
-                        "snipped": true,
-                        "format": { "protocol": "progressive" }
-                    }
-                ]
-            }
-        }));
-        assert_eq!(soundcloud_track_restriction(&track), None);
-    }
-
-    #[test]
-    fn playable_track_is_not_restricted() {
-        let track = track_with_protocols(&["hls"], Some("ALLOW"));
-        assert_eq!(soundcloud_track_restriction(&track), None);
-    }
-
-    #[test]
-    fn mixed_encrypted_and_playable_uses_playable_stream() {
-        let track = track_with_protocols(&["cbc-encrypted-hls", "progressive"], Some("ALLOW"));
-        assert_eq!(soundcloud_track_restriction(&track), None);
+        for (name, payload, expected) in cases {
+            let track: Track = serde_json::from_value(payload).expect("valid soundcloud track");
+            assert_eq!(soundcloud_track_restriction(&track), expected, "{name}");
+        }
     }
 }

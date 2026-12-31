@@ -1,8 +1,9 @@
-pub mod client;
-pub mod protocol;
+mod client;
+mod protocol;
 
-pub use client::{exec, shell_escape};
+pub use client::exec;
 pub use protocol::{
-    connect_to_adb, exec_shell, list_devices, read_device_list_update, send_adb_cmd,
-    subscribe_track_devices,
+    exec_shell, list_devices, open_shell_stream, read_device_list_update, subscribe_track_devices,
 };
+
+pub use crate::infra::shell_quote as shell_escape;

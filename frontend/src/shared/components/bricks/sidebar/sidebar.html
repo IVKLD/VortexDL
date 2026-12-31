@@ -1,14 +1,23 @@
 <mat-sidenav-container>
-    <mat-sidenav disableClose mode="side" opened>
+    <mat-sidenav
+        disableClose
+        mode="side"
+        opened
+    >
         <div class="container">
             <app-logo/>
 
             <div class="routers-block">
                 @for (item of navItems; track item.path) {
-                    <a [routerLinkActiveOptions]="{ exact: item.exact || false }" [routerLink]="item.path" mat-button
-                       routerLinkActive="active">
+                    <a
+                        [attr.aria-label]="item.label"
+                        [matTooltip]="item.label"
+                        [routerLinkActiveOptions]="{ exact: item.exact || false }"
+                        [routerLink]="item.path"
+                        mat-icon-button
+                        routerLinkActive="active"
+                    >
                         <mat-icon>{{ item.icon }}</mat-icon>
-                        {{ item.label }}
                     </a>
                 }
             </div>
@@ -18,25 +27,35 @@
                     <app-player/>
                 }
 
+            @if (lastPlaylist(); as playlist) {
+                <app-sidebar-playlist-card
+                    [playlist]="playlist"
+                    (dismiss)="closePlaylist()"
+                />
+            }
+
                 @if (tracking.errors().length > 0) {
                     <app-active-download-errors
-                            class="leave-container"
-                            animate.leave="leaving"
-                            (clear)="tracking.clearError()"
-                            (openErrorsDialog)="openErrorsDialog()"
-                            [errors]="tracking.errors()"
-                            (autoClose)="tracking.clearError()"
+                        class="leave-container"
+                        animate.leave="leaving"
+                        (clear)="tracking.clearError()"
+                        (openErrorsDialog)="openErrorsDialog()"
+                        [errors]="tracking.errors()"
                     />
                 }
 
                 @if (tracking.activeOperations().length > 0) {
-                    <app-active-operations [items]="tracking.activeOperations()"
-                                           (dismiss)="tracking.dismissOperation($event)"/>
+                    <app-active-operations
+                        [items]="tracking.activeOperations()"
+                        (dismiss)="tracking.dismissOperation($event)"
+                    />
                 }
 
                 @if (tracking.activeDownloads().length > 0) {
-                    <app-active-downloads [items]="tracking.activeDownloads()"
-                                          (remove)="tracking.removeFromQueue($event)"/>
+                    <app-active-downloads
+                        [items]="tracking.activeDownloads()"
+                        (remove)="tracking.removeFromQueue($event)"
+                    />
                 }
 
             </div>

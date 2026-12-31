@@ -46,13 +46,12 @@ install:
     cargo fetch
     cd frontend && yarn install
 
-# Build backend binary only
-build:
-    cargo build --release
-
-# Build full distribution (backend + frontend)
+# Build release binary with embedded frontend
 dist:
     cargo build --release
+
+# Alias for `dist`
+build: dist
 
 # Create a new release (version bump, tag, push)
 release:

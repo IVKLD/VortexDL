@@ -1,11 +1,8 @@
-use std::time::Duration;
-
-use reqwest::{Client, StatusCode, header::AUTHORIZATION};
+use reqwest::{Client, header::AUTHORIZATION};
 use tracing::debug;
 
+use super::REQUEST_TIMEOUT;
 use crate::backup::error::BackupError;
-
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub struct HttpUrlBackend {
     client: Client,
@@ -36,20 +33,16 @@ impl HttpUrlBackend {
         }
 
         let response = request.send().await?;
-
-        match response.status() {
-            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(BackupError::Auth),
-            StatusCode::NOT_FOUND => Err(BackupError::NotFound),
-            s if !s.is_success() => Err(BackupError::HttpStatus(s)),
-            _ => {
-                let bytes = response.bytes().await?;
-                debug!(
-                    "URL download complete from {} ({} bytes)",
-                    self.url,
-                    bytes.len()
-                );
-                Ok(bytes.to_vec())
-            }
+        if !response.status().is_success() {
+            return Err(BackupError::from_status(response.status()));
         }
+
+        let bytes = response.bytes().await?;
+        debug!(
+            "URL download complete from {} ({} bytes)",
+            self.url,
+            bytes.len()
+        );
+        Ok(bytes.to_vec())
     }
 }

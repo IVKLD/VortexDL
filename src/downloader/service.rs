@@ -11,14 +11,16 @@ use futures::stream::{self, StreamExt};
 use url::Url;
 
 use crate::{
-    api::types::{ApiStatus, DownloadStartResponse},
+    api::types::DownloadStartResponse,
+    devices::DeviceService,
     domain::DiscoveredTrack,
     downloader::{
         DownloadError,
         queue::DownloadQueue,
         track::{DownloadedTrackInfo, TrackDownloader},
-        types::{DownloadTask, ServerEvent},
+        types::DownloadTask,
     },
+    events::DownloadItem,
     infra::system_time_to_secs,
     library::{LibraryService, RegisterDownloadedTrackArgs},
     providers::ProgressCallback,
@@ -31,6 +33,7 @@ pub struct DownloadService {
     worker: TrackDownloader,
     queue: Arc<DownloadQueue>,
     settings: SettingsManager,
+    device_service: DeviceService,
 }
 
 impl DownloadService {
@@ -39,28 +42,26 @@ impl DownloadService {
         worker: TrackDownloader,
         queue: Arc<DownloadQueue>,
         settings: SettingsManager,
+        device_service: DeviceService,
     ) -> Self {
         Self {
             library,
             worker,
             queue,
             settings,
+            device_service,
         }
     }
 
-    pub async fn enqueue(&self, url: Url) -> Result<DownloadStartResponse, DownloadError> {
-        self.reserve_and_spawn(&url, |service, target_url| async move {
-            if let Err(e) = service.download_url(&target_url).await {
-                service.queue.publish(ServerEvent::Error {
-                    message: format!("Download failed: {e}"),
-                });
-            }
-        })?;
+    pub fn snapshot(&self) -> Vec<DownloadItem> {
+        self.queue.snapshot()
+    }
 
-        Ok(DownloadStartResponse {
-            status: ApiStatus::Queued,
-            message: format!("Started for: {url}"),
-        })
+    pub async fn enqueue(&self, url: Url) -> Result<DownloadStartResponse, DownloadError> {
+        self.spawn_download_job(&url, |service, target_url| async move {
+            service.download_url(&target_url).await
+        })?;
+        Ok(Self::queued_response(&url, "Started for: "))
     }
     pub async fn download_url(&self, url: &Url) -> Result<(), DownloadError> {
         self.download_url_contents(url).await?;
@@ -91,7 +92,7 @@ impl DownloadService {
         let (max_concurrent, naming_template, output_dir) = {
             let s = self.settings.read().await;
             (
-                s.downloads.max_concurrent as usize,
+                (s.downloads.max_concurrent as usize).max(1),
                 s.downloads.naming_template.clone(),
                 PathBuf::from(&s.downloads.output_path),
             )
@@ -186,6 +187,7 @@ impl DownloadService {
                 artist: task.track.artist.clone(),
                 artwork_url: task.track.artwork_url.clone(),
                 source_url: permalink_url.clone(),
+                platform: task.platform,
                 artwork_data,
                 size,
             })
@@ -209,7 +211,12 @@ impl DownloadService {
     }
 
     async fn finalize_sync(&self) -> Result<(), DownloadError> {
-        self.device_service().sync_connected().await;
+        crate::devices::sync_connected(
+            self.library.clone(),
+            self.settings.clone(),
+            self.queue.events().clone(),
+        )
+        .await;
         self.worker.soundcloud.sync_client_id().await?;
         Ok(())
     }

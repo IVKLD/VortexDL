@@ -1,6 +1,6 @@
 import { booleanAttribute, Component, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import { StatusBadgeVariant } from '@shared/components/status-badge/models/status-badge-variant.type';
+import { StatusBadgeVariant } from '@shared/components/status-badge/models/status-badge-variant.enum';
 
 @Component({
   selector: 'app-status-badge',
@@ -12,7 +12,7 @@ import { StatusBadgeVariant } from '@shared/components/status-badge/models/statu
   },
 })
 export class StatusBadgeComponent {
-  public readonly variant = input<StatusBadgeVariant>('idle');
+  public readonly variant = input<StatusBadgeVariant>(StatusBadgeVariant.Idle);
   public readonly icon = input<string | null>(null);
   public readonly dot = input(false, { transform: booleanAttribute });
   public readonly rotating = input(false, { transform: booleanAttribute });

@@ -1,15 +1,15 @@
 @for (i of skeletons(); track i) {
-<div [style.--index]="i">
-    <div class="artwork"></div>
-    <div class="info">
-        <h3>&nbsp;</h3>
-        <span>&nbsp;</span>
+    <div class="card">
+        <div class="artwork"></div>
+        <div class="info">
+            <div class="line title"></div>
+            <div class="line artist"></div>
+        </div>
+        <div class="meta">
+            <span class="genre"></span>
+            <span class="duration"></span>
+            <span class="plays"></span>
+        </div>
+        <div class="actions"></div>
     </div>
-    <div class="meta">
-        <span class="genre">&nbsp;</span>
-        <span class="duration">&nbsp;</span>
-        <span class="plays">&nbsp;</span>
-    </div>
-    <div class="search-actions"></div>
-</div>
 }

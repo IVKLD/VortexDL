@@ -1,0 +1,229 @@
+import { inject, Injectable, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Subject } from 'rxjs';
+import { MusicTrack } from '@shared/models/music-track.type';
+import { DownloadStatus } from '@shared/models/download-status.enum';
+import { downloadItemToMusicTrack } from '@app/services/downloads/utils/download-item-to-music-track.util';
+import { ServerEventType } from '@shared/models/server-event-type.enum';
+import { MessageLevel } from '@shared/models/message-level.enum';
+import { type DownloadItem } from '@shared/models/download-item.type';
+import { type OperationProgress } from '@shared/models/operation-progress.type';
+import { OperationStatus } from '@shared/models/operation-status.enum';
+import { type ServerEvent } from '@shared/models/server-event.type';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { WebSocketService } from '@shared/services/websocket.service';
+import { DownloadSnapshotSync } from '@app/services/downloads/download-snapshot-sync';
+
+@Injectable({ providedIn: 'root' })
+export class DownloadTrackingService {
+    private readonly _http = inject(HttpClient);
+    private readonly _wsService = inject(WebSocketService);
+    private readonly _trackDownloaded = new Subject<MusicTrack>();
+
+    private readonly _errors = signal<string[]>([]);
+    private readonly _operationTimers = new Map<string, ReturnType<typeof setTimeout>>();
+    private readonly _pendingOperations = new Map<string, OperationProgress>();
+    private readonly _snapshots: DownloadSnapshotSync;
+    private _operationFrame: number | null = null;
+
+    public readonly activeDownloads = signal<DownloadItem[]>([]);
+    public readonly activeOperations = signal<OperationProgress[]>([]);
+    public readonly errors = this._errors.asReadonly();
+    public readonly syncingUrls = signal<string[]>([]);
+    public readonly trackDownloaded$ = this._trackDownloaded.asObservable();
+
+    constructor() {
+        this._snapshots = new DownloadSnapshotSync(this._http, this.activeDownloads, this.syncingUrls);
+        this._snapshots.loadQueue();
+        this._snapshots.loadSyncing();
+        this.initializeWebSocket();
+    }
+
+    private initializeWebSocket() {
+        this._wsService.connect<ServerEvent>('/api/download/events')
+            .pipe(takeUntilDestroyed())
+            .subscribe({
+                next: (serverEvent) => this.handleServerEvent(serverEvent),
+                error: (err) => console.error('Download tracking WebSocket error:', err),
+            });
+    }
+
+    private handleServerEvent(event: ServerEvent) {
+        switch (event.type) {
+            case ServerEventType.TrackUpdate:
+                this.handleTrackUpdate(event.item);
+                break;
+            case ServerEventType.OperationProgress:
+                this.handleOperationProgress(event.operation);
+                break;
+            case ServerEventType.SyncStarted:
+                this._snapshots.syncStarted(event.url);
+                break;
+            case ServerEventType.SyncFinished:
+                this._snapshots.syncFinished(event.url);
+                break;
+            case ServerEventType.Message:
+                if (event.level === MessageLevel.Error) this.addError(event.message);
+                break;
+            case ServerEventType.Error:
+                this.addError(event.message);
+                break;
+        }
+    }
+
+    private handleOperationProgress(operation: OperationProgress) {
+        const isTerminal = operation.status === OperationStatus.Done || operation.status === OperationStatus.Failed;
+        const isKnown = this._pendingOperations.has(operation.id)
+            || this.activeOperations().some((o) => o.id === operation.id);
+
+        if (isTerminal && !isKnown) return;
+
+        const existingTimer = this._operationTimers.get(operation.id);
+
+        if (existingTimer) {
+            clearTimeout(existingTimer);
+            this._operationTimers.delete(operation.id);
+        }
+
+        if (operation.status === OperationStatus.Done || operation.status === OperationStatus.Failed) {
+            this._pendingOperations.delete(operation.id);
+            this.applyOperation(operation);
+            const delay = operation.error ? 5000 : 2500;
+            const timer = setTimeout(() => {
+                this._operationTimers.delete(operation.id);
+                this.activeOperations.update((ops) => ops.filter((o) => o.id !== operation.id));
+            }, delay);
+            this._operationTimers.set(operation.id, timer);
+            return;
+        }
+
+        this._pendingOperations.set(operation.id, operation);
+        this.scheduleOperationFlush();
+    }
+
+    private scheduleOperationFlush() {
+        if (this._operationFrame !== null) return;
+
+        if (typeof requestAnimationFrame !== 'function') {
+            this.flushPendingOperations();
+            return;
+        }
+
+        this._operationFrame = requestAnimationFrame(() => {
+            this._operationFrame = null;
+            this.flushPendingOperations();
+        });
+    }
+
+    private flushPendingOperations() {
+        if (this._pendingOperations.size === 0) return;
+        const pending = [...this._pendingOperations.values()];
+        this._pendingOperations.clear();
+        this.activeOperations.update((ops) => {
+            const next = [...ops];
+
+            for (const operation of pending) {
+                const index = next.findIndex((o) => o.id === operation.id);
+
+                if (index === -1) next.push(operation);
+                else next[index] = operation;
+            }
+
+            return next;
+        });
+    }
+
+    private applyOperation(operation: OperationProgress) {
+        this.activeOperations.update((ops) => {
+            const index = ops.findIndex((o) => o.id === operation.id);
+            if (index === -1) return [...ops, operation];
+
+            const updated = [...ops];
+            updated[index] = operation;
+            return updated;
+        });
+    }
+
+    private handleTrackUpdate(item: DownloadItem) {
+        this._snapshots.markQueueEvent();
+
+        switch (item.status) {
+            case DownloadStatus.Finished:
+                this.activeDownloads.update(downloads => downloads.filter(d => d.id !== item.id));
+                this._trackDownloaded.next(downloadItemToMusicTrack(item));
+                break;
+            case DownloadStatus.Failed:
+                this.activeDownloads.update(downloads => downloads.filter(d => d.id !== item.id));
+                this.addError(`Failed to download "${item.artist} - ${item.title}": ${item.error || 'Unknown error'}`);
+                break;
+            default:
+                this.updateActiveDownloads(item);
+        }
+    }
+
+    private updateActiveDownloads(item: DownloadItem) {
+        this.activeDownloads.update(downloads => {
+            const index = downloads.findIndex(d => d.id === item.id);
+
+            if (item.status === DownloadStatus.Canceled) {
+                return downloads.filter(d => d.id !== item.id);
+            }
+
+            if (index !== -1) {
+                const updated = [...downloads];
+                updated[index] = { ...updated[index], ...item };
+                return updated;
+            }
+
+            return [...downloads, item];
+        });
+    }
+
+    private addError(message: string) {
+        this._errors.update(prev => prev.includes(message) ? prev : [message, ...prev].slice(0, 5));
+    }
+
+    public removeFromQueue(id: number) {
+        this._http.delete<void>(`/download/queue/${id}`).subscribe({
+            next: () => {
+                this._snapshots.markQueueEvent();
+                this.activeDownloads.update(items => items.filter(i => i.id !== id));
+            },
+            error: (err) => {
+                console.error('Failed to remove from queue:', err);
+                this.addError('Failed to remove track from queue.');
+            },
+        });
+    }
+
+    public getOperation(id: string): OperationProgress | undefined {
+        return this.activeOperations().find((o) => o.id === id);
+    }
+
+    public getActiveOperation(ids: readonly string[]): OperationProgress | undefined {
+        const operations = ids.map((id) => this.getOperation(id));
+        return operations.find((op) => !!op && op.status === OperationStatus.Running) ?? operations.find((op) => !!op);
+    }
+
+    public dismissOperation(id: string) {
+        const timer = this._operationTimers.get(id);
+
+        if (timer) {
+            clearTimeout(timer);
+            this._operationTimers.delete(id);
+        }
+
+        this._pendingOperations.delete(id);
+
+        if (this._pendingOperations.size === 0 && this._operationFrame !== null) {
+            cancelAnimationFrame(this._operationFrame);
+            this._operationFrame = null;
+        }
+
+        this.activeOperations.update((ops) => ops.filter((o) => o.id !== id));
+    }
+
+    public clearError() {
+        this._errors.set([]);
+    }
+}

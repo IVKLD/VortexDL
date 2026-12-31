@@ -16,4 +16,3 @@ export class PlatformChipComponent {
     protected readonly SupportedPlatform = SupportedPlatform;
 }
 
-

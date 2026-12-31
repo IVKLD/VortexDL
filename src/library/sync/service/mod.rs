@@ -1,18 +1,15 @@
 mod adb;
 mod adb_apply;
+mod apply_plan;
 mod git;
 mod git_apply;
 mod helpers;
 mod reconcile;
 
-use std::{
-    collections::{BTreeMap, HashMap},
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::collections::{BTreeMap, HashMap};
 
 use crate::{
-    downloader::ServerEvent,
-    infra::EventBus,
+    infra::{EventBus, hostname_or, now_ms},
     library::{
         LibraryService, LibraryTrack,
         sync::{
@@ -28,12 +25,6 @@ use crate::{
     settings::SettingsManager,
 };
 
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
-}
 #[derive(Clone, Debug, Default)]
 pub struct ReconcileSummary {
     pub added: u64,
@@ -87,27 +78,12 @@ impl LibrarySyncService {
         }
     }
 
-    async fn progress(
-        &self,
-        id: &str,
-        label: &str,
-        phase: &str,
-        done: bool,
-        error: Option<String>,
-    ) {
-        self.events.publish(ServerEvent::operation(
-            id, label, phase, 0, None, done, error,
-        ));
-    }
-
     async fn device_name(&self) -> String {
         let s = self.settings.read().await;
         if !s.library_sync.device_name.trim().is_empty() {
             return s.library_sync.device_name.trim().to_string();
         }
-        std::env::var("HOSTNAME")
-            .or_else(|_| std::env::var("COMPUTERNAME"))
-            .unwrap_or_else(|_| "VortexDL".to_string())
+        hostname_or("VortexDL")
     }
 
     fn build_manifest(

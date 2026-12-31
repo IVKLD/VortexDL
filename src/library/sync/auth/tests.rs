@@ -3,23 +3,24 @@ use super::{
     remote::{RemoteTarget, parse_remote_location},
 };
 
+fn assert_ssh(location: &str, expected_host: &str, expected_port: u16) {
+    match parse_remote_location(location) {
+        Some(RemoteTarget::Ssh { host, port }) => {
+            assert_eq!(host, expected_host, "{location}");
+            assert_eq!(port, expected_port, "{location}");
+        }
+        _ => panic!("expected ssh url for {location}"),
+    }
+}
+
 #[test]
 fn parses_ssh_urls_and_scp_style() {
-    match parse_remote_location("ssh://forgejo@192.168.1.140:2222/IgnI/vortexdl-library.git") {
-        Some(RemoteTarget::Ssh { host, port }) => {
-            assert_eq!(host, "192.168.1.140");
-            assert_eq!(port, 2222);
-        }
-        _ => panic!("expected ssh url"),
-    }
-
-    match parse_remote_location("git@github.com:IVKLD/VortexDL.git") {
-        Some(RemoteTarget::Ssh { host, port }) => {
-            assert_eq!(host, "github.com");
-            assert_eq!(port, 22);
-        }
-        _ => panic!("expected scp-like url"),
-    }
+    assert_ssh(
+        "ssh://forgejo@192.168.1.140:2222/IgnI/vortexdl-library.git",
+        "192.168.1.140",
+        2222,
+    );
+    assert_ssh("git@github.com:IVKLD/VortexDL.git", "github.com", 22);
 
     assert!(matches!(
         parse_remote_location("http://192.168.1.140/IgnI/vortexdl-library.git"),

@@ -5,17 +5,15 @@ use crate::{
     library::{LibraryError, LibraryStats},
 };
 
-pub type LibraryStatsResponse = LibraryStats;
-
 #[utoipa::path(
     method(get),
     path = "/api/downloads/stats",
     responses(
-        (status = 200, description = "Get library and download statistics", body = LibraryStatsResponse)
+        (status = 200, description = "Get library and download statistics", body = LibraryStats)
     )
 )]
 pub async fn get_library_stats(State(state): State<AppState>) -> impl IntoResponse {
-    let stats = state.library_service().get_stats().await;
+    let stats = state.library.get_stats().await;
     Json(stats)
 }
 
@@ -29,6 +27,6 @@ pub async fn get_library_stats(State(state): State<AppState>) -> impl IntoRespon
 pub async fn clear_deleted_stats(
     State(state): State<AppState>,
 ) -> Result<impl IntoResponse, LibraryError> {
-    state.library_service().clear_deleted_stats().await?;
+    state.library.clear_deleted_stats().await?;
     Ok(StatusCode::OK)
 }

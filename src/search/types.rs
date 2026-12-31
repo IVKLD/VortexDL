@@ -16,6 +16,15 @@ pub enum SearchProviderParam {
     Soundcloud,
 }
 
+impl SearchProviderParam {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Youtube => "youtube",
+            Self::Soundcloud => "soundcloud",
+        }
+    }
+}
+
 #[derive(Debug, Deserialize, Serialize, ToSchema, PartialEq, Eq, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 pub enum SearchDurationFilter {
@@ -27,6 +36,16 @@ pub enum SearchDurationFilter {
 }
 
 impl SearchDurationFilter {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Any => "any",
+            Self::Short => "short",
+            Self::Medium => "medium",
+            Self::Long => "long",
+            Self::Epic => "epic",
+        }
+    }
+
     pub fn matches(self, duration_seconds: u64) -> bool {
         match self {
             Self::Short => duration_seconds < 120,
@@ -77,20 +96,10 @@ pub struct SearchTrackItem {
 
 impl SearchTrackItem {
     pub fn from_youtube_meta(meta: &VideoMetadata) -> (i64, String, Self) {
-        let id = yt_audio_downloader::youtube_id_to_i64(&meta.id);
-        let permalink_url = format!("https://www.youtube.com/watch?v={}", meta.id);
-        let (artist, title) = domain::parse_track_metadata(&meta.title, &meta.author);
-        let item = Self {
-            id,
-            title,
-            artist,
-            artwork_url: meta.thumbnail_url.clone(),
-            duration: Some((meta.duration_seconds * 1000) as i64),
-            playback_count: Some(meta.view_count as i64),
-            permalink_url: Some(permalink_url),
-            genre: None,
-            restriction: None,
-        };
+        let discovered = domain::DiscoveredTrack::from(meta);
+        let id = discovered.id;
+        let mut item = Self::from_discovered_track(discovered);
+        item.playback_count = Some(meta.view_count as i64);
         (id, meta.id.clone(), item)
     }
 
@@ -124,6 +133,7 @@ impl SearchTrackItem {
             artwork_url,
             permalink_url,
             duration_ms,
+            ..
         } = track;
 
         Self {
@@ -150,44 +160,49 @@ mod tests {
 
     #[test]
     fn serializes_restriction_contract_for_frontend() {
-        let drm_track: Track = serde_json::from_value(json!({
-            "id": 1,
-            "title": "DRM",
-            "policy": "ALLOW",
-            "media": { "transcodings": [
-                { "format": { "protocol": "cbc-encrypted-hls" } }
-            ] }
-        }))
-        .expect("track");
-        let drm = serde_json::to_value(SearchTrackItem::from_soundcloud_track(1, drm_track))
-            .expect("json");
-        assert_eq!(drm["restriction"], "drm");
+        let cases = [
+            (
+                "drm",
+                json!({
+                    "id": 1,
+                    "title": "DRM",
+                    "policy": "ALLOW",
+                    "media": { "transcodings": [
+                        { "format": { "protocol": "cbc-encrypted-hls" } }
+                    ] }
+                }),
+                Some("drm"),
+            ),
+            (
+                "go_plus",
+                json!({
+                    "id": 2,
+                    "title": "Go+",
+                    "policy": "BLOCK",
+                    "media": { "transcodings": [] }
+                }),
+                Some("go_plus"),
+            ),
+            (
+                "playable",
+                json!({
+                    "id": 3,
+                    "title": "Playable",
+                    "policy": "ALLOW",
+                    "media": { "transcodings": [
+                        { "format": { "protocol": "hls" } }
+                    ] }
+                }),
+                None,
+            ),
+        ];
 
-        let go_plus_track: Track = serde_json::from_value(json!({
-            "id": 2,
-            "title": "Go+",
-            "policy": "BLOCK",
-            "media": { "transcodings": [] }
-        }))
-        .expect("track");
-        let go_plus =
-            serde_json::to_value(SearchTrackItem::from_soundcloud_track(2, go_plus_track))
+        for (name, payload, expected) in cases {
+            let track: Track = serde_json::from_value(payload).expect("track");
+            let item = serde_json::to_value(SearchTrackItem::from_soundcloud_track(1, track))
                 .expect("json");
-        assert_eq!(go_plus["restriction"], "go_plus");
-
-        let playable_track: Track = serde_json::from_value(json!({
-            "id": 3,
-            "title": "Playable",
-            "policy": "ALLOW",
-            "media": { "transcodings": [
-                { "format": { "protocol": "hls" } }
-            ] }
-        }))
-        .expect("track");
-        let playable =
-            serde_json::to_value(SearchTrackItem::from_soundcloud_track(3, playable_track))
-                .expect("json");
-        assert_eq!(playable["restriction"], serde_json::Value::Null);
+            assert_eq!(item["restriction"].as_str(), expected, "{name}");
+        }
         assert_eq!(
             serde_json::from_value::<TrackRestriction>(json!("go_plus")).expect("enum"),
             TrackRestriction::GoPlus

@@ -1,9 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { MusicTracksViewState } from '@app/pages/music-tracks-view/music-tracks-view.state';
-import { DownloadTrackingService } from '@app/services/download-tracking.service';
-import { NotificationService } from '@app/services/notification.service';
-import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
-import { LoadingService } from '@app/services/loading.service';
+import { MusicLibraryState } from '@app/services/library/music-library.state';
+import { DownloadTrackingService } from '@app/services/downloads/download-tracking.service';
 import { AudioFormat } from '@shared/models/audio-format.enum';
 import { FileSizePipe } from '@shared/pipes/file-size.pipe';
 import { ActivityDay } from '@app/pages/dashboard-view/models/activity-day.type';
@@ -11,14 +8,13 @@ import { DeletedTrack } from '@app/pages/dashboard-view/models/deleted-track.typ
 import { FormatItem } from '@app/pages/dashboard-view/models/format-item.type';
 import { LibraryStats } from '@app/pages/dashboard-view/models/library-stats.type';
 import { DashboardViewService } from './dashboard-view.service';
-import { FORMATS_CONFIG } from '@app/pages/dashboard-view/utils/formats-config.util';
+import { FORMATS_CONFIG } from '@app/pages/dashboard-view/constants/formats-config.constant';
 import { bucketTimestampsByDays } from '@app/pages/dashboard-view/utils/bucket-timestamps-by-days.util';
 
 @Injectable({ providedIn: 'root' })
 export class DashboardViewState {
     private readonly _api = inject(DashboardViewService);
-    private readonly _musicState = inject(MusicTracksViewState);
-    private readonly _notification = inject(NotificationService);
+    private readonly _musicState = inject(MusicLibraryState);
     private readonly _tracking = inject(DownloadTrackingService);
     private readonly _fileSize = new FileSizePipe();
     private readonly _libraryBytes = computed<number>(() =>
@@ -26,7 +22,6 @@ export class DashboardViewState {
     );
 
     public readonly serverStats = signal<LibraryStats | null>(null);
-    public readonly loading = inject(LoadingService).isLoading;
 
     public readonly recentDeleted = computed<DeletedTrack[]>(() => this.serverStats()?.recentDeleted ?? []);
     public readonly deletedCount = computed<number>(() => this.serverStats()?.totalDeleted ?? 0);
@@ -51,9 +46,11 @@ export class DashboardViewState {
         if (tracks.length === 0) return [];
 
         const buckets = new Map<AudioFormat, { count: number; sizeBytes: number }>();
+
         for (const track of tracks) {
             const fmt = track.format || AudioFormat.UNKNOWN;
             const prev = buckets.get(fmt);
+
             if (prev) {
                 prev.count++;
                 prev.sizeBytes += track.size || 0;
@@ -103,17 +100,14 @@ export class DashboardViewState {
     public loadStats() {
         this._api.getStats().subscribe({
             next: this.serverStats.set,
-            error: (err) => this._notification.error(parseErrorMessage(err, 'Failed to load dashboard statistics')),
+            error: () => undefined,
         });
     }
 
     public clearDeletedHistory() {
         this._api.clearDeletedHistory().subscribe({
-            next: () => {
-                this.loadStats();
-                this._notification.success('Deleted tracks history cleared');
-            },
-            error: (err) => this._notification.error(parseErrorMessage(err, 'Failed to clear deleted tracks history')),
+            next: () => this.loadStats(),
+            error: () => undefined,
         });
     }
 }

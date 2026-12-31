@@ -4,6 +4,7 @@ import { MatButton } from '@angular/material/button';
 import { MatInput } from '@angular/material/input';
 import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { FieldTree, FormField } from '@angular/forms/signals';
+import { FieldErrorDirective } from '@shared/directives/field-error.directive';
 import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
 import { MatTooltip } from '@angular/material/tooltip';
 import { SoundcloudState } from './soundcloud.state';
@@ -18,6 +19,7 @@ import { SoundcloudState } from './soundcloud.state';
         MatLabel,
         MatError,
         FormField,
+        FieldErrorDirective,
         MatTooltip,
         MatButton,
     ],

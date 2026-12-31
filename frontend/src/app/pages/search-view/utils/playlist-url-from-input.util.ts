@@ -2,26 +2,37 @@ import { isSoundCloudHost } from '@shared/utils/is-soundcloud-host.util';
 import { isYouTubeHost } from '@shared/utils/is-youtube-host.util';
 import { parseHttpUrl } from '@shared/utils/parse-http-url.util';
 
-const KNOWN_HOST_PREFIX = /^(?:(?:www|m)\.)?(?:soundcloud\.com|on\.soundcloud\.com|youtube\.com|youtu\.be)\//i;
+const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
+const HTTP_SCHEME_PATTERN = /^https?:\/\//i;
 
 /**
  * Returns a normalized URL when the input points to a SoundCloud or YouTube playlist,
- * otherwise null. Supports pasted links without the scheme.
+ * otherwise null. Accepts full http(s) links and pasted SoundCloud/YouTube links
+ * without the scheme (https:// is implied for those known hosts only).
  */
 export function playlistUrlFromInput(input: string): string | null {
-    let candidate = input.trim();
+    const candidate = input.trim();
+
     if (!candidate) {
         return null;
     }
 
-    if (!/^https?:\/\//i.test(candidate)) {
-        if (!KNOWN_HOST_PREFIX.test(candidate)) {
-            return null;
-        }
-        candidate = `https://${candidate}`;
+    const hasHttpScheme = HTTP_SCHEME_PATTERN.test(candidate);
+
+    if (SCHEME_PATTERN.test(candidate) && !hasHttpScheme) {
+        return null;
     }
 
-    const url = parseHttpUrl(candidate);
+    if (!hasHttpScheme) {
+        const host = candidate.split('/', 1)[0] ?? '';
+
+        if (!isSoundCloudHost(host) && !isYouTubeHost(host)) {
+            return null;
+        }
+    }
+
+    const url = parseHttpUrl(hasHttpScheme ? candidate : `https://${candidate}`);
+
     if (!url) {
         return null;
     }

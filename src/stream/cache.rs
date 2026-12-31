@@ -2,20 +2,22 @@ use std::{
     collections::HashMap,
     hash::Hash,
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
+    time::Instant,
 };
 
+use soundcloud_rs::{STREAM_CACHE_CAP, STREAM_CACHE_TTL};
 use yt_audio_downloader::AudioStreamResponse;
 
 use crate::infra::MutexExt;
 
-const STREAM_TTL: Duration = Duration::from_secs(3 * 3600);
-const MAX_CACHED_STREAMS: usize = 128;
 const MAX_CACHED_WAVEFORMS: usize = 64;
 
 #[derive(Clone, Debug)]
 pub enum StreamTarget {
-    YouTube(Box<AudioStreamResponse>),
+    YouTube {
+        info: Box<AudioStreamResponse>,
+        proxy_url: Option<String>,
+    },
     SoundCloud(soundcloud_rs::StreamSource),
 }
 
@@ -57,7 +59,7 @@ impl StreamCache {
         let mut streams = self.streams.lock_unpoisoned();
         streams.retain(|_, entry| is_fresh(entry.instant, now));
         streams.insert(id, stream);
-        enforce_cap(&mut streams, MAX_CACHED_STREAMS, |entry| entry.instant);
+        enforce_cap(&mut streams, STREAM_CACHE_CAP, |entry| entry.instant);
     }
 
     pub fn remove(&self, id: i64) {
@@ -93,7 +95,7 @@ impl StreamCache {
 }
 
 fn is_fresh(instant: Instant, now: Instant) -> bool {
-    now.saturating_duration_since(instant) < STREAM_TTL
+    now.saturating_duration_since(instant) < STREAM_CACHE_TTL
 }
 
 /// Enforces a hard entry cap after expired entries have been purged, evicting

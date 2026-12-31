@@ -1,0 +1,1 @@
+export const SOUNDCLOUD_ARTWORK_SIZES = [20, 40, 50, 60, 67, 80, 120, 200, 240, 250, 300, 500, 1080] as const;

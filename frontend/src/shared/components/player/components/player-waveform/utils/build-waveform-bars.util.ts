@@ -1,7 +1,7 @@
 import { WaveformRect } from '@shared/components/player/components/player-waveform/models/waveform-rect.type';
-import { WAVEFORM_BAR_COUNT } from './waveform-bar-count.util';
-import { WAVEFORM_VIEWBOX_HEIGHT } from './waveform-viewbox-height.util';
-import { WAVEFORM_VIEWBOX_WIDTH } from './waveform-viewbox-width.util';
+import { WAVEFORM_BAR_COUNT } from '../constants/waveform-bar-count.constant';
+import { WAVEFORM_VIEWBOX_HEIGHT } from '../constants/waveform-viewbox-height.constant';
+import { WAVEFORM_VIEWBOX_WIDTH } from '../constants/waveform-viewbox-width.constant';
 
 export function buildWaveformBars(
     samples: readonly number[],
@@ -23,6 +23,7 @@ export function buildWaveformBars(
 
         for (let j = start; j < end && j < samples.length; j++) {
             const value = samples[j] ?? 0;
+
             if (value > max) {
                 max = value;
             }

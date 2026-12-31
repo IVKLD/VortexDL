@@ -1,7 +1,4 @@
-use std::{
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::path::PathBuf;
 
 use axum::{
     body::Body,
@@ -19,7 +16,7 @@ use tokio::io::AsyncReadExt;
 use url::Url;
 use utoipa::IntoParams;
 
-use crate::{api::errors::ApiError, app::AppState, downloader::DownloadTask};
+use crate::{api::errors::ApiError, app::AppState, downloader::DownloadTask, infra::FileService};
 
 #[derive(Deserialize, IntoParams)]
 pub struct DirectDownloadQuery {
@@ -69,7 +66,7 @@ pub async fn direct_download(
     State(state): State<AppState>,
     Query(query): Query<DirectDownloadQuery>,
 ) -> Result<Response, ApiError> {
-    let downloader = state.track_downloader();
+    let downloader = state.track_downloader.clone();
     let tracks = downloader.discover_tracks(&query.url).await?;
     let Some(track) = tracks.into_iter().next() else {
         return Err(ApiError::not_found("No downloadable track found for URL"));
@@ -83,12 +80,7 @@ pub async fn direct_download(
         .naming_template
         .clone();
 
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let temp_dir =
-        std::env::temp_dir().join(format!("vortex_direct_{}_{nanos}", std::process::id()));
+    let temp_dir = FileService::unique_temp_path("vortex_direct", "");
     tokio::fs::create_dir_all(&temp_dir).await?;
     let _guard = TempDirGuard(temp_dir.clone());
 

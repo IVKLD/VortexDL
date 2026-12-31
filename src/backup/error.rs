@@ -1,5 +1,6 @@
 use std::io;
 
+use reqwest::StatusCode;
 use thiserror::Error;
 
 use crate::{infra::DbError, settings::SettingsError};
@@ -36,6 +37,19 @@ pub enum BackupError {
     #[error("Path traversal is not permitted")]
     PathTraversal,
 
+    #[error("Invalid WebDAV URL: {0}")]
+    InvalidUrl(String),
+
     #[error("This backup backend does not support upload")]
     UploadNotSupported,
+}
+
+impl BackupError {
+    pub fn from_status(status: StatusCode) -> Self {
+        match status {
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Self::Auth,
+            StatusCode::NOT_FOUND => Self::NotFound,
+            other => Self::HttpStatus(other),
+        }
+    }
 }

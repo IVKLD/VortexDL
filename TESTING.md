@@ -37,4 +37,4 @@ cargo test --manifest-path libs/soundcloud-rs/Cargo.toml --lib
 
 - `tests/project_integrity/` source/HTML/route scraping tests.
 - Unit tests for stream-cache eviction internals, scanner helpers and library index sorting (covered by E2E library flow).
-- Frontend specs for app-shell rendering, sidebar links, icons, notification timers, loading/retry interceptors, form validators, playlist URL util, waveform utils/services, wss scheme, proxy-checker dialog internals and ADB list click wiring.
+- Frontend specs for app-shell rendering, sidebar links, icons, notification timers, loading/retry interceptors, form validators, playlist URL util, waveform utils, wss scheme, proxy-checker dialog internals and ADB list click wiring.

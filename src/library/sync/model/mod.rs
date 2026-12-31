@@ -1,14 +1,23 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 mod dto;
+mod host_key;
+mod known_host_line;
 pub use dto::*;
+pub use host_key::HostKey;
+pub use known_host_line::KnownHostLine;
 
 pub type VectorClock = BTreeMap<String, u64>;
 
 pub const MANIFEST_VERSION: u32 = 1;
+pub const DEFAULT_SSH_PORT: u16 = 22;
+
+pub fn default_ssh_port() -> u16 {
+    DEFAULT_SSH_PORT
+}
 
 fn default_version() -> u32 {
     MANIFEST_VERSION
@@ -77,10 +86,13 @@ impl Default for LibraryManifest {
     }
 }
 
+fn clock_keys<'a>(a: &'a VectorClock, b: &'a VectorClock) -> BTreeSet<&'a String> {
+    a.keys().chain(b.keys()).collect()
+}
+
 pub fn clock_dominates(a: &VectorClock, b: &VectorClock) -> bool {
     let mut greater = false;
-    let keys: std::collections::BTreeSet<&String> = a.keys().chain(b.keys()).collect();
-    for key in keys {
+    for key in clock_keys(a, b) {
         let av = a.get(key).copied().unwrap_or(0);
         let bv = b.get(key).copied().unwrap_or(0);
         if av < bv {
@@ -94,8 +106,8 @@ pub fn clock_dominates(a: &VectorClock, b: &VectorClock) -> bool {
 }
 
 pub fn clock_equal(a: &VectorClock, b: &VectorClock) -> bool {
-    let keys: std::collections::BTreeSet<&String> = a.keys().chain(b.keys()).collect();
-    keys.into_iter()
+    clock_keys(a, b)
+        .into_iter()
         .all(|k| a.get(k).copied().unwrap_or(0) == b.get(k).copied().unwrap_or(0))
 }
 
@@ -129,9 +141,9 @@ pub fn track_key_from_metadata(metadata: &crate::domain::TrackMetadata) -> Optio
     if metadata.id <= 0 {
         return None;
     }
-    match metadata.platform.as_str() {
-        "soundcloud" => Some(format!("soundcloud:{}", metadata.id)),
-        "youtube" => {
+    match metadata.platform {
+        crate::domain::SourcePlatform::SoundCloud => Some(format!("soundcloud:{}", metadata.id)),
+        crate::domain::SourcePlatform::YouTube => {
             // Use the actual YouTube video id from the source URL, not the internal numeric id.
             let video_id = metadata
                 .source_url
@@ -143,7 +155,7 @@ pub fn track_key_from_metadata(metadata: &crate::domain::TrackMetadata) -> Optio
                 Some(format!("youtube:{video_id}"))
             }
         }
-        _ => None,
+        crate::domain::SourcePlatform::Local => None,
     }
 }
 

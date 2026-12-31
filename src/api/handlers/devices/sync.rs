@@ -8,7 +8,7 @@ use utoipa::ToSchema;
 use crate::{
     app::AppState,
     devices::{DeviceError, PullSyncResult},
-    library::sync::{LibrarySyncError, SyncApplyRequest, SyncOutcomeDto},
+    library::sync::{LibrarySyncError, SyncApplyRequest, SyncOutcomeDto, SyncPlanDto},
 };
 
 #[derive(Debug, Default, Deserialize, ToSchema)]
@@ -48,8 +48,8 @@ pub struct PlayerSyncResponse {
 )]
 pub async fn sync_connected_devices(
     State(state): State<AppState>,
-) -> Result<Json<PlayerSyncResponse>, DeviceError> {
-    let devices = state.device_service().sync_connected_players().await?;
+) -> Result<Json<PlayerSyncResponse>, LibrarySyncError> {
+    let devices = state.device_service.sync_connected_players().await?;
     let message = format!(
         "Synced library to {} player(s): {}",
         devices.len(),
@@ -77,7 +77,7 @@ pub async fn sync_adb_device(
         .map_err(LibrarySyncError::Device)?;
 
     let outcome = state
-        .library_sync_service()
+        .library_sync_service
         .apply_adb(&device_id, &remote_music_dir, &SyncApplyRequest::default())
         .await?;
     Ok(Json(outcome))
@@ -101,9 +101,64 @@ pub async fn pull_adb_device(
 ) -> Result<Json<PullSyncResult>, DeviceError> {
     let remote_music_dir = resolve_remote_music_dir(&state, &device_id).await?;
 
-    let result = state
-        .device_service()
-        .pull_from_device(&device_id, &remote_music_dir, body.mirror)
-        .await?;
+    let result = crate::devices::pull_from_device(
+        &device_id,
+        &remote_music_dir,
+        state.library.clone(),
+        state.settings.clone(),
+        body.mirror,
+        &state.events,
+    )
+    .await?;
     Ok(Json(result))
+}
+
+#[utoipa::path(
+    method(post),
+    path = "/api/devices/{device_id}/sync/plan",
+    params(
+        ("device_id" = String, Path, description = "ADB Device ID")
+    ),
+    responses(
+        (status = 200, description = "Plan library synchronization with device", body = SyncPlanDto)
+    )
+)]
+pub async fn plan_device_library_sync(
+    State(state): State<AppState>,
+    Path(device_id): Path<String>,
+) -> Result<Json<SyncPlanDto>, LibrarySyncError> {
+    let remote_dir = resolve_remote_music_dir(&state, &device_id)
+        .await
+        .map_err(LibrarySyncError::Device)?;
+    let plan = state
+        .library_sync_service
+        .plan_adb(&device_id, &remote_dir)
+        .await?;
+    Ok(Json(plan))
+}
+
+#[utoipa::path(
+    method(post),
+    path = "/api/devices/{device_id}/sync/apply",
+    params(
+        ("device_id" = String, Path, description = "ADB Device ID")
+    ),
+    request_body = SyncApplyRequest,
+    responses(
+        (status = 200, description = "Apply library synchronization with device", body = SyncOutcomeDto)
+    )
+)]
+pub async fn apply_device_library_sync(
+    State(state): State<AppState>,
+    Path(device_id): Path<String>,
+    Json(body): Json<SyncApplyRequest>,
+) -> Result<Json<SyncOutcomeDto>, LibrarySyncError> {
+    let remote_dir = resolve_remote_music_dir(&state, &device_id)
+        .await
+        .map_err(LibrarySyncError::Device)?;
+    let outcome = state
+        .library_sync_service
+        .apply_adb(&device_id, &remote_dir, &body)
+        .await?;
+    Ok(Json(outcome))
 }

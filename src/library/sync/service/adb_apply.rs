@@ -3,14 +3,14 @@ use std::{collections::HashSet, path::PathBuf};
 use super::{
     LibrarySyncService, PreparedSync,
     adb::write_device_manifest,
-    helpers::{
-        PendingStateChanges, fs_stats, old_remote_rel_path, save_peer_base, update_sync_meta,
+    apply_plan::{
+        apply_local_writes, apply_remote_deletes, apply_remote_writes, validate_rel_path,
     },
-    now_ms,
+    helpers::{save_peer_base, update_sync_meta},
 };
 use crate::{
     devices::files,
-    infra::FileService,
+    infra::{FileService, now_ms},
     library::sync::{
         error::LibrarySyncError, model::is_safe_rel_path, plan::build_peer_manifest_after_actions,
     },
@@ -28,40 +28,29 @@ impl LibrarySyncService {
         let local_tracks = self.local_track_map().await;
         files::ensure_dir(device, &root).await?;
         let output_dir = PathBuf::from(self.settings.read().await.downloads.output_path.clone());
-        FileService::ensure_dir(&output_dir).await?;
+        tokio::fs::create_dir_all(&output_dir).await?;
 
-        let mut changes = PendingStateChanges::default();
-
-        for entry in &prepared.plan.to_local_write {
-            if !is_safe_rel_path(&entry.rel_path) {
-                return Err(LibrarySyncError::UnsafePath(entry.rel_path.clone()));
-            }
-            let remote = format!("{root}/{}", entry.rel_path);
-            let target = output_dir.join(&entry.rel_path);
-            if let Some(existing) = local_tracks.get(&entry.key)
-                && existing.path != target
-            {
-                let _ = FileService::remove_file_if_exists(&existing.path).await;
-            }
-            FileService::ensure_parent_dir(&target).await?;
-            let Some(target_str) = target.to_str() else {
-                continue;
-            };
-            files::pull_atomic(device, &remote, target_str).await?;
-            let (size, mtime) = fs_stats(&target).await?;
-            changes.record_local_write(entry, target.to_string_lossy().into_owned(), size, mtime);
-        }
-        self.record_local_deletes(&mut changes, &prepared.plan.to_local_delete, &local_tracks)
-            .await;
-        self.flush_state_changes(&changes).await?;
+        apply_local_writes(
+            self,
+            prepared,
+            &local_tracks,
+            &output_dir,
+            |entry| Ok(format!("{root}/{}", entry.rel_path)),
+            |remote, target| async move {
+                let Some(target_str) = target.to_str() else {
+                    return Ok(None);
+                };
+                files::pull_atomic(device, &remote, target_str).await?;
+                Ok(Some(FileService::stats(&target).await?))
+            },
+        )
+        .await?;
 
         // Apply local -> device changes.
         let mut dirs: Vec<String> = Vec::new();
         let mut seen_dirs: HashSet<String> = HashSet::new();
         for entry in &prepared.plan.to_remote_write {
-            if !is_safe_rel_path(&entry.rel_path) {
-                return Err(LibrarySyncError::UnsafePath(entry.rel_path.clone()));
-            }
+            validate_rel_path(&entry.rel_path)?;
             if let Some((parent, _)) = entry.rel_path.split_once('/') {
                 let dir = format!("{root}/{parent}");
                 if seen_dirs.insert(dir.clone()) {
@@ -72,29 +61,56 @@ impl LibrarySyncService {
         if !dirs.is_empty() {
             files::ensure_dirs(device, &dirs).await?;
         }
-        for entry in &prepared.plan.to_remote_write {
-            let Some(track) = local_tracks.get(&entry.key) else {
-                return Err(LibrarySyncError::MissingLocalFile(entry.rel_path.clone()));
-            };
-            let Some(local) = track.path.to_str() else {
-                return Err(LibrarySyncError::MissingLocalFile(
-                    track.path.to_string_lossy().into_owned(),
-                ));
-            };
+        apply_remote_writes(prepared, &local_tracks, |entry, track| {
+            let root = root.clone();
+            let device = device.to_string();
             let remote = format!("{root}/{}", entry.rel_path);
-            files::push_atomic(device, local, &remote).await?;
-        }
-        for action in &prepared.plan.to_remote_delete {
-            if let Some(rel) = old_remote_rel_path(prepared, &action.key)
-                && is_safe_rel_path(&rel)
-            {
-                let remote = format!("{root}/{rel}");
-                let _ = files::delete_file(device, &remote).await;
-                if let Some((parent, _)) = rel.split_once('/') {
-                    let _ = files::delete_dir(device, &format!("{root}/{parent}")).await;
+            let old_rels: Vec<String> = [
+                Some(&prepared.remote_manifest),
+                prepared.base_manifest.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+            .filter_map(|m| m.entries.get(&entry.key))
+            .map(|old| old.rel_path.clone())
+            .filter(|rel| rel != &entry.rel_path && is_safe_rel_path(rel))
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+            async move {
+                let Some(local) = track.path.to_str() else {
+                    return Err(LibrarySyncError::MissingLocalFile(
+                        track.path.to_string_lossy().into_owned(),
+                    ));
+                };
+                files::push_atomic(&device, local, &remote).await?;
+                for old_rel in old_rels {
+                    let old_remote = format!("{root}/{old_rel}");
+                    files::delete_file(&device, &old_remote).await?;
+                    if let Some((parent, _)) = old_rel.split_once('/') {
+                        let _ = files::delete_dir(&device, &format!("{root}/{parent}")).await;
+                    }
                 }
+                Ok(())
             }
-        }
+        })
+        .await?;
+
+        apply_remote_deletes(prepared, |rel| {
+            let remote = format!("{root}/{rel}");
+            let parent_dir = rel
+                .split_once('/')
+                .map(|(parent, _)| format!("{root}/{parent}"));
+            let device = device.to_string();
+            async move {
+                files::delete_file(&device, &remote).await?;
+                if let Some(dir) = parent_dir {
+                    let _ = files::delete_dir(&device, &dir).await;
+                }
+                Ok(())
+            }
+        })
+        .await?;
 
         update_sync_meta(prepared, now)?;
 

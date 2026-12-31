@@ -1,7 +1,13 @@
-<app-music-card [track]="track()" [isPlaying]="isPlaying()" [isLoadingStream]="isLoadingStream()"
-                [playDisabled]="isRestricted()" [playDisabledTooltip]="restrictionTooltip()"
-                (playTrack)="onPlayTrack()"
-                [matContextMenuTriggerFor]="cardMenu">
+<app-music-card
+    [track]="track()"
+    [isPlaying]="isPlaying()"
+    [isLoadingStream]="isLoadingStream()"
+    [playDisabled]="isRestricted()"
+    [playDisabledTooltip]="restrictionTooltip()"
+    playOnClick
+    (playTrack)="onPlayTrack()"
+    [matContextMenuTriggerFor]="cardMenu"
+>
     <div meta>
         @if ((track().permalinkUrl || track().sourceUrl) | platform; as platform) {
             <app-platform-chip [platform]="platform"/>
@@ -9,7 +15,7 @@
         @if (restriction(); as restriction) {
             <app-track-restriction-badge [restriction]="restriction" />
         }
-        @if (track().genre && track().genre?.toLowerCase() !== 'youtube' && track().genre?.toLowerCase() !== 'soundcloud') {
+        @if (showGenre()) {
             <span class="genre">{{ track().genre }}</span>
         }
         @if (track().duration) {
@@ -25,8 +31,12 @@
 
     <div actions>
         @if (isDownloaded()) {
-            <button mat-icon-button class="downloaded" title="Downloaded"
-                    (click)="$event.stopPropagation()">
+            <button
+                mat-icon-button
+                class="downloaded"
+                title="Downloaded"
+                (click)="$event.stopPropagation()"
+            >
                 <mat-icon>check_circle</mat-icon>
             </button>
         }
@@ -38,15 +48,21 @@
         }
 
         @if (!isDownloaded() && !isDownloading()) {
-            <button mat-icon-button title="Download track"
-                    (click)="$event.stopPropagation(); downloadTrack.emit(track())">
+            <button
+                mat-icon-button
+                title="Download track"
+                (click)="$event.stopPropagation(); onDownloadTrack()"
+            >
                 <mat-icon>download</mat-icon>
             </button>
         }
 
         <menu role="presentation">
-            <button [matMenuTriggerFor]="cardMenu"
-                    (click)="$event.stopPropagation()" mat-icon-button>
+            <button
+                [matMenuTriggerFor]="cardMenu"
+                (click)="$event.stopPropagation()"
+                mat-icon-button
+            >
                 <mat-icon>more_vert</mat-icon>
             </button>
         </menu>
@@ -54,30 +70,48 @@
 </app-music-card>
 
 <mat-menu #cardMenu="matMenu">
-    <button mat-menu-item [disabled]="isRestricted()" (click)="onPlayTrack()">
+    <button
+        mat-menu-item
+        [disabled]="isRestricted()"
+        (click)="onPlayTrack()"
+    >
         <mat-icon>{{ isPlaying() ? 'pause' : 'play_arrow' }}</mat-icon>
         <span>{{ isPlaying() ? 'Pause' : 'Play' }}</span>
     </button>
 
-    <button mat-menu-item (click)="openDetails.emit(track())">
+    <button
+        mat-menu-item
+        (click)="onOpenDetails()"
+    >
         <mat-icon>info</mat-icon>
         <span>Details</span>
     </button>
 
     @if (!isDownloaded()) {
-        <button mat-menu-item [disabled]="isDownloaded() || isDownloading()" (click)="downloadTrack.emit(track())">
+        <button
+            mat-menu-item
+            [disabled]="isDownloading()"
+            (click)="onDownloadTrack()"
+        >
             <mat-icon>download</mat-icon>
             <span>Download</span>
         </button>
     }
 
-    <button mat-menu-item (click)="downloadDirect.emit(track())">
+    <button
+        mat-menu-item
+        (click)="onDownloadDirect()"
+    >
         <mat-icon>save</mat-icon>
         <span>Download to browser</span>
     </button>
 
     @if (isDownloaded()) {
-        <button mat-menu-item class="delete-menu-item" (click)="deleteTrack.emit(track())">
+        <button
+            mat-menu-item
+            class="delete-menu-item"
+            (click)="onDeleteTrack()"
+        >
             <mat-icon>delete</mat-icon>
             <span>Delete</span>
         </button>

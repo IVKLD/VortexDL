@@ -1,8 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use crate::library::sync::model::{
-    ConflictDto, LibraryManifest, ManifestEntry, Resolution, SyncPlanDto, VectorClock,
-    clock_relation,
+    ConflictDto, LibraryManifest, ManifestEntry, Resolution, SyncPlanDto, clock_relation,
 };
 
 mod steps;
@@ -49,7 +48,6 @@ pub struct SyncPlan {
     pub to_remote_delete: Vec<DeleteAction>,
     pub conflicts: Vec<ConflictDto>,
     pub skipped_keys: HashSet<String>,
-    pub remote_clock: VectorClock,
 }
 
 impl SyncPlan {
@@ -103,7 +101,6 @@ pub fn compute_plan(
         to_remote_delete: Vec::new(),
         conflicts: Vec::new(),
         skipped_keys: HashSet::new(),
-        remote_clock: remote.clock.clone(),
     };
 
     for key in keys {

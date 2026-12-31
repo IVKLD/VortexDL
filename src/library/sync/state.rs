@@ -1,22 +1,24 @@
-use std::{
-    collections::{HashMap, HashSet},
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::collections::HashMap;
 
-use redb::{ReadableDatabase, ReadableTable, TableDefinition};
+use redb::TableDefinition;
 use serde::{Deserialize, Serialize};
 
 use crate::{
     infra::{
         DbError,
-        db::{get_db, read_value, write_value},
+        db::{
+            load_json_by_key, load_json_map, load_json_values, read_value, save_json_by_key,
+            write_value,
+        },
     },
     library::sync::model::{LibraryManifest, Tombstone, VectorClock},
 };
 
 const META_TABLE: TableDefinition<u64, &str> = TableDefinition::new("library_sync_meta");
-const TRACKS_TABLE: TableDefinition<&str, &str> = TableDefinition::new("library_sync_tracks");
-const TOMBS_TABLE: TableDefinition<&str, &str> = TableDefinition::new("library_sync_tombstones");
+pub(super) const TRACKS_TABLE: TableDefinition<&str, &str> =
+    TableDefinition::new("library_sync_tracks");
+pub(super) const TOMBS_TABLE: TableDefinition<&str, &str> =
+    TableDefinition::new("library_sync_tombstones");
 const PEERS_TABLE: TableDefinition<&str, &str> = TableDefinition::new("library_sync_peers");
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -57,10 +59,7 @@ fn generate_device_id() -> String {
             return id.to_string();
         }
     }
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
+    let nanos = crate::infra::now_nanos();
     format!("{nanos:x}-{:x}", std::process::id())
 }
 
@@ -78,119 +77,21 @@ pub fn save_meta(meta: &SyncMeta) -> Result<(), DbError> {
 }
 
 pub fn load_track_states() -> Result<HashMap<String, LocalTrackState>, DbError> {
-    let db = get_db();
-    let read_txn = db.begin_read()?;
-    let mut out = HashMap::new();
-    let table = match read_txn.open_table(TRACKS_TABLE) {
-        Ok(t) => t,
-        Err(_) => return Ok(out),
-    };
-    for (key, value) in table.iter()?.flatten() {
-        if let Ok(state) = serde_json::from_str::<LocalTrackState>(value.value()) {
-            out.insert(key.value().to_string(), state);
-        }
-    }
-    Ok(out)
-}
-
-pub fn apply_track_state_changes(
-    upserts: &HashMap<String, LocalTrackState>,
-    removes: &HashSet<String>,
-) -> Result<(), DbError> {
-    if upserts.is_empty() && removes.is_empty() {
-        return Ok(());
-    }
-    let db = get_db();
-    let write_txn = db.begin_write()?;
-    {
-        let mut table = write_txn.open_table(TRACKS_TABLE)?;
-        for key in removes {
-            table.remove(key.as_str())?;
-        }
-        for (key, state) in upserts {
-            let json = serde_json::to_string(state)?;
-            table.insert(key.as_str(), json.as_str())?;
-        }
-    }
-    write_txn.commit()?;
-    Ok(())
+    load_json_map(TRACKS_TABLE)
 }
 
 pub fn load_tombstones() -> Result<HashMap<String, Tombstone>, DbError> {
-    let db = get_db();
-    let read_txn = db.begin_read()?;
-    let mut out = HashMap::new();
-    let table = match read_txn.open_table(TOMBS_TABLE) {
-        Ok(t) => t,
-        Err(_) => return Ok(out),
-    };
-    for (key, value) in table.iter()?.flatten() {
-        if let Ok(tomb) = serde_json::from_str::<Tombstone>(value.value()) {
-            out.insert(key.value().to_string(), tomb);
-        }
-    }
-    Ok(out)
-}
-
-pub fn apply_tombstone_changes(
-    upserts: &HashMap<String, Tombstone>,
-    removes: &HashSet<String>,
-) -> Result<(), DbError> {
-    if upserts.is_empty() && removes.is_empty() {
-        return Ok(());
-    }
-    let db = get_db();
-    let write_txn = db.begin_write()?;
-    {
-        let mut table = write_txn.open_table(TOMBS_TABLE)?;
-        for key in removes {
-            table.remove(key.as_str())?;
-        }
-        for (key, tomb) in upserts {
-            let json = serde_json::to_string(tomb)?;
-            table.insert(key.as_str(), json.as_str())?;
-        }
-    }
-    write_txn.commit()?;
-    Ok(())
+    load_json_map(TOMBS_TABLE)
 }
 
 pub fn load_peer(peer_id: &str) -> Result<Option<PeerState>, DbError> {
-    let db = get_db();
-    let read_txn = db.begin_read()?;
-    let table = match read_txn.open_table(PEERS_TABLE) {
-        Ok(t) => t,
-        Err(_) => return Ok(None),
-    };
-    Ok(table
-        .get(peer_id)?
-        .and_then(|v| serde_json::from_str::<PeerState>(v.value()).ok()))
+    load_json_by_key(PEERS_TABLE, peer_id)
 }
 
 pub fn save_peer(peer: &PeerState) -> Result<(), DbError> {
-    let db = get_db();
-    let write_txn = db.begin_write()?;
-    {
-        let mut table = write_txn.open_table(PEERS_TABLE)?;
-        let json = serde_json::to_string(peer)?;
-        table.insert(peer.peer_id.as_str(), json.as_str())?;
-    }
-    write_txn.commit()?;
-    Ok(())
+    save_json_by_key(PEERS_TABLE, &peer.peer_id, peer)
 }
 
 pub fn load_peers() -> Result<Vec<PeerState>, DbError> {
-    let db = get_db();
-    let read_txn = db.begin_read()?;
-    let table = match read_txn.open_table(PEERS_TABLE) {
-        Ok(t) => t,
-        Err(_) => return Ok(Vec::new()),
-    };
-    let mut out = Vec::new();
-    for (_key, value) in table.iter()?.flatten() {
-        if let Ok(peer) = serde_json::from_str::<PeerState>(value.value()) {
-            out.push(peer);
-        }
-    }
-    Ok(out)
+    load_json_values(PEERS_TABLE)
 }

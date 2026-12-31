@@ -11,9 +11,11 @@ export async function resolvePlaybackFailure(
     error: unknown
 ): Promise<PlaybackFailure> {
     const message = parseErrorMessage(error, 'Unknown error');
+
     if (isDrmProtectionError(error)) {
         return { drm: true, detail: message };
     }
+
     try {
         await probe.probe(track);
         return { drm: false, detail: message };
@@ -21,9 +23,11 @@ export async function resolvePlaybackFailure(
         if (isDrmProtectionError(probeError)) {
             return { drm: true, detail: parseErrorMessage(probeError, message) };
         }
+
         if (probeError instanceof HttpErrorResponse && probeError.status > 0) {
             return { drm: false, detail: parseErrorMessage(probeError, message) };
         }
+
         return { drm: false, detail: message };
     }
 }

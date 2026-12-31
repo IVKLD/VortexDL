@@ -1,19 +1,27 @@
-use std::fmt::{Display, Formatter, Result as FmtResult};
-
 use serde::{Deserialize, Serialize};
 use soundcloud_rs::is_soundcloud_url;
 use utoipa::ToSchema;
 use yt_audio_downloader::is_youtube_url;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum SourcePlatform {
     SoundCloud,
     YouTube,
+    #[default]
     Local,
 }
 
 impl SourcePlatform {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "soundcloud" => Some(Self::SoundCloud),
+            "youtube" => Some(Self::YouTube),
+            "local" => Some(Self::Local),
+            _ => None,
+        }
+    }
+
     pub fn detect_from_url_str(url: &str) -> Self {
         if is_youtube_url(url) {
             Self::YouTube
@@ -34,11 +42,5 @@ impl SourcePlatform {
             Self::YouTube => "youtube",
             Self::Local => "local",
         }
-    }
-}
-
-impl Display for SourcePlatform {
-    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
-        write!(f, "{}", self.as_str())
     }
 }

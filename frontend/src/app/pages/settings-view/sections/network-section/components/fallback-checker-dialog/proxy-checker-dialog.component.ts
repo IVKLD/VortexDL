@@ -8,23 +8,28 @@ import {
     MatDialogTitle,
     MatDialogActions
 } from '@angular/material/dialog';
-import {MatTooltip} from '@angular/material/tooltip';
-import {SettingsTestingService} from '@app/pages/settings-view/settings.service';
-import { NotificationService } from '@app/services/notification.service';
+import {SettingsTestingService} from '@app/pages/settings-view/settings-testing.service';
+import { NotificationService } from '@app/services/notifications/notification.service';
 import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
-import { PROXY_URL_PATTERN } from '@app/pages/settings-view/sections/network-section/utils/proxy-url-pattern.util';
+import { isValidProxyUrl } from '@app/pages/settings-view/sections/network-section/utils/is-valid-proxy-url.util';
 import { parseProxies } from '@app/pages/settings-view/sections/network-section/utils/parse-proxies.util';
 import { splitProxyLines } from '@app/pages/settings-view/sections/network-section/utils/split-proxy-lines.util';
 import { type ProxyStatus } from '@app/pages/settings-view/sections/network-section/models/proxy-status.type';
+import { proxyStatusLoading } from '@app/pages/settings-view/sections/network-section/utils/proxy-status-loading.util';
+import { proxyStatusFromResult } from '@app/pages/settings-view/sections/network-section/utils/proxy-status-result.util';
+import { proxyStatusError } from '@app/pages/settings-view/sections/network-section/utils/proxy-status-error.util';
+import { ProxyStatusBadgeComponent } from '@app/pages/settings-view/sections/network-section/components/proxy-status-badge/proxy-status-badge.component';
 import { FixedSizeVirtualScrollStrategy, RxVirtualFor, RxVirtualScrollViewportComponent } from '@rx-angular/template/virtual-scrolling';
 import { catchError, defer, EMPTY, finalize, Subject, switchMap } from 'rxjs';
+import { CopyToClipboardDirective } from '@shared/directives/copy-to-clipboard.directive';
 
 @Component({
     selector: 'app-proxy-checker-dialog',
     imports: [
         MatIcon, MatButton,
         MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose,
-        MatTooltip, RxVirtualScrollViewportComponent, RxVirtualFor, FixedSizeVirtualScrollStrategy
+        ProxyStatusBadgeComponent, RxVirtualScrollViewportComponent, RxVirtualFor, FixedSizeVirtualScrollStrategy,
+        CopyToClipboardDirective,
     ],
     templateUrl: './proxy-checker-dialog.component.html',
     styleUrl: './proxy-checker-dialog.component.scss',
@@ -37,14 +42,14 @@ export class ProxyCheckerDialogComponent {
     protected readonly importStatuses = signal<ProxyStatus[]>([]);
     protected readonly workingProxies = signal<string[]>([]);
     protected readonly isTesting = signal<boolean>(false);
-    protected readonly copied = signal<boolean>(false);
+    protected readonly proxyLines = computed(() => splitProxyLines(this.pastedText()));
 
     public readonly pastedText = signal<string>('');
 
-    public readonly parsedProxies = computed(() => parseProxies(this.pastedText()));
+    public readonly parsedProxies = computed(() => parseProxies(this.proxyLines()));
 
     public readonly invalidProxies = computed(() =>
-        splitProxyLines(this.pastedText()).filter(l => !PROXY_URL_PATTERN.test(l))
+        this.proxyLines().filter((line) => !isValidProxyUrl(line))
     );
 
     public readonly checkingCount = computed(() => this.importStatuses().filter(s => s.loading).length);
@@ -56,7 +61,7 @@ export class ProxyCheckerDialogComponent {
                     defer(() => {
                         this.isTesting.set(true);
                         this.workingProxies.set([]);
-                        this.importStatuses.set(proxies.map(url => ({ url, loading: true })));
+                        this.importStatuses.set(proxies.map((url) => proxyStatusLoading(url)));
 
                         return this._testingService.testProxy(proxies);
                     }).pipe(
@@ -64,12 +69,7 @@ export class ProxyCheckerDialogComponent {
                             const message = parseErrorMessage(err, 'Proxy verification failed');
                             this._notification.error(message);
                             this.importStatuses.update(statuses =>
-                                statuses.map(s => s.loading ? {
-                                    ...s,
-                                    loading: false,
-                                    valid: false,
-                                    error: message,
-                                } : s)
+                                statuses.map(s => s.loading ? proxyStatusError(s.url, message) : s)
                             );
                             return EMPTY;
                         }),
@@ -80,61 +80,21 @@ export class ProxyCheckerDialogComponent {
             )
             .subscribe((result) => {
                 this.importStatuses.update(statuses =>
-                    statuses.map(s => s.url === result.url ? {
-                        ...s,
-                        loading: false,
-                        valid: result.valid,
-                        error: result.error || undefined
-                    } : s)
+                    statuses.map(s => s.url === result.url ? proxyStatusFromResult(result) : s)
                 );
                 if (result.valid) this.workingProxies.update(prev => [...prev, result.url]);
             });
     }
 
-    private _fallbackCopy(text: string): boolean {
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        document.body.appendChild(textarea);
-        textarea.select();
-        try {
-            return document.execCommand('copy');
-        } catch {
-            return false;
-        } finally {
-            textarea.remove();
-        }
-    }
-
-    protected onTextChange(event: Event): void {
+    protected onTextChange(event: Event) {
         if (event.target instanceof HTMLTextAreaElement) this.pastedText.set(event.target.value);
     }
 
-    protected testAll(): void {
+    protected testAll() {
         const proxies = this.parsedProxies();
+
         if (proxies.length > 0) {
             this._startTest$.next(proxies);
         }
-    }
-
-    protected copyToClipboard(): void {
-        const text = this.workingProxies().join('\n');
-        if (!text) return;
-
-        const markCopied = () => {
-            this.copied.set(true);
-            setTimeout(() => this.copied.set(false), 2000);
-        };
-
-        const clipboard = navigator.clipboard;
-        if (clipboard && typeof clipboard.writeText === 'function') {
-            clipboard.writeText(text).then(markCopied, () => {
-                if (this._fallbackCopy(text)) markCopied();
-            });
-            return;
-        }
-
-        if (this._fallbackCopy(text)) markCopied();
     }
 }

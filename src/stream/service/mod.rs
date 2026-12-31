@@ -15,7 +15,7 @@ use crate::{
     domain::SourcePlatform,
     library::LibraryService,
     providers::{ProviderError, SoundCloudProvider, YouTubeProvider},
-    search::cache::SearchCache,
+    search::SearchCache,
     stream::{
         ByteRange, WaveformResponse,
         cache::{CachedStream, StreamCache, StreamTarget},
@@ -124,6 +124,13 @@ impl StreamService {
             Err(err) if is_retryable_stream_error(&err) => {
                 tracing::debug!(track_id = id, "Cached stream expired, retrying resolution");
                 self.cache.remove(id);
+                if let Err(reset_err) = self.soundcloud.invalidate_hls_cache().await {
+                    tracing::warn!(
+                        track_id = id,
+                        "Failed to reset SoundCloud stream cache: {reset_err}"
+                    );
+                    return Err(err);
+                }
                 self.dispatch(id, url, range).await
             }
             Err(err) => Err(err),
@@ -139,14 +146,13 @@ impl StreamService {
         let cached: CachedStream = self.resolve_stream(id, url).await?;
 
         match cached.target {
-            StreamTarget::YouTube(yt) => self.stream_youtube(&yt, range).await,
+            StreamTarget::YouTube { info, proxy_url } => {
+                self.stream_youtube(&info, proxy_url.as_deref(), range)
+                    .await
+            }
             StreamTarget::SoundCloud(source) => {
                 let range_str = range.and_then(|value| value.to_str().ok());
-                let res = self
-                    .soundcloud
-                    .stream(&source, range_str)
-                    .await
-                    .map_err(map_soundcloud_stream_error)?;
+                let res = self.soundcloud.stream_source(&source, range_str).await?;
                 let status =
                     StatusCode::from_u16(res.status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
                 let mut builder = Response::builder().status(status);
@@ -156,15 +162,6 @@ impl StreamService {
                 Ok(builder.body(Body::from_stream(res.body))?)
             }
         }
-    }
-}
-
-fn map_soundcloud_stream_error(err: soundcloud_rs::Error) -> StreamError {
-    match err {
-        soundcloud_rs::Error::UpstreamStatus(code) => {
-            StreamError::Provider(ProviderError::UpstreamStatus(code))
-        }
-        other => StreamError::Provider(ProviderError::SoundCloud(other)),
     }
 }
 
@@ -181,6 +178,7 @@ impl StreamService {
     pub(super) async fn stream_youtube(
         &self,
         info: &AudioStreamResponse,
+        proxy_url: Option<&str>,
         range_header: Option<&HeaderValue>,
     ) -> Result<Response, StreamError> {
         let total = info.content_length.unwrap_or(0);
@@ -209,7 +207,10 @@ impl StreamService {
             &info.mime_type
         };
 
-        let stream = self.youtube.stream(info, start, end).await?;
+        let stream = self
+            .youtube
+            .stream_from_info(info, start, end, proxy_url)
+            .await?;
 
         let mut builder = Response::builder()
             .status(status)

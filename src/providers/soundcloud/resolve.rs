@@ -25,29 +25,49 @@ impl SoundCloudProvider {
         cached_track: Option<&Track>,
         id: i64,
     ) -> Result<StreamSource, ProviderError> {
-        let direct = resolve_client_stream(&self.client, cached_track, id).await;
+        let client = self.client();
+        let direct = resolve_client_stream(&client, cached_track, id).await;
 
         match direct {
             Ok((url, stream_type)) => Ok(StreamSource {
                 url,
                 stream_type,
-                proxy_url: self.client.current_proxy_url().await,
+                proxy_url: client.current_proxy_url().await,
             }),
             Err(err) if is_terminal_stream_error(&err) => Err(err),
             Err(direct_err) => {
                 let settings = self.settings.read().await.clone();
-                if !settings.network.use_proxy || settings.network.fallback_proxies.is_empty() {
-                    return Err(direct_err);
+                match race_stream(&settings, direct_err, id).await? {
+                    ProxyRaceResult::Resolved {
+                        url,
+                        stream_type,
+                        proxy_url,
+                    } => Ok(StreamSource {
+                        url,
+                        stream_type,
+                        proxy_url: Some(proxy_url),
+                    }),
+                    ProxyRaceResult::Terminal(err) => Err(err),
                 }
-
-                let (url, stream_type, proxy_url) = race_stream(&settings, id).await?;
-                Ok(StreamSource {
-                    url,
-                    stream_type,
-                    proxy_url,
-                })
             }
         }
+    }
+
+    pub async fn invalidate_hls_cache(&self) -> Result<(), ProviderError> {
+        let old_client = self.client();
+        let active_client_id = old_client.get_client_id_value().await;
+        let proxy = old_client.current_proxy_url().await;
+        let mut settings = self.settings.read().await.clone();
+        settings.soundcloud.cached_client_id = Some(active_client_id);
+
+        let mut builder =
+            ClientBuilder::new(&settings).with_settings_manager(self.settings.clone());
+        if let Some(proxy) = proxy.as_deref() {
+            builder = builder.with_proxy(Some(proxy));
+        }
+        let client = builder.build().await?;
+        self.replace_client(client);
+        Ok(())
     }
 
     pub fn spawn_artwork_fetch(
@@ -64,7 +84,13 @@ impl SoundCloudProvider {
                 .network
                 .get_proxy_url()
                 .map(String::from);
-            let client = http_clients.get_or_create(proxy_url);
+            let client = match http_clients.get_or_create(proxy_url) {
+                Ok(client) => client,
+                Err(err) => {
+                    tracing::warn!("Artwork fetch skipped: {err}");
+                    return None;
+                }
+            };
             let resp = client
                 .get(url)
                 .timeout(Duration::from_secs(5))
@@ -150,46 +176,34 @@ enum ProxyRaceResult {
 
 async fn race_stream(
     settings: &UserSettings,
+    direct_err: ProviderError,
     id: i64,
-) -> Result<(String, StreamType, Option<String>), ProviderError> {
-    let settings_clone = settings.clone();
-    let outcome = net::race_proxies(
-        &settings.network.fallback_proxies,
-        settings.network.max_concurrent_proxies,
-        move |proxy| {
-            let settings = settings_clone.clone();
-            async move {
-                let client = ClientBuilder::new(&settings)
-                    .with_proxy(Some(&proxy))
-                    .build()
-                    .await?;
-                match resolve_client_stream(&client, None, id).await {
-                    Ok((url, stream_type)) => Ok(ProxyRaceResult::Resolved {
-                        url,
-                        stream_type,
-                        proxy_url: proxy,
-                    }),
-                    // Deterministic errors are returned as an `Ok` outcome so
-                    // `race_proxies` stops the race immediately instead of
-                    // discarding the error as another failed proxy attempt.
-                    Err(err) if is_terminal_stream_error(&err) => {
-                        Ok(ProxyRaceResult::Terminal(err))
-                    }
-                    Err(err) => Err(err),
-                }
+) -> Result<ProxyRaceResult, ProviderError> {
+    net::race_fallback_clients(
+        settings,
+        direct_err,
+        |settings, proxy| async move {
+            ClientBuilder::new(&settings)
+                .with_proxy(Some(&proxy))
+                .build()
+                .await
+        },
+        move |client, proxy| async move {
+            match resolve_client_stream(&client, None, id).await {
+                Ok((url, stream_type)) => Ok(ProxyRaceResult::Resolved {
+                    url,
+                    stream_type,
+                    proxy_url: proxy,
+                }),
+                // Deterministic errors are returned as an `Ok` outcome so
+                // `race_proxies` stops the race immediately instead of
+                // discarding the error as another failed proxy attempt.
+                Err(err) if is_terminal_stream_error(&err) => Ok(ProxyRaceResult::Terminal(err)),
+                Err(err) => Err(err),
             }
         },
     )
-    .await?;
-
-    match outcome {
-        ProxyRaceResult::Resolved {
-            url,
-            stream_type,
-            proxy_url,
-        } => Ok((url, stream_type, Some(proxy_url))),
-        ProxyRaceResult::Terminal(err) => Err(err),
-    }
+    .await
 }
 
 #[cfg(test)]

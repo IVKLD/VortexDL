@@ -3,14 +3,10 @@ use std::{fs, os::unix::fs::PermissionsExt};
 use tokio::process::Command;
 
 use crate::library::sync::{
-    auth::{DEFAULT_SSH_PORT, ensure_ssh_dir, fingerprint_blob, known_hosts_path},
+    auth::{ensure_ssh_dir, fingerprint_blob, known_hosts_path},
     error::LibrarySyncError,
+    model::{DEFAULT_SSH_PORT, HostKey as ParsedHostKey, KnownHostLine},
 };
-
-struct KnownHost {
-    key_type: String,
-    key_base64: String,
-}
 
 #[derive(Clone)]
 pub(super) struct HostKey {
@@ -37,25 +33,11 @@ fn host_pattern(host: &str, port: u16) -> String {
     }
 }
 
-fn read_known_hosts() -> Vec<(String, KnownHost)> {
+fn read_known_hosts() -> Vec<KnownHostLine> {
     fs::read_to_string(known_hosts_path())
         .unwrap_or_default()
         .lines()
-        .filter_map(|line| {
-            let mut parts = line.split_whitespace();
-            let pattern = parts.next()?;
-            let key_type = parts.next()?;
-            let key_base64 = parts.next()?;
-            (!pattern.starts_with('#')).then(|| {
-                (
-                    pattern.to_string(),
-                    KnownHost {
-                        key_type: key_type.to_string(),
-                        key_base64: key_base64.to_string(),
-                    },
-                )
-            })
-        })
+        .filter_map(KnownHostLine::parse)
         .collect()
 }
 
@@ -64,11 +46,10 @@ fn pattern_matches(pattern: &str, host: &str, port: u16) -> bool {
         || (port == DEFAULT_SSH_PORT && pattern == format!("[{host}]:{port}"))
 }
 
-fn find_known_host(host: &str, port: u16) -> Option<KnownHost> {
+fn find_known_host(host: &str, port: u16) -> Option<KnownHostLine> {
     read_known_hosts()
         .into_iter()
-        .find(|(pattern, _)| pattern_matches(pattern, host, port))
-        .map(|(_, entry)| entry)
+        .find(|entry| pattern_matches(&entry.pattern, host, port))
 }
 
 fn write_known_host(
@@ -123,25 +104,24 @@ async fn scan_host_keys(host: &str, port: u16) -> Result<Vec<HostKey>, LibrarySy
     let stdout = String::from_utf8_lossy(&output.stdout);
     let mut keys: Vec<HostKey> = Vec::new();
     for line in stdout.lines() {
-        let mut parts = line.split_whitespace();
-        let _host = parts.next();
-        let Some(key_type) = parts.next() else {
+        let Some(parsed) = KnownHostLine::parse(line) else {
             continue;
         };
-        let Some(blob) = parts.next() else {
-            continue;
-        };
+        let ParsedHostKey {
+            key_type,
+            key_base64,
+        } = parsed.key;
         if keys
             .iter()
-            .any(|k| k.key_type == key_type && k.key_base64 == blob)
+            .any(|k| k.key_type == key_type && k.key_base64 == key_base64)
         {
             continue;
         }
-        if let Ok(fingerprint) = fingerprint_blob(blob) {
+        if let Ok(fingerprint) = fingerprint_blob(&key_base64) {
             keys.push(HostKey {
-                key_type: key_type.to_string(),
+                key_type,
                 fingerprint,
-                key_base64: blob.to_string(),
+                key_base64,
             });
         }
     }
@@ -172,11 +152,12 @@ pub(super) async fn host_trust_state(
     };
     if keys
         .iter()
-        .any(|k| k.key_type == entry.key_type && k.key_base64 == entry.key_base64)
+        .any(|k| k.key_type == entry.key.key_type && k.key_base64 == entry.key.key_base64)
     {
         return Ok(HostTrustState::Trusted);
     }
-    let expected = fingerprint_blob(&entry.key_base64).unwrap_or_else(|_| entry.key_base64.clone());
+    let expected =
+        fingerprint_blob(&entry.key.key_base64).unwrap_or_else(|_| entry.key.key_base64.clone());
     Ok(HostTrustState::Mismatch { expected, actual })
 }
 
@@ -208,10 +189,11 @@ pub async fn trust_host(
         })?;
 
     if let Some(existing) = find_known_host(host, port) {
-        let same = existing.key_type == key.key_type && existing.key_base64 == key.key_base64;
+        let same =
+            existing.key.key_type == key.key_type && existing.key.key_base64 == key.key_base64;
         if !same && !replace {
-            let expected =
-                fingerprint_blob(&existing.key_base64).unwrap_or_else(|_| "unknown".to_string());
+            let expected = fingerprint_blob(&existing.key.key_base64)
+                .unwrap_or_else(|_| "unknown".to_string());
             return Err(LibrarySyncError::HostKeyMismatch {
                 host: host.to_string(),
                 port,

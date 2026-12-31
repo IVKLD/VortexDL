@@ -8,7 +8,9 @@
 </header>
 
 <rx-virtual-scroll-viewport [itemSize]="52">
-    <app-active-download-item *rxVirtualFor="let item of itemList; trackBy: 'id'"
-                              (remove)="remove.emit($event)"
-                              [item]="item"/>
+    <app-active-download-item
+        *rxVirtualFor="let item of itemList; trackBy: 'id'"
+        (remove)="remove.emit($event)"
+        [item]="item"
+    />
 </rx-virtual-scroll-viewport>

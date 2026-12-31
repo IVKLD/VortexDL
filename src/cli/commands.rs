@@ -3,7 +3,7 @@ use url::Url;
 use crate::{app::AppState, cli::CliError};
 
 pub async fn run_download(state: &AppState, url: &Url, proxies: &[String]) -> Result<(), CliError> {
-    let service = state.download_service();
+    let service = state.download_service.clone();
 
     if !proxies.is_empty() {
         let mut current_settings = state.settings.read().await.clone();
