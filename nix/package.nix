@@ -2,11 +2,11 @@
 
 pkgs.stdenv.mkDerivation rec {
   pname = "vortex-dl";
-  version = "0.5.1";
+  version = "0.5.2";
 
   src = pkgs.fetchurl {
     url = "https://github.com/IVKLD/VortexDL/releases/download/v${version}/vortex-dl";
-    hash = "sha256-ziFabzuzY+4Q51/qtdPqAER83OiboVqJpChaSxDTw/s=";
+    hash = "sha256-2GUxOwkQaxD7prfenIz+LAPVWl6+v8Lw/ajmQUgC9Zc=";
   };
 
   dontUnpack = true;
