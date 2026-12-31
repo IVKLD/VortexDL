@@ -1,9 +1,8 @@
 use std::io;
 
-use axum::response::{IntoResponse, Response};
 use thiserror::Error;
 
-use crate::{api::errors::ApiError, library::LibraryError, providers::ProviderError};
+use crate::{devices::DeviceError, library::LibraryError, providers::ProviderError};
 
 #[derive(Debug, Error)]
 pub enum DownloadError {
@@ -12,6 +11,9 @@ pub enum DownloadError {
 
     #[error(transparent)]
     Library(#[from] LibraryError),
+
+    #[error(transparent)]
+    Device(#[from] DeviceError),
 
     #[error("I/O error: {0}")]
     Io(#[from] io::Error),
@@ -23,12 +25,6 @@ pub enum DownloadError {
         "Cannot download local track '{name}' (id: {id}): track is already local or has no remote provider"
     )]
     LocalTrack { name: String, id: i64 },
-}
-
-impl IntoResponse for DownloadError {
-    fn into_response(self) -> Response {
-        ApiError::from(self).into_response()
-    }
 }
 
 impl DownloadError {

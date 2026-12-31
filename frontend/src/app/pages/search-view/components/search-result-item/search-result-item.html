@@ -1,12 +1,16 @@
 <app-music-card [track]="track()" [isPlaying]="isPlaying()" [isLoadingStream]="isLoadingStream()"
-                (playTrack)="playTrack.emit(track())"
+                [playDisabled]="isRestricted()" [playDisabledTooltip]="restrictionTooltip()"
+                (playTrack)="onPlayTrack()"
                 [matContextMenuTriggerFor]="cardMenu">
     <div meta>
         @if ((track().permalinkUrl || track().sourceUrl) | platform; as platform) {
             <app-platform-chip [platform]="platform"/>
         }
+        @if (restriction(); as restriction) {
+            <app-track-restriction-badge [restriction]="restriction" />
+        }
         @if (track().genre && track().genre?.toLowerCase() !== 'youtube' && track().genre?.toLowerCase() !== 'soundcloud') {
-            <span class="genre truncate">{{ track().genre }}</span>
+            <span class="genre">{{ track().genre }}</span>
         }
         @if (track().duration) {
             <span class="duration">{{ track().duration | duration }}</span>
@@ -50,9 +54,14 @@
 </app-music-card>
 
 <mat-menu #cardMenu="matMenu">
-    <button mat-menu-item (click)="playTrack.emit(track())">
+    <button mat-menu-item [disabled]="isRestricted()" (click)="onPlayTrack()">
         <mat-icon>{{ isPlaying() ? 'pause' : 'play_arrow' }}</mat-icon>
         <span>{{ isPlaying() ? 'Pause' : 'Play' }}</span>
+    </button>
+
+    <button mat-menu-item (click)="openDetails.emit(track())">
+        <mat-icon>info</mat-icon>
+        <span>Details</span>
     </button>
 
     @if (!isDownloaded()) {

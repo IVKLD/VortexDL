@@ -1,9 +1,12 @@
 import {Component, computed, inject} from '@angular/core';
-import {AudioFormat, MusicTrack} from '@shared/models/music-track.model';
+import { AudioFormat } from '@shared/models/audio-format.enum';
+import { MusicTrack } from '@shared/models/music-track.type';
 import {MusicCard} from '@shared/components/music-card/music-card';
 import {MusicTracksViewState} from './music-tracks-view.state';
 import {PlayerService} from '@app/services/player.service';
 import {TrackActionsService} from '@app/services/track-actions.service';
+import {TrackRestrictionService} from '@app/services/track-restriction.service';
+import {trackRestrictionTooltip} from '@shared/utils/track-restriction-tooltip.util';
 import {
     FixedSizeVirtualScrollStrategy,
     RxVirtualFor,
@@ -51,6 +54,7 @@ export class MusicTracksView {
     protected readonly actions = inject(TrackActionsService);
     protected readonly state = inject(MusicTracksViewState);
     protected readonly player = inject(PlayerService);
+    protected readonly restrictions = inject(TrackRestrictionService);
 
     protected readonly AudioFormat = AudioFormat;
     protected readonly tracks = this.state.sortedTracks;
@@ -58,12 +62,14 @@ export class MusicTracksView {
     protected readonly activeTrackId = computed(() => this.player.currentTrack()?.id);
 
     protected playTrack(track: MusicTrack): void {
+        if (this.restrictions.isRestricted(track)) return;
         this.player.setQueue(this.tracks());
         this.player.play(track);
     }
 
-    protected handleCardClick(track: MusicTrack): void {
-        this.actions.openDetails(track);
+    protected restrictionTooltip(track: MusicTrack): string {
+        const restriction = this.restrictions.resolve(track);
+        return restriction ? trackRestrictionTooltip(restriction) : '';
     }
 
     protected deleteSelected(): void {

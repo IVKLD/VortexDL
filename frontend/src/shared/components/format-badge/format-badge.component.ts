@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { AudioFormat } from '../../models/music-track.model';
+import { AudioFormat } from '@shared/models/audio-format.enum';
 
 @Component({
   selector: 'app-format-badge',

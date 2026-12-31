@@ -1,9 +1,8 @@
 use std::io;
 
-use axum::response::{IntoResponse, Response};
 use thiserror::Error;
 
-use crate::{api::errors::ApiError, infra::AudioVerifyError, settings::SettingsError};
+use crate::{infra::AudioVerifyError, settings::SettingsError};
 
 #[derive(Debug, Error)]
 pub enum ProviderError {
@@ -31,15 +30,6 @@ pub enum ProviderError {
     #[error("URL is not a playlist: '{0}'")]
     NotAPlaylist(String),
 
-    #[error("HTTP error: {0}")]
-    Http(#[from] axum::http::Error),
-
-    #[error("HLS playlist contains no media segments")]
-    EmptyHlsPlaylist,
-
-    #[error("HLS stream expired")]
-    HlsStreamExpired,
-
     #[error("Track is DRM-protected and cannot be played")]
     DrmProtected,
 
@@ -66,10 +56,4 @@ pub enum ProviderError {
 
     #[error(transparent)]
     Settings(#[from] SettingsError),
-}
-
-impl IntoResponse for ProviderError {
-    fn into_response(self) -> Response {
-        ApiError::from(self).into_response()
-    }
 }

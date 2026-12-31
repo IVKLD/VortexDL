@@ -1,19 +1,10 @@
 import { Directive, inject, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, filter, fromEvent, Subject, switchMap, takeUntil, tap, timer } from 'rxjs';
-import { DragAction, DragSelectService } from './drag-select.service';
-
-export interface SelectableItem {
-    id: number;
-}
-
-export interface SelectionHandler {
-    has(id: number): boolean;
-    hasSelection(): boolean;
-    select(id: number): void;
-    deselect(id: number): void;
-    toggle(id: number): void;
-}
+import { DragAction } from '@shared/directives/drag-select/models/drag-action.type';
+import { DragSelectService } from './drag-select.service';
+import { SelectableItem } from '@shared/directives/drag-select/models/selectable-item.type';
+import { SelectionHandler } from '@shared/directives/drag-select/models/selection-handler.type';
 
 @Directive({
     selector: '[appDragSelect]',

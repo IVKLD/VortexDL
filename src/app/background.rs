@@ -10,7 +10,7 @@ use crate::{
     app::AppError,
     devices::{DeviceService, is_pulling},
     domain::AudioFormat,
-    downloader::{DownloadQueue, MessageLevel, OperationProgress, ServerEvent},
+    downloader::{DownloadQueue, MessageLevel, ServerEvent},
     infra::EventBus,
     library::{
         LibraryService,
@@ -98,30 +98,26 @@ pub async fn start_library_watcher(
                         message: "Library changes detected, reindexing...".to_string(),
                         level: MessageLevel::Info,
                     });
-                    events.publish(ServerEvent::OperationProgress {
-                        operation: OperationProgress {
-                            id: "library-reindex".to_string(),
-                            label: "Reindexing library".to_string(),
-                            phase: "Scanning music directory...".to_string(),
-                            current: 0,
-                            total: None,
-                            done: false,
-                            error: None,
-                        },
-                    });
+                    events.publish(ServerEvent::operation(
+                        "library-reindex",
+                        "Reindexing library",
+                        "Scanning music directory...",
+                        0,
+                        None,
+                        false,
+                        None,
+                    ));
 
                     let count = library.reindex().await;
-                    events.publish(ServerEvent::OperationProgress {
-                        operation: OperationProgress {
-                            id: "library-reindex".to_string(),
-                            label: "Reindexing library".to_string(),
-                            phase: format!("Indexed {count} tracks"),
-                            current: count as u64,
-                            total: Some(count as u64),
-                            done: true,
-                            error: None,
-                        },
-                    });
+                    events.publish(ServerEvent::operation(
+                        "library-reindex",
+                        "Reindexing library",
+                        format!("Indexed {count} tracks"),
+                        count as u64,
+                        Some(count as u64),
+                        true,
+                        None,
+                    ));
 
                     let sync_service =
                         LibrarySyncService::new(library.clone(), settings.clone(), events.clone());

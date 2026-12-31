@@ -9,8 +9,8 @@ import { MatProgressBar } from '@angular/material/progress-bar';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import { DownloadTrackingService } from '@app/services/download-tracking.service';
 import { PasswordToggleDirective } from '@shared/directives/password-toggle.directive';
-import { SettingsFormModel } from '../../models/settings-form.model';
-import { SyncProviderType } from '../../models/sync.model';
+import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
+import { SyncProviderType } from '@app/pages/settings-view/models/sync-provider-type.enum';
 import { SyncState } from './sync.state';
 
 @Component({

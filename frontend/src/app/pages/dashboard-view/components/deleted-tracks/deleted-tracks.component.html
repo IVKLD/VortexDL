@@ -7,7 +7,7 @@
         }
     </h2>
     @if (recentDeleted().length > 0) {
-        <button mat-button (click)="onClearHistory()">
+        <button mat-button (click)="clearHistory.emit()">
             <mat-icon>delete_outline</mat-icon>
             Clear History
         </button>

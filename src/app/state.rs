@@ -96,7 +96,6 @@ impl AppState {
             self.library.clone(),
             self.stream_cache.clone(),
             self.search_cache.clone(),
-            self.http_clients.clone(),
             self.soundcloud_provider(),
             self.youtube_provider(),
         )

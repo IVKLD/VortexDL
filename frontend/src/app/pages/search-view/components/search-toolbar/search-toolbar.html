@@ -2,7 +2,7 @@
   <button
     mat-button
     type="button"
-    class="filter-chip sort-chip"
+    class="filter-chip"
     [class.active]="state.config().kind === SearchContentKind.Tracks"
     (click)="state.setKind(SearchContentKind.Tracks)"
   >
@@ -13,7 +13,7 @@
   <button
     mat-button
     type="button"
-    class="filter-chip sort-chip"
+    class="filter-chip"
     [class.active]="state.config().kind === SearchContentKind.Playlists"
     (click)="state.setKind(SearchContentKind.Playlists)"
   >
@@ -21,8 +21,6 @@
     Playlists
   </button>
 </div>
-
-<mat-divider vertical style="height: 20px" />
 
 <div class="provider-filters">
   <button
@@ -49,13 +47,11 @@
 </div>
 
 @if (!state.isPlaylistMode()) {
-<mat-divider vertical style="height: 20px" />
-
 <div class="sort-actions">
   <button
     mat-button
     type="button"
-    class="filter-chip sort-chip"
+    class="filter-chip"
     [class.active]="state.config().duration !== SearchDurationFilter.Any"
     [matMenuTriggerFor]="durationMenu"
   >
@@ -79,7 +75,7 @@
   <button
     mat-button
     type="button"
-    class="filter-chip sort-chip"
+    class="filter-chip"
     [class.active]="state.config().sort !== SearchSortOption.Relevance"
     [matMenuTriggerFor]="sortMenu"
   >

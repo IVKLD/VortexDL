@@ -3,6 +3,7 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { DownloadTrackingService } from '@app/services/download-tracking.service';
 import { PlayerService } from '@app/services/player.service';
 import { TrackActionsService } from '@app/services/track-actions.service';
+import { TrackRestrictionService } from '@app/services/track-restriction.service';
 import { MusicTracksViewState } from '@app/pages/music-tracks-view/music-tracks-view.state';
 import { EmptyPaneComponent } from '@shared/components/empty-pane/empty-pane';
 import { ListViewShellComponent } from '@shared/components/list-view-shell/list-view-shell';
@@ -12,7 +13,8 @@ import {
     RxVirtualScrollViewportComponent,
     RxVirtualScrollWindowDirective
 } from '@rx-angular/template/virtual-scrolling';
-import { PlaylistSummary, SearchProvider, SearchTrackItemRdo } from './models/search-view.model';
+import { PlaylistSummary } from '@app/pages/search-view/models/playlist-summary.type';
+import { SearchTrackItemRdo } from '@app/pages/search-view/models/search-track-item-rdo.type';
 import { SearchSkeletonComponent } from './components/search-skeleton/search-skeleton';
 import { SearchHistoryPanelComponent } from './components/search-history-panel/search-history-panel';
 import { SearchResultItemComponent } from './components/search-result-item/search-result-item';
@@ -44,22 +46,14 @@ import { SearchHistoryService } from './search-history.service';
 })
 export class SearchView {
     private readonly _tracksState = inject(MusicTracksViewState);
+    private readonly restrictions = inject(TrackRestrictionService);
     protected readonly actions = inject(TrackActionsService);
     protected readonly tracking = inject(DownloadTrackingService);
     protected readonly player = inject(PlayerService);
     protected readonly history = inject(SearchHistoryService);
     protected readonly state = inject(SearchViewState);
 
-    protected readonly isYoutubePlaylistMode = computed(() =>
-        this.state.isPlaylistMode() && this.state.config().provider === SearchProvider.YouTube
-    );
-
-    protected readonly isInitial = computed(() => {
-        if (this.state.loading()) {
-            return false;
-        }
-        return !this.state.hasSearched();
-    });
+    protected readonly isInitial = computed(() => !this.state.loading() && !this.state.hasSearched());
 
     protected readonly hasResults = computed(() =>
         this.state.isPlaylistMode()
@@ -68,7 +62,7 @@ export class SearchView {
     );
 
     protected readonly isEmpty = computed(() =>
-        !this.isInitial() && this.state.hasSearched() && !this.state.loading() && !this.hasResults()
+        this.state.hasSearched() && !this.state.loading() && !this.hasResults()
     );
 
     protected readonly downloadedIds = computed(() => new Set(this._tracksState.tracks().map(t => t.id)));
@@ -85,37 +79,19 @@ export class SearchView {
         }
     }
 
-    protected selectHistoryItem(item: string) {
-        this.state.search(item);
-    }
 
     protected togglePlay(track: SearchTrackItemRdo) {
+        if (this.restrictions.isRestricted(track)) return;
         this.player.setQueue(this.state.results());
         this.player.play(track);
     }
 
     protected openPlaylist(playlist: PlaylistSummary) {
-        this.state.openPlaylist(playlist.permalinkUrl, false, playlist);
-    }
-
-    protected playPlaylist(playlist: PlaylistSummary) {
-        this.state.openPlaylist(playlist.permalinkUrl, true, playlist);
+        this.state.openPlaylist(playlist.permalinkUrl, playlist);
     }
 
     protected isCurrentPlaylist(playlist: PlaylistSummary): boolean {
         const current = this.player.currentPlaylist();
         return !!current && (current.id === playlist.id || current.permalinkUrl === playlist.permalinkUrl);
-    }
-
-    protected downloadTrack(track: SearchTrackItemRdo) {
-        this.actions.enqueueDownload(track);
-    }
-
-    protected downloadDirect(track: SearchTrackItemRdo) {
-        this.actions.downloadDirect(track);
-    }
-
-    protected deleteTrack(track: SearchTrackItemRdo) {
-        this.actions.delete([track.id]);
     }
 }

@@ -1,19 +1,45 @@
 @let currentTrack = track();
 
 <div class="cover-wrapper" (click)="openDetails.emit(currentTrack)" role="button" tabindex="0">
-    @if (currentTrack.artworkUrl) {
-    <img [ngSrc]="currentTrack.artworkUrl" alt="Artwork" height="160" width="160">
+    @if (loading()) {
+        <div class="skeleton-block cover-skeleton" aria-hidden="true"></div>
+    } @else if (currentTrack.artworkUrl) {
+        @if (imageFailed()) {
+            <div class="placeholder">
+                <mat-icon>music_note</mat-icon>
+            </div>
+        } @else {
+            @if (!imageLoaded()) {
+                <div class="skeleton-block cover-skeleton" aria-hidden="true"></div>
+            }
+            <img
+                [ngSrc]="currentTrack.artworkUrl"
+                alt="Artwork"
+                height="160"
+                width="160"
+                [class.visible]="imageLoaded()"
+                (load)="onImageLoad()"
+                (error)="onImageError()"
+            >
+        }
     } @else {
-    <div class="placeholder">
-        <mat-icon>music_note</mat-icon>
-    </div>
+        <div class="placeholder">
+            <mat-icon>music_note</mat-icon>
+        </div>
     }
-    <div class="overlay-hint">
-        <mat-icon>info</mat-icon>
-    </div>
+    @if (!loading()) {
+        <div class="overlay-hint">
+            <mat-icon>info</mat-icon>
+        </div>
+    }
 </div>
 
 <div class="details">
-    <h3 class="truncate">{{ currentTrack.title }}</h3>
-    <p class="truncate">{{ currentTrack.artist }}</p>
+    @if (loading()) {
+        <span class="skeleton-block skeleton-line title" aria-hidden="true"></span>
+        <span class="skeleton-block skeleton-line artist" aria-hidden="true"></span>
+    } @else {
+        <h3 class="truncate">{{ currentTrack.title }}</h3>
+        <p class="truncate">{{ currentTrack.artist }}</p>
+    }
 </div>

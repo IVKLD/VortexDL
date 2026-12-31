@@ -20,6 +20,35 @@
       transform: translateY(0);
     }
   }
+
+  &.loading {
+    cursor: default;
+
+    svg {
+      animation: dial-loading-pulse 1.4s ease-in-out infinite;
+    }
+
+    button {
+      cursor: default;
+    }
+  }
+}
+
+@keyframes dial-loading-pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host.loading svg {
+    animation: none;
+    opacity: 0.55;
+  }
 }
 
 svg {

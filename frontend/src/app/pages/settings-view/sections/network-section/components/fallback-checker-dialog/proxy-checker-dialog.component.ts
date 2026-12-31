@@ -11,16 +11,13 @@ import {
 import {MatTooltip} from '@angular/material/tooltip';
 import {SettingsTestingService} from '@app/pages/settings-view/settings.service';
 import { NotificationService } from '@app/services/notification.service';
-import { parseErrorMessage } from '@shared/error-utils';
+import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
+import { PROXY_URL_PATTERN } from '@app/pages/settings-view/sections/network-section/utils/proxy-url-pattern.util';
+import { parseProxies } from '@app/pages/settings-view/sections/network-section/utils/parse-proxies.util';
+import { splitProxyLines } from '@app/pages/settings-view/sections/network-section/utils/split-proxy-lines.util';
+import { type ProxyStatus } from '@app/pages/settings-view/sections/network-section/models/proxy-status.type';
 import { FixedSizeVirtualScrollStrategy, RxVirtualFor, RxVirtualScrollViewportComponent } from '@rx-angular/template/virtual-scrolling';
 import { catchError, defer, EMPTY, finalize, Subject, switchMap } from 'rxjs';
-
-export interface ProxyStatus {
-    url: string;
-    loading: boolean;
-    valid?: boolean;
-    error?: string;
-}
 
 @Component({
     selector: 'app-proxy-checker-dialog',
@@ -46,12 +43,9 @@ export class ProxyCheckerDialogComponent {
 
     public readonly parsedProxies = computed(() => parseProxies(this.pastedText()));
 
-    public readonly invalidProxies = computed(() => {
-        const text = this.pastedText();
-        if (!text) return [];
-        const lines = text.split(/[\n,;]+/).map(l => l.trim()).filter(l => l.length > 0);
-        return lines.filter(l => !/^(http|https|socks4|socks4a|socks5|socks5h):\/\/[^/\s]+\/?$/i.test(l));
-    });
+    public readonly invalidProxies = computed(() =>
+        splitProxyLines(this.pastedText()).filter(l => !PROXY_URL_PATTERN.test(l))
+    );
 
     public readonly checkingCount = computed(() => this.importStatuses().filter(s => s.loading).length);
 
@@ -143,11 +137,4 @@ export class ProxyCheckerDialogComponent {
 
         if (this._fallbackCopy(text)) markCopied();
     }
-}
-
-const parseProxies = (text: string): string[] => {
-    if (!text) return [];
-    const lines = text.split(/[\n,;]+/).map(l => l.trim()).filter(l => l.length > 0);
-    const valid = lines.filter(l => /^(http|https|socks4|socks4a|socks5|socks5h):\/\/[^/\s]+\/?$/i.test(l));
-    return Array.from(new Set(valid));
 }

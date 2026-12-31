@@ -1,0 +1,1 @@
+export const WAVEFORM_VIEWBOX_WIDTH = 720;

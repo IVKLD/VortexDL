@@ -1,25 +1,16 @@
+import { CustomRoutes } from '@app/models/custom-routes.type';
+import { HeaderFeature } from '@shared/components/bricks/header/models/header-feature.enum';
+import { HeaderSortOption } from '@shared/components/bricks/header/models/header-sort-option.type';
 import { DashboardView } from './pages/dashboard-view/dashboard-view';
 import { MusicTracksView } from './pages/music-tracks-view/music-tracks-view';
-import { Route } from '@angular/router';
-import { HeaderConfig, HeaderFeature, HeaderSortOption } from '@shared/components/bricks/header/header.types';
-import { SettingsView } from './pages/settings-view/settings-view.component';
-import { SearchView } from './pages/search-view/search-view';
-import { MusicSortOption } from './pages/music-tracks-view/music-tracks-view.model';
+import { MusicSortOption } from '@app/pages/music-tracks-view/models/music-sort-option.enum';
 import { MusicTracksViewState } from './pages/music-tracks-view/music-tracks-view.state';
 import { TrackSearch } from './pages/music-tracks-view/track-search.service';
+import { SearchView } from './pages/search-view/search-view';
 import { SearchViewState } from './pages/search-view/search-view.state';
+import { SettingsView } from './pages/settings-view/settings-view.component';
 import { inject } from '@angular/core';
 import { form } from '@angular/forms/signals';
-
-export interface RouteData {
-    header?: HeaderConfig;
-}
-
-export type CustomRoute = {
-    readonly data: RouteData;
-} & Route;
-
-export type CustomRoutes = CustomRoute[];
 
 export const routes: CustomRoutes = [
     {

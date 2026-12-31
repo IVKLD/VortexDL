@@ -3,14 +3,13 @@ import { apply, form } from '@angular/forms/signals';
 import { NotificationService } from '@app/services/notification.service';
 import { SettingsService } from './settings.service';
 import { firstValueFrom } from 'rxjs';
-import { SettingsFormModel } from './models/settings-form.model';
+import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
 import { soundcloudSchema } from './sections/soundcloud-section/soundcloud.schema';
 import { downloadsSchema, systemSchema } from './sections/downloads-section/downloads.schema';
 import { networkSchema } from './sections/network-section/network.schema';
 import { webdavSchema } from './sections/sync-section/sync.schema';
 import { librarySyncSchema } from './sections/library-sync-section/library-sync.schema';
-
-export type SettingsSaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
+import { type SettingsSaveState } from '@app/pages/settings-view/models/settings-save-state.type';
 
 @Injectable({ providedIn: 'root' })
 export class SettingsState {

@@ -1,0 +1,1 @@
+export const SEARCH_SKELETON_ROW_HEIGHT = 80;

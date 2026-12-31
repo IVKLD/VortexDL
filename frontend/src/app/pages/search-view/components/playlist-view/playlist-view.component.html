@@ -1,4 +1,4 @@
-<header class="playlist-header">
+<header>
     <button mat-icon-button matTooltip="Back to search" aria-label="Back to search" (click)="back.emit()">
         <mat-icon>arrow_back</mat-icon>
     </button>
@@ -28,25 +28,11 @@
             @if (!loading() && totalDurationMs() > 0) {
                 <span>{{ totalDurationMs() | duration }}</span>
             }
-            @if (loading()) {
-                <span class="loading-label">Loading tracks…</span>
-            }
         </div>
-    </div>
-
-    <div class="actions">
-        <button mat-flat-button [disabled]="loading() || tracks().length === 0" (click)="playAll()">
-            <mat-icon>play_arrow</mat-icon>
-            Play all
-        </button>
     </div>
 </header>
 
 @if (loading()) {
-    <div class="playlist-loading">
-        <mat-spinner diameter="20" />
-        <span>Loading playlist…</span>
-    </div>
     <app-search-skeleton />
 } @else if (tracks().length === 0) {
     <app-empty-pane icon="queue_music" heading="Playlist is empty" description="This playlist has no playable tracks." />
@@ -60,9 +46,10 @@
             [isDownloaded]="downloadedIds().has(track.id)"
             [isDownloading]="downloadingIds().has(track.id)"
             (playTrack)="onPlayTrack($event)"
-            (downloadTrack)="downloadTrack($event)"
-            (downloadDirect)="downloadDirect($event)"
-            (deleteTrack)="deleteTrack($event)"
+            (downloadTrack)="actions.enqueueDownload($event)"
+            (downloadDirect)="actions.downloadDirect($event)"
+            (deleteTrack)="actions.delete([$event.id])"
+            (openDetails)="actions.openDetails($event)"
         />
     </rx-virtual-scroll-viewport>
 }

@@ -21,9 +21,28 @@ pub mod terminal;
 #[global_allocator]
 static ALLOC: MiMalloc = MiMalloc;
 
-#[tokio::main]
-async fn main() -> Result<(), AppError> {
+const MIN_WORKER_THREADS: usize = 2;
+const MAX_WORKER_THREADS: usize = 8;
+const DEFAULT_WORKER_THREADS: usize = 4;
+
+fn worker_threads() -> usize {
+    std::thread::available_parallelism()
+        .map(|parallelism| {
+            parallelism
+                .get()
+                .clamp(MIN_WORKER_THREADS, MAX_WORKER_THREADS)
+        })
+        .unwrap_or(DEFAULT_WORKER_THREADS)
+}
+
+fn main() -> Result<(), AppError> {
     infra::init_logging();
     let args = Args::parse();
-    app::run(args).await
+
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(worker_threads())
+        .enable_all()
+        .build()?;
+
+    runtime.block_on(app::run(args))
 }

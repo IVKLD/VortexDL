@@ -1,25 +1,21 @@
-import { Component, input, output } from '@angular/core';
+import { booleanAttribute, Component, computed, input, output } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-
-export interface MusicCardTrack {
-    id: number | string;
-    artist: string;
-    title: string;
-    artworkUrl?: string;
-}
+import { MatTooltip } from '@angular/material/tooltip';
+import { MusicCardTrack } from '@shared/components/music-card/models/music-card-track.type';
 
 @Component({
     selector: 'app-music-card',
-    imports: [NgOptimizedImage, MatIcon, MatProgressSpinner],
+    imports: [NgOptimizedImage, MatIcon, MatProgressSpinner, MatTooltip],
     templateUrl: './music-card.html',
     styleUrl: './music-card.scss',
     host: {
         '[class.active]': 'isActive() || isPlaying()',
         '[class.selected]': 'isSelected()',
-        'role': 'button',
-        'tabindex': '0'
+        '[class.restricted]': 'playDisabled()',
+        '[attr.tabindex]': 'playDisabled() ? -1 : 0',
+        'role': 'button'
     }
 })
 export class MusicCard {
@@ -28,6 +24,20 @@ export class MusicCard {
     public readonly isPlaying = input<boolean>(false);
     public readonly isSelected = input<boolean>(false);
     public readonly isLoadingStream = input<boolean>(false);
+    public readonly showPlayOverlay = input(true, { transform: booleanAttribute });
+    public readonly playDisabled = input(false, { transform: booleanAttribute });
+    public readonly playDisabledTooltip = input<string>('');
+
+    protected readonly playIcon = computed(() => {
+        if (this.playDisabled()) return 'block';
+        return this.isPlaying() ? 'pause' : 'play_arrow';
+    });
 
     public readonly playTrack = output<MusicCardTrack>();
+
+    protected onPlayClick(event: MouseEvent): void {
+        event.stopPropagation();
+        if (this.playDisabled()) return;
+        this.playTrack.emit(this.track());
+    }
 }

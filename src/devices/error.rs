@@ -1,9 +1,6 @@
 use std::{io, str::Utf8Error};
 
-use axum::response::{IntoResponse, Response};
 use thiserror::Error;
-
-use crate::api::errors::ApiError;
 
 #[derive(Debug, Error)]
 pub enum DeviceError {
@@ -62,15 +59,14 @@ pub enum DeviceError {
     #[error("Device configuration or remote music directory is not set")]
     NotConfigured,
 
+    #[error(
+        "No configured and enabled ADB player is connected. Connect a player and enable it in Settings → ADB."
+    )]
+    NoConnectedPlayer,
+
     #[error("Failed to push {failed} track(s) to the device")]
     PushFailed { failed: u64 },
 
     #[error("Library synchronization failed: {0}")]
     LibrarySyncFailed(String),
-}
-
-impl IntoResponse for DeviceError {
-    fn into_response(self) -> Response {
-        ApiError::from(self).into_response()
-    }
 }

@@ -1,7 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { fromEvent } from 'rxjs';
-
-export type DragAction = 'select' | 'deselect';
+import { DragAction } from '@shared/directives/drag-select/models/drag-action.type';
 
 @Injectable({ providedIn: 'root' })
 export class DragSelectService {

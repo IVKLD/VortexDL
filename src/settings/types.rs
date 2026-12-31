@@ -62,6 +62,14 @@ impl AdbSettings {
             .iter()
             .find(|d| d.enabled && d.device_id == device_id)
     }
+
+    pub fn remote_music_dir_for(&self, device_id: &str) -> Option<&str> {
+        self.devices
+            .iter()
+            .find(|d| d.device_id == device_id)
+            .map(|d| d.remote_music_dir.as_str())
+            .filter(|dir| !dir.is_empty())
+    }
 }
 
 fn default_max_concurrent_proxies() -> usize {

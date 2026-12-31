@@ -3,11 +3,9 @@ use std::{fs, os::unix::fs::PermissionsExt};
 use tokio::process::Command;
 
 use crate::library::sync::{
-    auth::{ensure_ssh_dir, fingerprint_blob, known_hosts_path},
+    auth::{DEFAULT_SSH_PORT, ensure_ssh_dir, fingerprint_blob, known_hosts_path},
     error::LibrarySyncError,
 };
-
-const DEFAULT_SSH_PORT: u16 = 22;
 
 struct KnownHost {
     key_type: String,

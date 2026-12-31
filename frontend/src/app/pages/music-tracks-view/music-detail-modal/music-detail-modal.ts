@@ -1,7 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
 import { DatePipe, NgOptimizedImage } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle } from '@angular/material/dialog';
-import { AudioFormat, PlayableTrack } from '@shared/models/music-track.model';
+import { AudioFormat } from '@shared/models/audio-format.enum';
+import { PlayableTrack } from '@shared/models/playable-track.type';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';

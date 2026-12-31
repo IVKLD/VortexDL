@@ -2,7 +2,7 @@ import { Component, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { EmptyPaneComponent } from '@shared/components/empty-pane/empty-pane';
-import { FormatItem } from './format-breakdown.model';
+import { FormatItem } from '@app/pages/dashboard-view/models/format-item.type';
 
 @Component({
     selector: 'app-format-breakdown',

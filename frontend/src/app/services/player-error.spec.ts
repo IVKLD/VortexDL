@@ -1,10 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { PlayableTrack } from '@shared/models/music-track.model';
+import { PlayableTrack } from '@shared/models/playable-track.type';
 import { NotificationService } from './notification.service';
 import { AudioEngineService } from './player/audio-engine.service';
-import { MediaSessionManagerService } from './player/media-session-manager.service';
 import { PlayerStreamProbeService } from './player/stream-probe.service';
 import { PlayerService } from './player.service';
 
@@ -68,14 +67,6 @@ describe('PlayerService playback errors', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: AudioEngineService, useValue: engine },
-                {
-                    provide: MediaSessionManagerService,
-                    useValue: {
-                        initHandlers: vi.fn(),
-                        updateMetadata: vi.fn(),
-                        updatePlaybackState: vi.fn(),
-                    },
-                },
                 { provide: NotificationService, useValue: notification },
                 { provide: PlayerStreamProbeService, useValue: probe },
             ],

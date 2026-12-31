@@ -6,8 +6,7 @@ use url::Url;
 use crate::{
     library::sync::{
         auth::{
-            askpass_path, ensure_ssh_dir,
-            key::app_key_path,
+            DEFAULT_SSH_PORT, app_key_path, askpass_path, ensure_ssh_dir,
             known_hosts::{HostKey, HostTrustState, has_known_host, host_trust_state},
             known_hosts_path,
         },
@@ -17,7 +16,6 @@ use crate::{
     settings::LibrarySyncSettings,
 };
 
-const DEFAULT_SSH_PORT: u16 = 22;
 const ASKPASS_SCRIPT: &str = include_str!("git-askpass.sh");
 
 pub(super) enum RemoteTarget {
@@ -57,15 +55,12 @@ pub(super) fn parse_remote_location(remote_url: &str) -> Option<RemoteTarget> {
         port: DEFAULT_SSH_PORT,
     })
 }
-
 fn shell_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
 }
-
 fn uses_app_key(mode: &str) -> bool {
     matches!(mode.to_ascii_lowercase().as_str(), "app" | "ssh-app")
 }
-
 fn ensure_askpass_script() -> Result<std::path::PathBuf, LibrarySyncError> {
     ensure_ssh_dir()?;
     let path = askpass_path();
@@ -139,7 +134,6 @@ pub async fn git_remote_env(
         }
     }
 }
-
 fn base_result(status: &str, message: impl Into<String>) -> GitConnectionTestResult {
     GitConnectionTestResult {
         status: status.to_string(),
@@ -171,7 +165,6 @@ fn host_result(
         ..base_result(status, message)
     }
 }
-
 async fn run_ls_remote(
     remote_url: &str,
     envs: &[(String, String)],

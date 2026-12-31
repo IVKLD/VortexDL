@@ -1,4 +1,4 @@
-import { Component, output } from "@angular/core";
+import { Component, input, output } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 import { MatTooltip } from "@angular/material/tooltip";
@@ -11,6 +11,7 @@ import { PlayerDialComponent } from "../player-dial/player-dial.component";
   styleUrl: "./player-controls.component.scss",
 })
 export class PlayerControlsComponent {
+  public readonly loading = input(false);
   public readonly previous = output<void>();
   public readonly next = output<void>();
 }

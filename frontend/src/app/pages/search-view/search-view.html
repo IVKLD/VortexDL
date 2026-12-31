@@ -29,15 +29,16 @@
                     <app-search-playlist-item *rxVirtualFor="let playlist of state.playlists(); trackBy: 'id'"
                         [playlist]="playlist"
                         [isActive]="isCurrentPlaylist(playlist)"
-                        (openPlaylist)="openPlaylist($event)" (playPlaylist)="playPlaylist($event)" />
+                        (openPlaylist)="openPlaylist($event)" />
                 </rx-virtual-scroll-viewport>
             } @else {
                 <rx-virtual-scroll-viewport [itemSize]="82" scrollWindow (viewRange)="onViewRange($event)">
                     <app-search-result-item *rxVirtualFor="let track of state.results(); trackBy: 'id'" [track]="track"
                         [isPlaying]="player.isTrackPlaying(track.id)" [isLoadingStream]="player.loadingTrackId() === track.id"
                         [isDownloaded]="downloadedIds().has(track.id)" [isDownloading]="downloadingIds().has(track.id)"
-                        (playTrack)="togglePlay($event)" (downloadTrack)="downloadTrack($event)"
-                        (downloadDirect)="downloadDirect($event)" (deleteTrack)="deleteTrack($event)" />
+                        (playTrack)="togglePlay($event)" (downloadTrack)="actions.enqueueDownload($event)"
+                        (downloadDirect)="actions.downloadDirect($event)" (deleteTrack)="actions.delete([$event.id])"
+                        (openDetails)="actions.openDetails($event)" />
                 </rx-virtual-scroll-viewport>
             }
 
@@ -50,7 +51,7 @@
         </ng-container>
 
         <ng-container empty>
-            @if (isYoutubePlaylistMode()) {
+            @if (state.isYoutubePlaylistMode()) {
                 <app-empty-pane empty icon="queue_music" heading="YouTube playlist search unavailable"
                     description="Paste a YouTube playlist link into search to open and play it." />
             } @else {
@@ -71,6 +72,6 @@
     </app-list-view-shell>
 
     @if (history.history().length > 0 && state.showHistory()) {
-        <app-search-history-panel animate.enter="history-enter" animate.leave="history-leave" (selectItem)="selectHistoryItem($event)" />
+        <app-search-history-panel animate.enter="history-enter" animate.leave="history-leave" (selectItem)="state.search($event)" />
     }
 }

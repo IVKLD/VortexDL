@@ -1,22 +1,29 @@
 @let data = track();
 
-<div class="artwork">
+<div class="artwork"
+     [matTooltip]="playDisabledTooltip()"
+     [matTooltipDisabled]="!playDisabled() || !playDisabledTooltip()">
     @if (data.artworkUrl) {
         <img [alt]="data.title" [ngSrc]="data.artworkUrl" height="48" width="48" />
     } @else {
         <mat-icon>music_note</mat-icon>
     }
 
-    <button type="button"
-            class="play-overlay"
-            [class.visible]="isPlaying() || isLoadingStream()"
-            (click)="$event.stopPropagation(); playTrack.emit(data)">
-        @if (isLoadingStream()) {
-            <mat-spinner diameter="20"/>
-        } @else {
-            <mat-icon>{{ isPlaying() ? 'pause' : 'play_arrow' }}</mat-icon>
-        }
-    </button>
+    @if (showPlayOverlay()) {
+        <button type="button"
+                class="play-overlay"
+                [class.visible]="isPlaying() || isLoadingStream() || playDisabled()"
+                [disabled]="playDisabled()"
+                [attr.aria-disabled]="playDisabled() ? 'true' : null"
+                [attr.aria-label]="playDisabled() ? playDisabledTooltip() : (isPlaying() ? 'Pause' : 'Play')"
+                (click)="onPlayClick($event)">
+            @if (isLoadingStream()) {
+                <mat-spinner diameter="20"/>
+            } @else {
+                <mat-icon>{{ playIcon() }}</mat-icon>
+            }
+        </button>
+    }
 </div>
 
 <div class="info">

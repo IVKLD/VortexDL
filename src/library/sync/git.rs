@@ -11,20 +11,7 @@ use crate::{
     settings::LibrarySyncSettings,
 };
 
-const LFS_ATTRIBUTES: &[&str] = &[
-    "*.mp3 filter=lfs diff=lfs merge=lfs -text",
-    "*.flac filter=lfs diff=lfs merge=lfs -text",
-    "*.wav filter=lfs diff=lfs merge=lfs -text",
-    "*.m4a filter=lfs diff=lfs merge=lfs -text",
-    "*.aac filter=lfs diff=lfs merge=lfs -text",
-    "*.ogg filter=lfs diff=lfs merge=lfs -text",
-    "*.opus filter=lfs diff=lfs merge=lfs -text",
-    "*.wma filter=lfs diff=lfs merge=lfs -text",
-    "*.alac filter=lfs diff=lfs merge=lfs -text",
-    "*.aiff filter=lfs diff=lfs merge=lfs -text",
-    "*.aif filter=lfs diff=lfs merge=lfs -text",
-];
-
+const LFS_ATTRIBUTES: &str = "*.mp3 filter=lfs diff=lfs merge=lfs -text\n*.flac filter=lfs diff=lfs merge=lfs -text\n*.wav filter=lfs diff=lfs merge=lfs -text\n*.m4a filter=lfs diff=lfs merge=lfs -text\n*.aac filter=lfs diff=lfs merge=lfs -text\n*.ogg filter=lfs diff=lfs merge=lfs -text\n*.opus filter=lfs diff=lfs merge=lfs -text\n*.wma filter=lfs diff=lfs merge=lfs -text\n*.alac filter=lfs diff=lfs merge=lfs -text\n*.aiff filter=lfs diff=lfs merge=lfs -text\n*.aif filter=lfs diff=lfs merge=lfs -text";
 pub fn repo_dir() -> PathBuf {
     dirs::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))
@@ -86,8 +73,7 @@ async fn git_status(repo: &Path, args: &[&str]) -> Result<bool, LibrarySyncError
     Ok(ok)
 }
 
-/// Initializes (or updates) the local mirror repo and fetches the remote branch.
-/// Returns whether the remote branch exists.
+/// Initializes (or updates) the local mirror repo, fetches the remote branch, reports if it exists.
 pub async fn ensure_fetched(
     remote_url: &str,
     branch: &str,
@@ -197,8 +183,8 @@ pub async fn ensure_lfs_setup() -> Result<(), LibrarySyncError> {
     let attrs_path = repo.join(".gitattributes");
     let existing = std::fs::read_to_string(&attrs_path).unwrap_or_default();
     let mut append = String::new();
-    for line in LFS_ATTRIBUTES {
-        if !existing.lines().any(|l| l.trim() == *line) {
+    for line in LFS_ATTRIBUTES.lines() {
+        if !existing.lines().any(|l| l.trim() == line) {
             append.push_str(line);
             append.push('\n');
         }
@@ -212,11 +198,6 @@ pub async fn ensure_lfs_setup() -> Result<(), LibrarySyncError> {
         std::fs::write(&attrs_path, content)?;
     }
     Ok(())
-}
-
-pub async fn path_exists(relative: &str) -> bool {
-    let repo = repo_dir();
-    repo.join(relative).exists()
 }
 
 pub async fn commit_and_push(

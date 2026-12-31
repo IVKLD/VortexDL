@@ -11,6 +11,19 @@ fmt-backend:
 # Lint backend code
 lint-backend:
     cargo clippy -- -D warnings
+    cargo test --test file_length
+
+# Run all tests
+test: test-backend test-frontend
+
+# Run backend tests
+test-backend:
+    cargo test
+    cargo test --manifest-path libs/soundcloud-rs/Cargo.toml --lib
+
+# Run frontend tests
+test-frontend:
+    cd frontend && yarn test --watch=false
 
 # Run backend in watch mode
 backend:

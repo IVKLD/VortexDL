@@ -26,12 +26,16 @@
                 <span class="op-phase truncate">{{ op.phase }}</span>
 
                 <div class="progress-slot">
-                    @if (op.total !== null && op.total > 0) {
-                        <mat-progress-bar mode="determinate" [value]="percentOf(op)" />
-                    } @else if (!op.done) {
-                        <mat-progress-bar mode="indeterminate" />
-                    } @else if (!op.error) {
-                        <mat-progress-bar mode="determinate" [value]="100" />
+                    @switch (true) {
+                        @case (op.total !== null && op.total > 0) {
+                            <mat-progress-bar mode="determinate" [value]="operationPercent(op)" />
+                        }
+                        @case (!op.done) {
+                            <mat-progress-bar mode="indeterminate" />
+                        }
+                        @case (!op.error) {
+                            <mat-progress-bar mode="determinate" [value]="100" />
+                        }
                     }
                 </div>
             </div>
