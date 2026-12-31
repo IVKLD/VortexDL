@@ -1,4 +1,6 @@
-use super::{PRESET_ABR_SQ, PlayableKind, RawTrack, TranscodingCandidate, TranscodingKind};
+use soundcloud_rs::PRESET_ABR_SQ;
+
+use super::{PlayableKind, RawTrack, TranscodingCandidate, TranscodingKind};
 use crate::providers::ProviderError;
 
 /// Select playable transcodings, preferring progressive streams over HLS
@@ -105,37 +107,19 @@ mod tests {
     };
     use crate::providers::ProviderError;
 
-    fn raw_track(transcodings: Vec<serde_json::Value>) -> RawTrack {
-        serde_json::from_value(json!({
-            "media": { "transcodings": transcodings }
-        }))
-        .expect("raw track")
-    }
-
-    fn raw_transcoding(
-        protocol: Option<&str>,
-        preset: &str,
-        snipped: bool,
-        url: Option<&str>,
-    ) -> serde_json::Value {
-        json!({
-            "url": url,
-            "preset": preset,
-            "snipped": snipped,
-            "format": { "protocol": protocol }
-        })
-    }
-
     #[test]
     fn prefers_progressive_over_hls_and_filters_unplayable_entries() {
-        let track = raw_track(vec![
-            raw_transcoding(Some("progressive"), "mp3_128", false, Some("/1")),
-            raw_transcoding(Some("hls"), "aac_160k", false, Some("/2")),
-            raw_transcoding(Some("hls"), "abr_sq", false, Some("/3")),
-            raw_transcoding(Some("hls"), "aac_96k", false, Some("/4")),
-            raw_transcoding(Some("hls"), "aac_64k", true, Some("/5")),
-            raw_transcoding(Some("hls"), "aac_32k", false, None),
-        ]);
+        let track: RawTrack = serde_json::from_value(json!({
+            "media": { "transcodings": [
+                { "url": "/1", "preset": "mp3_128", "snipped": false, "format": { "protocol": "progressive" } },
+                { "url": "/2", "preset": "aac_160k", "snipped": false, "format": { "protocol": "hls" } },
+                { "url": "/3", "preset": "abr_sq", "snipped": false, "format": { "protocol": "hls" } },
+                { "url": "/4", "preset": "aac_96k", "snipped": false, "format": { "protocol": "hls" } },
+                { "url": "/5", "preset": "aac_64k", "snipped": true, "format": { "protocol": "hls" } },
+                { "url": null, "preset": "aac_32k", "snipped": false, "format": { "protocol": "hls" } }
+            ] }
+        }))
+        .expect("raw track");
 
         let candidates = select_transcoding_candidates(&track).expect("candidates");
         let selected: Vec<_> = candidates
@@ -155,11 +139,14 @@ mod tests {
 
     #[test]
     fn drm_only_track_returns_drm_error() {
-        let track = raw_track(vec![
-            raw_transcoding(Some("cbc-encrypted-hls"), "aac_160k", false, Some("/1")),
-            raw_transcoding(Some("ctr-encrypted-hls"), "aac_96k", false, Some("/2")),
-            raw_transcoding(Some("cbc-encrypted-hls"), "abr_sq", true, Some("/3")),
-        ]);
+        let track: RawTrack = serde_json::from_value(json!({
+            "media": { "transcodings": [
+                { "url": "/1", "preset": "aac_160k", "snipped": false, "format": { "protocol": "cbc-encrypted-hls" } },
+                { "url": "/2", "preset": "aac_96k", "snipped": false, "format": { "protocol": "ctr-encrypted-hls" } },
+                { "url": "/3", "preset": "abr_sq", "snipped": true, "format": { "protocol": "cbc-encrypted-hls" } }
+            ] }
+        }))
+        .expect("raw track");
 
         assert!(matches!(
             select_transcoding_candidates(&track),
@@ -169,10 +156,13 @@ mod tests {
 
     #[test]
     fn unsupported_only_track_returns_unsupported_stream_error() {
-        let track = raw_track(vec![
-            raw_transcoding(Some("dash"), "aac_160k", false, Some("/1")),
-            raw_transcoding(None, "aac_96k", false, Some("/2")),
-        ]);
+        let track: RawTrack = serde_json::from_value(json!({
+            "media": { "transcodings": [
+                { "url": "/1", "preset": "aac_160k", "snipped": false, "format": { "protocol": "dash" } },
+                { "url": "/2", "preset": "aac_96k", "snipped": false, "format": {} }
+            ] }
+        }))
+        .expect("raw track");
 
         match select_transcoding_candidates(&track) {
             Err(ProviderError::UnsupportedStream(message)) => {
@@ -185,10 +175,13 @@ mod tests {
 
     #[test]
     fn drm_takes_priority_over_unsupported_protocols() {
-        let track = raw_track(vec![
-            raw_transcoding(Some("dash"), "aac_160k", false, Some("/1")),
-            raw_transcoding(Some("ctr-encrypted-hls"), "aac_96k", false, Some("/2")),
-        ]);
+        let track: RawTrack = serde_json::from_value(json!({
+            "media": { "transcodings": [
+                { "url": "/1", "preset": "aac_160k", "snipped": false, "format": { "protocol": "dash" } },
+                { "url": "/2", "preset": "aac_96k", "snipped": false, "format": { "protocol": "ctr-encrypted-hls" } }
+            ] }
+        }))
+        .expect("raw track");
 
         assert!(matches!(
             select_transcoding_candidates(&track),
@@ -199,10 +192,13 @@ mod tests {
     #[test]
     fn snipped_only_track_falls_back_to_preview() {
         // Tracks with `policy: "SNIP"` expose only snipped previews.
-        let track = raw_track(vec![
-            raw_transcoding(Some("hls"), "mp3_1_0", true, Some("/1")),
-            raw_transcoding(Some("progressive"), "mp3_1_0", true, Some("/2")),
-        ]);
+        let track: RawTrack = serde_json::from_value(json!({
+            "media": { "transcodings": [
+                { "url": "/1", "preset": "mp3_1_0", "snipped": true, "format": { "protocol": "hls" } },
+                { "url": "/2", "preset": "mp3_1_0", "snipped": true, "format": { "protocol": "progressive" } }
+            ] }
+        }))
+        .expect("raw track");
 
         let candidates = select_transcoding_candidates(&track).expect("preview candidates");
         let selected: Vec<_> = candidates

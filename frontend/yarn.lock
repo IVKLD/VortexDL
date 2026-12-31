@@ -241,19 +241,6 @@
     tslib "^2.3.0"
     zod "^4.0.10"
 
-"@angular/language-server@^22.3.4":
-  version "22.3.4"
-  resolved "https://registry.yarnpkg.com/@angular/language-server/-/language-server-22.3.4.tgz#e5663c0f768b625e3a1e51eb829e3c73f2aa62f9"
-  integrity sha512-1oLcSP8EQ0paq6Ape8LOj6Y7tGobJGdUuyExze1EMFnS6oaGEBFHWxx6i4VJFrj+gjzP4LPQgAx8hLAPNsCzNw==
-  dependencies:
-    "@angular/language-service" "22.3.4"
-    typescript "6.0.3"
-
-"@angular/language-service@22.3.4":
-  version "22.3.4"
-  resolved "https://registry.yarnpkg.com/@angular/language-service/-/language-service-22.3.4.tgz#5fb6cd67e33360e77f9aac02a2e6dc3ee2f9fbe8"
-  integrity sha512-kES8gORh5fa1UL+sKzH4T7+BNHMj2+3cv/TqwR6zcbDfku+M+/qwvoPHGptUxRdcmBq6fB7HFZw7CtFnVeFt6A==
-
 "@angular/material@^22.3.5":
   version "22.3.5"
   resolved "https://registry.yarnpkg.com/@angular/material/-/material-22.3.5.tgz#81f29e35828e25b0622cf32014fe5a41aa0f41d5"
@@ -1632,13 +1619,6 @@
   version "3.0.5"
   resolved "https://registry.yarnpkg.com/@types/minimatch/-/minimatch-3.0.5.tgz#1001cc5e6a3704b83c236027e77f2f58ea010f40"
   integrity sha512-Klz949h02Gz2uZCMGwDUSDS1YBlTdDDgbWHi+81l29tQALUtvz4rAYi5uoVhE5Lagoq6DeqAUlbrHvW/mXDgdQ==
-
-"@types/node@^26.6.12":
-  version "26.6.12"
-  resolved "https://registry.yarnpkg.com/@types/node/-/node-26.6.12.tgz#955dca42dec0bea2a6898e0fdc52f40171ccabac"
-  integrity sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==
-  dependencies:
-    undici-types "~8.9.0"
 
 "@typescript-eslint/eslint-plugin@8.79.0":
   version "8.79.0"
@@ -3918,11 +3898,6 @@ typescript@6.0.3:
   integrity sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w==
   dependencies:
     "@typescript/old" "npm:typescript@^6"
-
-undici-types@~8.9.0:
-  version "8.9.0"
-  resolved "https://registry.yarnpkg.com/undici-types/-/undici-types-8.9.0.tgz#e240d97c8b5d85e5347ce73d25865c7906c1ec9f"
-  integrity sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==
 
 undici@^8.14.1:
   version "8.14.1"

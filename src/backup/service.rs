@@ -12,6 +12,12 @@ use crate::{
 
 pub struct BackupService;
 
+fn fill_if_empty(target: &mut String, source: &str) {
+    if target.is_empty() {
+        target.push_str(source);
+    }
+}
+
 impl BackupService {
     pub async fn create_snapshot(
         settings_manager: &SettingsManager,
@@ -40,26 +46,24 @@ impl BackupService {
         target: &BackupTarget,
     ) -> Result<(), BackupError> {
         let current = settings_manager.read().await.clone();
-        if snapshot.settings.webdav.password.is_empty() {
-            snapshot.settings.webdav.password = current.webdav.password;
-        }
-        if snapshot.settings.library_sync.password.is_empty() {
-            snapshot.settings.library_sync.password = current.library_sync.password;
-        }
+        fill_if_empty(
+            &mut snapshot.settings.webdav.password,
+            &current.webdav.password,
+        );
+        fill_if_empty(
+            &mut snapshot.settings.library_sync.password,
+            &current.library_sync.password,
+        );
 
         if let BackupTarget::WebDav(cfg) = target {
-            if snapshot.settings.webdav.base_url.is_empty() {
-                snapshot.settings.webdav.base_url = cfg.base_url.as_str().to_string();
-            }
-            if snapshot.settings.webdav.remote_dir.is_empty() {
-                snapshot.settings.webdav.remote_dir = cfg.remote_dir.to_string_lossy().to_string();
-            }
-            if snapshot.settings.webdav.username.is_empty() {
-                snapshot.settings.webdav.username.clone_from(&cfg.username);
-            }
-            if snapshot.settings.webdav.password.is_empty() {
-                snapshot.settings.webdav.password.clone_from(&cfg.password);
-            }
+            fill_if_empty(
+                &mut snapshot.settings.webdav.base_url,
+                cfg.base_url.as_str(),
+            );
+            let remote_dir = cfg.remote_dir.to_string_lossy();
+            fill_if_empty(&mut snapshot.settings.webdav.remote_dir, &remote_dir);
+            fill_if_empty(&mut snapshot.settings.webdav.username, &cfg.username);
+            fill_if_empty(&mut snapshot.settings.webdav.password, &cfg.password);
         }
 
         settings_manager.update(snapshot.settings).await?;
@@ -81,14 +85,7 @@ impl BackupService {
                     BackupTarget::Local { path } => LocalBackend::new(path).upload(json).await,
                     BackupTarget::Url { .. } => Err(BackupError::UploadNotSupported),
                     BackupTarget::WebDav(webdav) => {
-                        WebDavBackend::new(
-                            webdav.base_url.as_str(),
-                            webdav.remote_dir.to_string_lossy(),
-                            &webdav.username,
-                            &webdav.password,
-                        )?
-                        .upload(json)
-                        .await
+                        WebDavBackend::from_config(webdav)?.upload(json).await
                     }
                 }
             }
@@ -101,14 +98,7 @@ impl BackupService {
                             .await?
                     }
                     BackupTarget::WebDav(webdav) => {
-                        WebDavBackend::new(
-                            webdav.base_url.as_str(),
-                            webdav.remote_dir.to_string_lossy(),
-                            &webdav.username,
-                            &webdav.password,
-                        )?
-                        .download()
-                        .await?
+                        WebDavBackend::from_config(webdav)?.download().await?
                     }
                 };
                 tracing::debug!("Read {} bytes from backup", bytes.len());

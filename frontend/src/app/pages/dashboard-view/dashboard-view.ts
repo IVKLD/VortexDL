@@ -21,7 +21,7 @@ import { DashboardViewState } from './dashboard-view.state';
 export class DashboardView implements OnInit {
     protected readonly state = inject(DashboardViewState);
 
-    public ngOnInit(): void {
+    public ngOnInit() {
         this.state.loadStats();
     }
 }

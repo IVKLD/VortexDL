@@ -1,6 +1,7 @@
-pub mod client;
+mod client;
 pub mod discovery;
 pub mod playlists;
+mod protocols;
 pub mod resolve;
 pub mod restriction;
 #[cfg(test)]
@@ -11,12 +12,10 @@ pub mod waveform;
 use std::sync::Arc;
 
 pub use client::ClientBuilder;
-use soundcloud_rs::{Client, Tracks, TracksQuery};
-use url::Url;
+use soundcloud_rs::{Client, StreamSource, Tracks, TracksQuery};
 
 use crate::{
     downloader::DownloadTask,
-    infra,
     infra::net::HttpClientPool,
     providers::{ProgressCallback, ProviderError},
     settings::SettingsManager,
@@ -24,7 +23,7 @@ use crate::{
 
 #[derive(Clone)]
 pub struct SoundCloudProvider {
-    client: Arc<Client>,
+    pub(crate) client: Arc<Client>,
     settings: SettingsManager,
     http_clients: HttpClientPool,
 }
@@ -52,20 +51,12 @@ impl SoundCloudProvider {
         Ok(())
     }
 
-    pub async fn stream(
-        &self,
-        source: &soundcloud_rs::StreamSource,
-        range: Option<&str>,
-    ) -> Result<soundcloud_rs::StreamResponse, soundcloud_rs::Error> {
-        self.client.stream_source(source, range).await
-    }
-
     pub async fn search_tracks(
         &self,
         query: &str,
         limit: usize,
         offset: usize,
-    ) -> Result<Tracks, soundcloud_rs::Error> {
+    ) -> Result<Tracks, ProviderError> {
         let sc_query = TracksQuery {
             q: Some(query.to_string()),
             limit: Some(limit as i32),
@@ -73,24 +64,30 @@ impl SoundCloudProvider {
             ..Default::default()
         };
 
-        self.client.search_tracks(Some(&sc_query)).await
+        self.client
+            .search_tracks(Some(&sc_query))
+            .await
+            .map_err(ProviderError::from)
     }
 
     pub async fn download(
         &self,
-        task: &mut DownloadTask,
+        task: &DownloadTask,
         on_progress: Option<ProgressCallback>,
     ) -> Result<(), ProviderError> {
         let stream = self.resolve_stream(None, task.track.id).await?;
-        if task.track.permalink_url.is_none() {
-            task.track.permalink_url = Url::parse(&stream.url).ok();
-        }
+        self.download_resolved(task, &stream, on_progress).await
+    }
 
+    async fn download_resolved(
+        &self,
+        task: &DownloadTask,
+        stream: &StreamSource,
+        on_progress: Option<ProgressCallback>,
+    ) -> Result<(), ProviderError> {
         self.client
-            .download_stream(&stream, &task.file_path, on_progress.as_ref())
+            .download_stream(stream, &task.file_path, on_progress.as_ref())
             .await?;
-
-        infra::verify_audio_file(&task.file_path, 0).await?;
         Ok(())
     }
 }

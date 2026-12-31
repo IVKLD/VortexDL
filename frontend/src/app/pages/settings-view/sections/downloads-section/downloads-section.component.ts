@@ -3,6 +3,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatFormField, MatHint, MatLabel, MatError } from '@angular/material/form-field';
 import { FieldTree, FormField } from '@angular/forms/signals';
+import { FieldErrorDirective } from '@shared/directives/field-error.directive';
 import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
 
 @Component({
@@ -14,7 +15,8 @@ import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form
         MatHint,
         MatLabel,
         MatError,
-        FormField
+        FormField,
+        FieldErrorDirective,
     ],
     templateUrl: './downloads-section.component.html',
     styleUrl: './downloads-section.component.scss'

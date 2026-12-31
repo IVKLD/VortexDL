@@ -1,14 +1,12 @@
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
-    time::Duration,
 };
 
 use reqwest::{Client, Proxy};
+use soundcloud_rs::{DEFAULT_USER_AGENT, HTTP_CONNECT_TIMEOUT, HTTP_READ_TIMEOUT};
 
 use crate::infra::MutexExt;
-
-pub const DEFAULT_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36";
 
 #[derive(Default, Clone)]
 pub struct HttpClientPool {
@@ -27,8 +25,8 @@ impl HttpClientPool {
     fn build_client(proxy: Option<&str>) -> Client {
         let mut builder = Client::builder()
             .user_agent(DEFAULT_USER_AGENT)
-            .connect_timeout(Duration::from_secs(10))
-            .read_timeout(Duration::from_secs(30));
+            .connect_timeout(HTTP_CONNECT_TIMEOUT)
+            .read_timeout(HTTP_READ_TIMEOUT);
 
         if let Some(url) = proxy
             && let Ok(p) = Proxy::all(url)

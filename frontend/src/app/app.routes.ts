@@ -1,4 +1,4 @@
-import { CustomRoutes } from '@app/models/custom-routes.type';
+import { CustomRoute } from '@app/models/custom-route.type';
 import { HeaderFeature } from '@shared/components/bricks/header/models/header-feature.enum';
 import { HeaderSortOption } from '@shared/components/bricks/header/models/header-sort-option.type';
 import { DashboardView } from './pages/dashboard-view/dashboard-view';
@@ -8,17 +8,17 @@ import { MusicTracksViewState } from './pages/music-tracks-view/music-tracks-vie
 import { TrackSearch } from './pages/music-tracks-view/track-search.service';
 import { SearchView } from './pages/search-view/search-view';
 import { SearchViewState } from './pages/search-view/search-view.state';
+import { PlaylistView } from './pages/playlist-view/playlist-view';
 import { SettingsView } from './pages/settings-view/settings-view.component';
 import { inject } from '@angular/core';
 import { form } from '@angular/forms/signals';
 
-export const routes: CustomRoutes = [
+export const routes: CustomRoute[] = [
     {
         path: '',
         title: 'Dashboard',
         data: {
             header: {
-                title: 'Overview',
                 features: [HeaderFeature.Stats],
             },
         },
@@ -41,8 +41,7 @@ export const routes: CustomRoutes = [
         },
         data: {
             header: {
-                title: 'Library',
-                features: [HeaderFeature.Stats, HeaderFeature.Search, HeaderFeature.Sort],
+                features: [HeaderFeature.Stats, HeaderFeature.Search],
                 searchPlaceholder: 'Search in library...',
                 sortOptions: [
                     { label: 'Newest First', shortLabel: 'Newest', value: MusicSortOption.DATE_DESC, icon: 'clock_arrow_down' },
@@ -70,7 +69,6 @@ export const routes: CustomRoutes = [
         },
         data: {
             header: {
-                title: 'Music Search',
                 features: [HeaderFeature.Stats, HeaderFeature.Search],
                 searchPlaceholder: 'Search YouTube & SoundCloud...',
             },
@@ -78,11 +76,20 @@ export const routes: CustomRoutes = [
         component: SearchView,
     },
     {
+        path: 'playlist',
+        title: 'Playlist',
+        data: {
+            header: {
+                features: [HeaderFeature.Stats],
+            },
+        },
+        component: PlaylistView,
+    },
+    {
         path: 'settings',
         title: 'Settings',
         data: {
             header: {
-                title: 'Control Panel',
                 features: [HeaderFeature.Stats],
             },
         },

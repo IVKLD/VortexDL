@@ -8,26 +8,15 @@ use symphonia::core::{
 
 use crate::infra::{FileService, error::AudioVerifyError};
 
-pub async fn verify_audio_file(
-    path: impl AsRef<Path>,
-    expected_size: u64,
-) -> Result<(), AudioVerifyError> {
+pub async fn verify_audio_file(path: impl AsRef<Path>) -> Result<(), AudioVerifyError> {
     let path = path.as_ref();
-    let final_size = FileService::file_size(path).await?;
+    let final_size = tokio::fs::metadata(path).await?.len();
 
     if final_size < 10_000 {
         let _ = FileService::remove_file_if_exists(path).await;
         return Err(AudioVerifyError::TooSmall {
             actual: final_size,
             min: 10_000,
-        });
-    }
-
-    if expected_size > 0 && final_size != expected_size {
-        let _ = FileService::remove_file_if_exists(path).await;
-        return Err(AudioVerifyError::SizeMismatch {
-            expected: expected_size,
-            actual: final_size,
         });
     }
 

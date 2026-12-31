@@ -1,9 +1,9 @@
 mod cancellation;
-pub mod error;
+mod error;
 mod queue;
-pub mod service;
+mod service;
 mod track;
-pub mod types;
+mod types;
 
 pub use cancellation::run_with_cancellation;
 pub use error::DownloadError;
@@ -11,5 +11,6 @@ pub use queue::DownloadQueue;
 pub use service::DownloadService;
 pub use track::{DownloadedTrackInfo, TrackDownloader};
 pub use types::{
-    DownloadItem, DownloadStatus, DownloadTask, MessageLevel, OperationProgress, ServerEvent,
+    DownloadItem, DownloadStatus, DownloadTask, MessageLevel, OperationKind, OperationProgress,
+    OperationStatus, ServerEvent,
 };

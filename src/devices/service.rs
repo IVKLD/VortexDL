@@ -1,46 +1,31 @@
 mod player_actions;
 
-use std::collections::HashSet;
-
 use crate::{
     devices::{
-        adb,
+        adb, apply_target, enabled_targets,
         error::DeviceError,
         players,
-        storage::{StorageInfo, StorageType, device_dir_exists, get_device_storages},
-        sync::{self, PullSyncResult},
+        storage::{StorageInfo, get_device_storages},
     },
-    infra::EventBus,
-    library::{
-        LibraryService,
-        sync::{LibrarySyncService, SyncApplyRequest},
-    },
+    library::sync::{LibrarySyncError, LibrarySyncService},
     settings::SettingsManager,
 };
 
 #[derive(Clone)]
 pub struct DeviceService {
-    library: LibraryService,
     settings: SettingsManager,
-    events: EventBus,
+    sync_service: LibrarySyncService,
 }
 
 impl DeviceService {
-    pub fn new(library: LibraryService, settings: SettingsManager, events: EventBus) -> Self {
+    pub fn new(settings: SettingsManager, sync_service: LibrarySyncService) -> Self {
         Self {
-            library,
             settings,
-            events,
+            sync_service,
         }
     }
 
-    pub async fn list_devices(&self) -> Result<HashSet<String>, DeviceError> {
-        adb::list_devices().await
-    }
-
     pub async fn get_device_storages(&self, device: &str) -> Result<Vec<StorageInfo>, DeviceError> {
-        let mut storages = get_device_storages(device).await?;
-
         let configured_path = self
             .settings
             .read()
@@ -48,54 +33,11 @@ impl DeviceService {
             .adb
             .remote_music_dir_for(device)
             .map(str::to_string);
-
-        if let Some(custom_path) = configured_path
-            && !storages
-                .iter()
-                .any(|s| s.path.eq_ignore_ascii_case(&custom_path))
-            && device_dir_exists(device, &custom_path).await
-        {
-            let is_sd = custom_path.contains("/storage/") && !custom_path.contains("/emulated/");
-            storages.insert(
-                0,
-                StorageInfo {
-                    name: format!("Configured ({custom_path})"),
-                    path: custom_path,
-                    storage_type: if is_sd {
-                        StorageType::SdCard
-                    } else {
-                        StorageType::Internal
-                    },
-                },
-            );
-        }
-
-        Ok(storages)
-    }
-
-    pub async fn pull_from_device(
-        &self,
-        device: &str,
-        remote_dir: &str,
-        mirror: bool,
-    ) -> Result<PullSyncResult, DeviceError> {
-        sync::pull_from_device(
-            device,
-            remote_dir,
-            self.library.clone(),
-            self.settings.clone(),
-            mirror,
-            &self.events,
-        )
-        .await
-    }
-
-    pub async fn scan_device(&self, device: &str) -> Result<(), DeviceError> {
-        players::scan_device(device).await
+        get_device_storages(device, configured_path.as_deref()).await
     }
 
     pub async fn scan_all_players(&self) -> Result<(), DeviceError> {
-        let devices = self.list_devices().await?;
+        let devices = adb::list_devices().await?;
         if devices.is_empty() {
             tracing::info!("No connected ADB devices found.");
             return Ok(());
@@ -103,39 +45,35 @@ impl DeviceService {
 
         for id in &devices {
             tracing::info!("Scanning music library on device: {id}...");
-            self.scan_device(id).await?;
+            players::scan_device(id).await?;
             tracing::info!("Scan triggered successfully on device: {id}");
         }
 
         Ok(())
     }
 
-    pub async fn sync_configured_players(&self) -> Result<(), DeviceError> {
+    pub async fn sync_configured_players(&self) -> Result<(), LibrarySyncError> {
         let adb_settings = {
             let settings = self.settings.read().await;
             settings.adb.clone()
         };
 
-        let devices = self.list_devices().await?;
+        let devices = adb::list_devices().await?;
         if devices.is_empty() {
             tracing::info!("No connected ADB devices found.");
             return Ok(());
         }
 
-        let sync_service = LibrarySyncService::new(
-            self.library.clone(),
-            self.settings.clone(),
-            self.events.clone(),
-        );
+        let targets: std::collections::HashMap<String, String> =
+            enabled_targets(&adb_settings, devices.iter().cloned())
+                .into_iter()
+                .collect();
         let mut synced_any = false;
         for id in &devices {
-            if let Some(cfg) = adb_settings.find_enabled_device(id) {
-                tracing::info!("Syncing with device: {} -> {}", id, cfg.remote_music_dir);
-                let outcome = sync_service
-                    .apply_adb(id, &cfg.remote_music_dir, &SyncApplyRequest::default())
-                    .await
-                    .map_err(|e| DeviceError::LibrarySyncFailed(e.to_string()))?;
-                if outcome.status == "conflicts" {
+            if let Some(remote_music_dir) = targets.get(id) {
+                tracing::info!("Syncing with device: {} -> {}", id, remote_music_dir);
+                let outcome = apply_target(&self.sync_service, id, remote_music_dir).await?;
+                if outcome.is_conflicts() {
                     tracing::warn!(
                         "Library sync with {id} has {} conflict(s); resolve them in settings",
                         outcome.conflicts.len()
@@ -155,22 +93,5 @@ impl DeviceService {
         }
 
         Ok(())
-    }
-
-    pub async fn sync_connected(&self) {
-        sync::sync_connected(
-            self.library.clone(),
-            self.settings.clone(),
-            self.events.clone(),
-        )
-        .await;
-    }
-
-    pub fn init_tracker(&self) {
-        sync::init_device_tracker(
-            self.library.clone(),
-            self.settings.clone(),
-            self.events.clone(),
-        );
     }
 }

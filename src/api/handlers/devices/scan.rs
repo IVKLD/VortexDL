@@ -1,10 +1,6 @@
-use axum::{
-    extract::{Path, State},
-    http::StatusCode,
-    response::IntoResponse,
-};
+use axum::{extract::Path, http::StatusCode, response::IntoResponse};
 
-use crate::{app::AppState, devices::DeviceError};
+use crate::devices::{DeviceError, players};
 
 #[utoipa::path(
     method(post),
@@ -17,9 +13,8 @@ use crate::{app::AppState, devices::DeviceError};
     )
 )]
 pub async fn scan_adb_device(
-    State(state): State<AppState>,
     Path(device_id): Path<String>,
 ) -> Result<impl IntoResponse, DeviceError> {
-    state.device_service().scan_device(&device_id).await?;
+    players::scan_device(&device_id).await?;
     Ok(StatusCode::OK)
 }

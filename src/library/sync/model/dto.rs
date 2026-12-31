@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use super::{ManifestEntry, VectorClock};
+use super::{ManifestEntry, VectorClock, default_ssh_port};
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -61,6 +61,15 @@ pub struct SyncOutcomeDto {
     pub message: String,
 }
 
+impl SyncOutcomeDto {
+    pub const STATUS_APPLIED: &'static str = "applied";
+    pub const STATUS_CONFLICTS: &'static str = "conflicts";
+
+    pub fn is_conflicts(&self) -> bool {
+        self.status == Self::STATUS_CONFLICTS
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncApplyRequest {
@@ -100,10 +109,6 @@ pub struct PeerStatusDto {
     pub relation: String,
     pub updated_at: u64,
     pub last_synced_at: u64,
-}
-
-fn default_ssh_port() -> u16 {
-    22
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]

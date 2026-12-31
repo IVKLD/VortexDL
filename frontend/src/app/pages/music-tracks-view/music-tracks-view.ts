@@ -3,10 +3,12 @@ import { AudioFormat } from '@shared/models/audio-format.enum';
 import { MusicTrack } from '@shared/models/music-track.type';
 import {MusicCard} from '@shared/components/music-card/music-card';
 import {MusicTracksViewState} from './music-tracks-view.state';
+import {MusicDetailModalService} from './music-detail-modal/music-detail-modal.service';
 import {PlayerService} from '@app/services/player.service';
 import {TrackActionsService} from '@app/services/track-actions.service';
 import {TrackRestrictionService} from '@app/services/track-restriction.service';
 import {trackRestrictionTooltip} from '@shared/utils/track-restriction-tooltip.util';
+import {isSameTrackId} from '@shared/utils/is-same-track-id.util';
 import {
     FixedSizeVirtualScrollStrategy,
     RxVirtualFor,
@@ -52,27 +54,27 @@ import {FormatBadgeComponent} from '@shared/components/format-badge/format-badge
 })
 export class MusicTracksView {
     protected readonly actions = inject(TrackActionsService);
+    protected readonly details = inject(MusicDetailModalService);
     protected readonly state = inject(MusicTracksViewState);
     protected readonly player = inject(PlayerService);
     protected readonly restrictions = inject(TrackRestrictionService);
 
     protected readonly AudioFormat = AudioFormat;
+    protected readonly isSameTrackId = isSameTrackId;
     protected readonly tracks = this.state.sortedTracks;
 
     protected readonly activeTrackId = computed(() => this.player.currentTrack()?.id);
 
-    protected playTrack(track: MusicTrack): void {
-        if (this.restrictions.isRestricted(track)) return;
+    protected playTrack(track: MusicTrack) {
         this.player.setQueue(this.tracks());
         this.player.play(track);
     }
 
     protected restrictionTooltip(track: MusicTrack): string {
-        const restriction = this.restrictions.resolve(track);
-        return restriction ? trackRestrictionTooltip(restriction) : '';
+        return trackRestrictionTooltip(this.restrictions.resolve(track));
     }
 
-    protected deleteSelected(): void {
+    protected deleteSelected() {
         this.actions.delete(this.state.selection.ids());
     }
 }

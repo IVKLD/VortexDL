@@ -2,9 +2,9 @@ name: Verify Release
 
 on:
   push:
-    branches: [ "dev" ]
+    branches: [ "dev", "main" ]
   pull_request:
-    branches: [ "dev" ]
+    branches: [ "dev", "main" ]
 
 permissions:
   contents: read
@@ -18,23 +18,10 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@nightly
+      - uses: ./.github/actions/setup
         with:
-          components: rustfmt, clippy
-
-      - name: Rust Cache
-        uses: Swatinem/rust-cache@v2
-
-      - name: Install Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: 'yarn'
-          cache-dependency-path: frontend/yarn.lock
-
-      - name: Install just
-        uses: taiki-e/install-action@just
+          rust-components: rustfmt, clippy
+          rust-cache: 'true'
 
       - name: Install Dependencies
         run: just install
@@ -46,4 +33,4 @@ jobs:
         run: just test
 
       - name: Build
-        run: just build
+        run: just dist

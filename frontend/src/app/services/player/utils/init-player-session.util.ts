@@ -11,7 +11,7 @@ export function initPlayerSession(
     currentTrack: Signal<PlayableTrack | null>,
     isPlaying: Signal<boolean>,
     actions: PlayerSessionActions,
-): void {
+) {
     registerPlayerShortcuts(zone, () => currentTrack() !== null, () => actions.togglePlay());
     effect(() => {
         const track = currentTrack();

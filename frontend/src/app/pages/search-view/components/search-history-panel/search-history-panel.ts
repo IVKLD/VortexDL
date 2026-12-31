@@ -2,7 +2,7 @@ import {Component, inject, output} from '@angular/core';
 import {MatIcon} from '@angular/material/icon';
 import {MatIconButton} from '@angular/material/button';
 import {MatTooltip} from '@angular/material/tooltip';
-import {SearchHistoryService} from '../../search-history.service';
+import {SEARCH_HISTORY} from '../../search-history.token';
 
 @Component({
     selector: 'app-search-history-panel',
@@ -11,6 +11,6 @@ import {SearchHistoryService} from '../../search-history.service';
     styleUrl: './search-history-panel.scss',
 })
 export class SearchHistoryPanelComponent {
-    protected readonly history = inject(SearchHistoryService);
+    protected readonly history = inject(SEARCH_HISTORY);
     protected readonly selectItem = output<string>();
 }

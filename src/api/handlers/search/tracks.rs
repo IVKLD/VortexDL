@@ -27,6 +27,6 @@ pub async fn search_tracks(
     State(state): State<AppState>,
     Query(params): Query<SearchQuery>,
 ) -> Result<impl IntoResponse, SearchError> {
-    let response = state.search_service().search(params).await?;
+    let response = state.search_service.search(params).await?;
     Ok(Json(response))
 }

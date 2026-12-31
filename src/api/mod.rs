@@ -17,27 +17,38 @@ use axum::{
 };
 use handlers::{
     devices::{
-        devices_ws, get_device_storage_info, list_adb_devices, pull_adb_device, scan_adb_device,
-        sync_adb_device, sync_connected_devices,
+        list::{get_device_storage_info, list_adb_devices},
+        scan::scan_adb_device,
+        sync::{
+            apply_device_library_sync, plan_device_library_sync, pull_adb_device, sync_adb_device,
+            sync_connected_devices,
+        },
+        ws::devices_ws,
     },
     download::{
-        direct_download, download_events, get_download_queue, get_syncing_urls, remove_from_queue,
-        start_download, start_player_download,
+        direct::direct_download,
+        events::download_events,
+        player::start_player_download,
+        queue::{get_download_queue, get_syncing_urls, remove_from_queue, start_download},
     },
     library_sync::{
-        apply_device_library_sync, apply_git_library_sync, generate_ssh_key,
-        get_library_sync_status, get_ssh_key, plan_device_library_sync, plan_git_library_sync,
-        test_git_connection, trust_ssh_host,
+        apply_git_library_sync, generate_ssh_key, get_library_sync_status, get_ssh_key,
+        plan_git_library_sync, test_git_connection, trust_ssh_host,
     },
     playlists::resolve_playlist,
-    search::{search_playlists, search_tracks},
+    search::{playlists::search_playlists, tracks::search_tracks},
     settings::{
         config::{get_settings, update_settings},
         diagnostics::{test_proxy_ws, test_soundcloud},
         sync::{get_snapshot_handler, sync_handler},
     },
     stream::{stream_audio, stream_probe, stream_waveform},
-    tracks::{clear_deleted_stats, get_library_stats, get_tracks, reindex_library, remove_tracks},
+    tracks::{
+        library::reindex_library,
+        list::get_tracks,
+        manage::remove_tracks,
+        stats::{clear_deleted_stats, get_library_stats},
+    },
 };
 use openapi::ApiDoc;
 use tokio::net::TcpListener;

@@ -1,21 +1,21 @@
 <div class="kind-actions">
   <button
-    mat-button
-    type="button"
-    class="filter-chip"
-    [class.active]="state.config().kind === SearchContentKind.Tracks"
-    (click)="state.setKind(SearchContentKind.Tracks)"
+      mat-button
+      type="button"
+      class="filter-chip"
+      [class.active]="state.config().kind === SearchContentKind.Tracks"
+      (click)="state.setKind(SearchContentKind.Tracks)"
   >
     <mat-icon>music_note</mat-icon>
     Tracks
   </button>
 
   <button
-    mat-button
-    type="button"
-    class="filter-chip"
-    [class.active]="state.config().kind === SearchContentKind.Playlists"
-    (click)="state.setKind(SearchContentKind.Playlists)"
+      mat-button
+      type="button"
+      class="filter-chip"
+      [class.active]="state.config().kind === SearchContentKind.Playlists"
+      (click)="state.setKind(SearchContentKind.Playlists)"
   >
     <mat-icon>queue_music</mat-icon>
     Playlists
@@ -24,22 +24,22 @@
 
 <div class="provider-filters">
   <button
-    mat-button
-    type="button"
-    class="filter-chip youtube"
-    [class.active]="state.config().provider === SearchProvider.YouTube"
-    (click)="state.setProvider(SearchProvider.YouTube)"
+      mat-button
+      type="button"
+      class="filter-chip youtube"
+      [class.active]="state.config().provider === SearchProvider.YouTube"
+      (click)="state.setProvider(SearchProvider.YouTube)"
   >
     <mat-icon>play_circle_filled</mat-icon>
     YouTube
   </button>
 
   <button
-    mat-button
-    type="button"
-    class="filter-chip soundcloud"
-    [class.active]="state.config().provider === SearchProvider.SoundCloud"
-    (click)="state.setProvider(SearchProvider.SoundCloud)"
+      mat-button
+      type="button"
+      class="filter-chip soundcloud"
+      [class.active]="state.config().provider === SearchProvider.SoundCloud"
+      (click)="state.setProvider(SearchProvider.SoundCloud)"
   >
     <mat-icon>cloud</mat-icon>
     SoundCloud
@@ -49,11 +49,11 @@
 @if (!state.isPlaylistMode()) {
 <div class="sort-actions">
   <button
-    mat-button
-    type="button"
-    class="filter-chip"
-    [class.active]="state.config().duration !== SearchDurationFilter.Any"
-    [matMenuTriggerFor]="durationMenu"
+      mat-button
+      type="button"
+      class="filter-chip"
+      [class.active]="state.config().duration !== SearchDurationFilter.Any"
+      [matMenuTriggerFor]="durationMenu"
   >
     <mat-icon>schedule</mat-icon>
     {{ state.durationLabel() }}
@@ -62,9 +62,9 @@
   <mat-menu #durationMenu="matMenu">
     @for (option of durationOptions; track option.value) {
     <button
-      mat-menu-item
-      [class.active-item]="state.config().duration === option.value"
-      (click)="state.setDuration(option.value)"
+        mat-menu-item
+        [class.active-item]="state.config().duration === option.value"
+        (click)="state.setDuration(option.value)"
     >
       <mat-icon>{{ option.icon }}</mat-icon>
       {{ option.label }}
@@ -73,11 +73,11 @@
   </mat-menu>
 
   <button
-    mat-button
-    type="button"
-    class="filter-chip"
-    [class.active]="state.config().sort !== SearchSortOption.Relevance"
-    [matMenuTriggerFor]="sortMenu"
+      mat-button
+      type="button"
+      class="filter-chip"
+      [class.active]="state.config().sort !== SearchSortOption.Relevance"
+      [matMenuTriggerFor]="sortMenu"
   >
     <mat-icon>sort</mat-icon>
     {{ state.sortLabel() }}
@@ -86,9 +86,9 @@
   <mat-menu #sortMenu="matMenu">
     @for (option of sortOptions; track option.value) {
     <button
-      mat-menu-item
-      [class.active-item]="state.config().sort === option.value"
-      (click)="state.setSortOption(option.value)"
+        mat-menu-item
+        [class.active-item]="state.config().sort === option.value"
+        (click)="state.setSortOption(option.value)"
     >
       <mat-icon>{{ option.icon }}</mat-icon>
       {{ option.label }}

@@ -1,4 +1,4 @@
-import { SyncRelation } from '@app/services/models/sync-relation.type';
+import { SyncRelation } from '@app/services/models/sync-relation.enum';
 
 export interface PeerStatusDto {
     deviceId: string;

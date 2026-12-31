@@ -14,8 +14,16 @@
         @for (item of data(); track item.label) {
             <div>
                 <div>
-                    <span class="dl" [style.height]="item.downloadHeightPercent + '%'" [title]="item.downloadCount + ' downloaded'"></span>
-                    <span class="del" [style.height]="item.deleteHeightPercent + '%'" [title]="item.deleteCount + ' deleted'"></span>
+                    <span
+                        class="dl"
+                        [style.height]="item.downloadHeightPercent + '%'"
+                        [title]="item.downloadCount + ' downloaded'"
+                    ></span>
+                    <span
+                        class="del"
+                        [style.height]="item.deleteHeightPercent + '%'"
+                        [title]="item.deleteCount + ' deleted'"
+                    ></span>
                 </div>
                 <time>{{ item.label }}</time>
             </div>
@@ -26,6 +34,7 @@
         icon="bar_chart"
         heading="No activity data"
         description="Download or delete tracks to see your activity."
-        [accent]="false" />
+        [accent]="false"
+    />
 }
 

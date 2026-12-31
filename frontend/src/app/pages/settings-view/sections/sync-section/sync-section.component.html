@@ -4,7 +4,10 @@
         Backup & Restore
     </h2>
 
-    <mat-button-toggle-group [(value)]="syncState.selectedProvider" hideSingleSelectionIndicator>
+    <mat-button-toggle-group
+        [(value)]="syncState.selectedProvider"
+        hideSingleSelectionIndicator
+    >
         <mat-button-toggle [value]="SyncProviderType.WebDav">
             <mat-icon>cloud</mat-icon>
             WebDAV
@@ -29,12 +32,14 @@
                         <mat-icon>dns</mat-icon>
                         WebDAV Server URL
                     </mat-label>
-                    <input [formField]="form().baseUrl" matInput placeholder="https://webdav.pcloud.com" />
+                    <input
+                        [formField]="form().baseUrl"
+                        matInput
+                        placeholder="https://webdav.pcloud.com"
+                    />
                     <mat-hint>Server address (e.g. https://webdav.pcloud.com or https://ewebdav.pcloud.com)</mat-hint>
 
-                    @if (form().baseUrl().invalid()) {
-                        <mat-error>{{ form().baseUrl().errors()[0]?.message || 'Invalid value' }}</mat-error>
-                    }
+                    <mat-error [appFieldError]="form().baseUrl()" />
                 </mat-form-field>
 
                 <mat-form-field class="dir-field">
@@ -42,7 +47,11 @@
                         <mat-icon>folder</mat-icon>
                         Remote Directory
                     </mat-label>
-                    <input [formField]="form().remoteDir" matInput placeholder="vortexdl" />
+                    <input
+                        [formField]="form().remoteDir"
+                        matInput
+                        placeholder="vortexdl"
+                    />
                     <mat-hint>Folder on WebDAV server</mat-hint>
                 </mat-form-field>
             </div>
@@ -53,21 +62,19 @@
                         <mat-icon>person</mat-icon>
                         Username / Email
                     </mat-label>
-                    <input [formField]="form().username" matInput placeholder="account@example.com" />
+                    <input
+                        [formField]="form().username"
+                        matInput
+                        placeholder="account@example.com"
+                    />
                 </mat-form-field>
 
-                <mat-form-field>
-                    <mat-label>
-                        <mat-icon>key</mat-icon>
-                        Password / App Token
-                    </mat-label>
-                    <input #pwd="passwordToggle" [formField]="form().password" appPasswordToggle matInput />
-                    <button (click)="pwd.toggle()" mat-icon-button matSuffix type="button"
-                            [matTooltip]="pwd.hide() ? 'Show password' : 'Hide password'">
-                        <mat-icon>{{ pwd.hide() ? 'visibility_off' : 'visibility' }}</mat-icon>
-                    </button>
-                    <mat-hint>Password or application token</mat-hint>
-                </mat-form-field>
+                <app-password-field
+                    [field]="form().password"
+                    hint="Password or application token"
+                    icon="key"
+                    label="Password / App Token"
+                />
             </div>
         }
 
@@ -78,12 +85,13 @@
                         <mat-icon>folder_open</mat-icon>
                         Local Snapshot File Path
                     </mat-label>
-                    <input [formField]="syncState.localPathForm" matInput
-                           placeholder="./backup/vortexdl.json" />
+                    <input
+                        [formField]="syncState.localPathForm"
+                        matInput
+                        placeholder="./backup/vortexdl.json"
+                    />
                     <mat-hint>Absolute or relative .json file path for configuration snapshot backup/restore</mat-hint>
-                    @if (syncState.localPathForm().invalid()) {
-                        <mat-error>{{ syncState.localPathForm().errors()[0]?.message || 'Invalid value' }}</mat-error>
-                    }
+                    <mat-error [appFieldError]="syncState.localPathForm()" />
                 </mat-form-field>
             </div>
         }
@@ -95,62 +103,59 @@
                         <mat-icon>http</mat-icon>
                         Remote Snapshot Download URL
                     </mat-label>
-                    <input [formField]="syncState.restoreUrlForm" matInput
-                           placeholder="https://example.com/backup/state.json" />
+                    <input
+                        [formField]="syncState.restoreUrlForm"
+                        matInput
+                        placeholder="https://example.com/backup/state.json"
+                    />
                     <mat-hint>Direct HTTP/HTTPS link to JSON configuration snapshot (Restore only)</mat-hint>
-                    @if (syncState.restoreUrlForm().invalid()) {
-                        <mat-error>{{ syncState.restoreUrlForm().errors()[0]?.message || 'Invalid value' }}</mat-error>
-                    }
+                    <mat-error [appFieldError]="syncState.restoreUrlForm()" />
                 </mat-form-field>
 
-                <mat-form-field>
-                    <mat-label>
-                        <mat-icon>key</mat-icon>
-                        Access Token (Optional)
-                    </mat-label>
-                    <input #urlToken="passwordToggle" [formField]="syncState.restoreTokenForm" appPasswordToggle matInput />
-                    <button (click)="urlToken.toggle()" mat-icon-button matSuffix type="button"
-                            [matTooltip]="urlToken.hide() ? 'Show token' : 'Hide token'">
-                        <mat-icon>{{ urlToken.hide() ? 'visibility_off' : 'visibility' }}</mat-icon>
-                    </button>
-                    <mat-hint>Bearer token for private Git/Forgejo raw links</mat-hint>
-                </mat-form-field>
+                <app-password-field
+                    [field]="syncState.restoreTokenForm"
+                    hint="Bearer token for private Git/Forgejo raw links"
+                    icon="key"
+                    label="Access Token (Optional)"
+                    subject="token"
+                />
             </div>
         }
     }
 
     <div class="actions-row">
         @if (syncState.selectedProvider() !== SyncProviderType.Url) {
-            <button (click)="syncState.exportBackup()"
-                    [disabled]="!syncState.canExport()"
-                    mat-flat-button
-                    type="button"
-                    matTooltip="Save configuration snapshot">
+            <button
+                (click)="syncState.exportBackup()"
+                [disabled]="!syncState.canExport()"
+                mat-flat-button
+                type="button"
+                matTooltip="Save configuration snapshot"
+            >
                 <mat-icon [class.rotating]="syncState.isExporting()">{{ syncState.isExporting() ? 'sync' : 'cloud_upload' }}</mat-icon>
                 {{ syncState.selectedProvider() === SyncProviderType.Local ? 'Backup to File' : 'Backup to Cloud' }}
             </button>
         }
 
-        <button (click)="syncState.importBackup()"
-                [disabled]="!syncState.canImport()"
-                mat-stroked-button
-                type="button"
-                matTooltip="Restore configuration from snapshot">
+        <button
+            (click)="syncState.importBackup()"
+            [disabled]="!syncState.canImport()"
+            mat-stroked-button
+            type="button"
+            matTooltip="Restore configuration from snapshot"
+        >
             <mat-icon [class.rotating]="syncState.isImporting()">{{ syncState.isImporting() ? 'sync' : 'cloud_download' }}</mat-icon>
             {{ syncState.selectedProvider() === SyncProviderType.Local ? 'Restore from File' : 'Restore from Cloud' }}
         </button>
     </div>
 
     @if (activeBackupOp(); as op) {
-        <div class="backup-progress" [class.error]="!!op.error" [class.done]="op.done && !op.error">
-            <span class="truncate">{{ op.phase }}</span>
-            <div class="progress-slot">
-                @if (!op.done) {
-                    <mat-progress-bar mode="indeterminate" />
-                } @else if (!op.error) {
-                    <mat-progress-bar mode="determinate" [value]="100" />
-                }
-            </div>
+        <div
+            class="backup-progress"
+            [class.error]="op.status === OperationStatus.Failed"
+            [class.done]="op.status === OperationStatus.Done"
+        >
+            <app-operation-progress [operation]="op" />
         </div>
     }
 </div>

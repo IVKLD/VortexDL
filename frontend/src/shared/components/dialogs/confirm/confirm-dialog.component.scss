@@ -3,18 +3,31 @@
     flex-direction: column;
 }
 
-h2 mat-icon.danger {
-    color: var(--vortex-error);
+h2[mat-dialog-title] {
+    gap: 10px;
+
+    mat-icon {
+        flex-shrink: 0;
+        font-size: 22px;
+        width: 22px;
+        height: 22px;
+        color: var(--mat-sys-on-surface-variant);
+
+        &.danger {
+            color: var(--mat-sys-error);
+        }
+    }
 }
 
 mat-dialog-content p {
     margin: 0;
-    font-size: 0.88rem;
-    line-height: 1.5;
+    font-size: 0.9rem;
+    line-height: 1.55;
     color: var(--vortex-text-secondary);
+    white-space: pre-line;
 }
 
 button.danger {
-    --mat-button-filled-container-color: var(--vortex-error);
-    --mat-button-filled-label-text-color: #fff;
+    --mat-button-filled-container-color: var(--mat-sys-error);
+    --mat-button-filled-label-text-color: var(--mat-sys-on-error);
 }

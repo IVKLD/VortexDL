@@ -67,6 +67,8 @@ pub enum DeviceError {
     #[error("Failed to push {failed} track(s) to the device")]
     PushFailed { failed: u64 },
 
-    #[error("Library synchronization failed: {0}")]
-    LibrarySyncFailed(String),
+    #[error(
+        "Library synchronization failed: Library sync with {device_id} has {conflicts} unresolved conflict(s)"
+    )]
+    SyncConflicts { device_id: String, conflicts: usize },
 }

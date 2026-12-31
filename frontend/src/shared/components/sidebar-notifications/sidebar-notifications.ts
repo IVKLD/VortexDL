@@ -1,6 +1,8 @@
 import {Component, inject} from '@angular/core';
 import {NotificationService} from '@app/services/notification.service';
 import {MatIcon} from '@angular/material/icon';
+import { NotificationType } from '@app/services/models/notification-type.enum';
+import { NOTIFICATION_ICONS } from './constants/notification-icons.constant';
 
 @Component({
     selector: 'app-sidebar-notifications',
@@ -10,4 +12,9 @@ import {MatIcon} from '@angular/material/icon';
 })
 export class SidebarNotifications {
     protected readonly service = inject(NotificationService);
+    protected readonly NotificationType = NotificationType;
+
+    protected iconFor(type: NotificationType): string {
+        return NOTIFICATION_ICONS[type];
+    }
 }

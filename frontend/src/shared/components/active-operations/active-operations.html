@@ -7,42 +7,42 @@
 
 <div class="ops-list">
     @for (op of opList; track op.id) {
-        <div class="op-item" [class.error]="!!op.error" [class.done]="op.done && !op.error">
-            <mat-icon [class.rotating]="!op.done && op.id.startsWith('adb-sync:')">
+        <div
+            class="op-item"
+            [class.error]="op.status === OperationStatus.Failed"
+            [class.done]="op.status === OperationStatus.Done"
+        >
+            <mat-icon [class.rotating]="isSyncOperation(op)">
                 {{ iconFor(op) }}
             </mat-icon>
 
             <div class="op-body">
                 <div class="op-header">
                     <strong class="truncate">{{ op.label }}</strong>
-                    <small class="op-count" [class.hidden]="op.total === null || op.total <= 0"
-                           [attr.aria-hidden]="op.total === null || op.total <= 0">
+                    <small
+                        class="op-count"
+                        [class.hidden]="op.total === null || op.total <= 0"
+                        [attr.aria-hidden]="op.total === null || op.total <= 0"
+                    >
                         @if (op.total !== null && op.total > 0) {
                             {{ op.current }} / {{ op.total }}
                         }
                     </small>
                 </div>
 
-                <span class="op-phase truncate">{{ op.phase }}</span>
-
-                <div class="progress-slot">
-                    @switch (true) {
-                        @case (op.total !== null && op.total > 0) {
-                            <mat-progress-bar mode="determinate" [value]="operationPercent(op)" />
-                        }
-                        @case (!op.done) {
-                            <mat-progress-bar mode="indeterminate" />
-                        }
-                        @case (!op.error) {
-                            <mat-progress-bar mode="determinate" [value]="100" />
-                        }
-                    }
-                </div>
+                <app-operation-progress [operation]="op" />
             </div>
 
             <div class="dismiss-slot">
-                @if (op.done) {
-                    <button (click)="dismiss.emit(op.id)" class="dismiss-btn" mat-icon-button type="button">
+                @if (op.status !== OperationStatus.Running) {
+                    <button
+                        (click)="dismiss.emit(op.id)"
+                        aria-label="Dismiss operation"
+                        class="dismiss-btn"
+                        mat-icon-button
+                        matTooltip="Dismiss operation"
+                        type="button"
+                    >
                         <mat-icon>close</mat-icon>
                     </button>
                 }

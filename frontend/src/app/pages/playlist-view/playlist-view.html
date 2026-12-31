@@ -1,0 +1,13 @@
+@if (state.url(); as url) {
+    <app-playlist-details
+        [url]="url"
+        [preview]="state.preview()"
+        (back)="state.back()"
+    />
+} @else {
+    <app-empty-pane
+        icon="queue_music"
+        heading="Playlist unavailable"
+        description="Choose a playlist from search results or paste a playlist link."
+    />
+}

@@ -5,6 +5,7 @@ import {
     FORBIDDEN_DEEP,
     banDeepSelectorsRule,
     inputsBeforeUsageRule,
+    noUnnecessaryArrowBracesRule,
     sortClassMembersRule,
 } from "./eslint.local-rules.mjs";
 import {
@@ -12,6 +13,7 @@ import {
     entitySpacingRule,
     htmlLayoutRule,
 } from "./eslint.spacing-rules.mjs";
+import { htmlAttributesColumnRule } from "./eslint.html-rules.mjs";
 
 const MAX_LINES = 250;
 const MAX_LINES_OPTIONS = {
@@ -19,15 +21,22 @@ const MAX_LINES_OPTIONS = {
     skipBlankLines: false,
     skipComments: false,
 };
+const NO_MULTIPLE_EMPTY_LINES_OPTIONS = {
+    max: 1,
+    maxEOF: 1,
+    maxBOF: 0,
+};
 
 const localPlugin = {
     rules: {
         "ban-deep-selectors": banDeepSelectorsRule,
         "sort-class-members": sortClassMembersRule,
         "inputs-before-usage": inputsBeforeUsageRule,
+        "no-unnecessary-arrow-braces": noUnnecessaryArrowBracesRule,
         "entity-spacing": entitySpacingRule,
         "class-member-spacing": classMemberSpacingRule,
         "html-layout": htmlLayoutRule,
+        "html-attributes-column": htmlAttributesColumnRule,
     },
 };
 
@@ -108,7 +117,7 @@ export default tseslint.config(
         processor: angular.processInlineTemplates,
         rules: {
             "max-lines": ["error", MAX_LINES_OPTIONS],
-            "no-multiple-empty-lines": ["error", { max: 1, maxEOF: 1, maxBOF: 0 }],
+            "no-multiple-empty-lines": ["error", NO_MULTIPLE_EMPTY_LINES_OPTIONS],
             "max-statements-per-line": ["error", { max: 1 }],
             "padding-line-between-statements": ["error",
                 { blankLine: "always", prev: "import", next: "*" },
@@ -133,10 +142,11 @@ export default tseslint.config(
             }],
             "@typescript-eslint/no-empty-function": "off",
             "@typescript-eslint/consistent-type-definitions": "off",
-            "@typescript-eslint/no-explicit-any": "error",
             "local/ban-deep-selectors": "error",
             "local/sort-class-members": "error",
             "local/inputs-before-usage": "error",
+            "local/no-unnecessary-arrow-braces": "error",
+            "arrow-body-style": ["error", "as-needed"],
             "no-restricted-syntax": [
                 "error",
                 {
@@ -155,13 +165,13 @@ export default tseslint.config(
         ],
         rules: {
             "max-lines": ["error", MAX_LINES_OPTIONS],
-            "no-multiple-empty-lines": ["error", { max: 1, maxEOF: 1, maxBOF: 0 }],
+            "no-multiple-empty-lines": ["error", NO_MULTIPLE_EMPTY_LINES_OPTIONS],
             "local/html-layout": "error",
+            "local/html-attributes-column": "error",
             "@angular-eslint/template/prefer-self-closing-tags": "error",
             "@angular-eslint/template/label-has-associated-control": ["error", {
                 controlComponents: [
                     "input", "textarea", "select", "meter", "progress", "output",
-                    "app-custom-input", "my-awesome-select",
                 ],
             }],
         },

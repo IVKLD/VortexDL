@@ -53,12 +53,10 @@ export class PlayerWaveformComponent implements OnDestroy {
     protected readonly ariaValue = computed(() => Math.round(this.ratio() * 100));
 
     constructor() {
-        effect(() => {
-            this.loadWaveform(this.player.currentTrack());
-        });
+        effect(() => this.loadWaveform(this.player.currentTrack()));
     }
 
-    private resetWaveform(requestedTrackId: number | null): void {
+    private resetWaveform(requestedTrackId: number | null) {
         this.waveformSub?.unsubscribe();
         this.waveformSub = undefined;
         this.requestedTrackId = requestedTrackId;
@@ -68,7 +66,7 @@ export class PlayerWaveformComponent implements OnDestroy {
         this.bars.set([]);
     }
 
-    private loadWaveform(track: PlayableTrack | null): void {
+    private loadWaveform(track: PlayableTrack | null) {
         if (!track || !isSoundCloudTrack(track)) {
             this.resetWaveform(null);
             return;
@@ -102,7 +100,7 @@ export class PlayerWaveformComponent implements OnDestroy {
         return Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
     }
 
-    private seekRatio(ratio: number): void {
+    private seekRatio(ratio: number) {
         const duration = this.player.seekDuration();
 
         if (duration > 0) {
@@ -110,7 +108,27 @@ export class PlayerWaveformComponent implements OnDestroy {
         }
     }
 
-    protected onPointerDown(event: PointerEvent): void {
+    private finishPointerInteraction(event: PointerEvent, applySeek: boolean) {
+        if (event.pointerId !== this.draggingPointerId) {
+            return;
+        }
+
+        const element = event.currentTarget as HTMLElement | null;
+        const ratio = applySeek && element ? this.ratioFromEvent(event, element) : this.ratio();
+
+        if (element && element.hasPointerCapture(event.pointerId)) {
+            element.releasePointerCapture(event.pointerId);
+        }
+
+        this.draggingPointerId = null;
+        this.draggingRatio.set(null);
+
+        if (applySeek) {
+            this.seekRatio(ratio);
+        }
+    }
+
+    protected onPointerDown(event: PointerEvent) {
         if (this.loading() || this.player.loadingTrackId() !== null || (event.pointerType === 'mouse' && event.button !== 0)) {
             return;
         }
@@ -127,7 +145,7 @@ export class PlayerWaveformComponent implements OnDestroy {
         event.preventDefault();
     }
 
-    protected onPointerMove(event: PointerEvent): void {
+    protected onPointerMove(event: PointerEvent) {
         if (event.pointerId !== this.draggingPointerId) {
             return;
         }
@@ -141,39 +159,15 @@ export class PlayerWaveformComponent implements OnDestroy {
         this.draggingRatio.set(this.ratioFromEvent(event, element));
     }
 
-    protected onPointerUp(event: PointerEvent): void {
-        if (event.pointerId !== this.draggingPointerId) {
-            return;
-        }
-
-        const element = event.currentTarget as HTMLElement | null;
-        const ratio = element ? this.ratioFromEvent(event, element) : this.ratio();
-
-        if (element && element.hasPointerCapture(event.pointerId)) {
-            element.releasePointerCapture(event.pointerId);
-        }
-
-        this.draggingPointerId = null;
-        this.draggingRatio.set(null);
-        this.seekRatio(ratio);
+    protected onPointerUp(event: PointerEvent) {
+        this.finishPointerInteraction(event, true);
     }
 
-    protected onPointerCancel(event: PointerEvent): void {
-        if (event.pointerId !== this.draggingPointerId) {
-            return;
-        }
-
-        const element = event.currentTarget as HTMLElement | null;
-
-        if (element && element.hasPointerCapture(event.pointerId)) {
-            element.releasePointerCapture(event.pointerId);
-        }
-
-        this.draggingPointerId = null;
-        this.draggingRatio.set(null);
+    protected onPointerCancel(event: PointerEvent) {
+        this.finishPointerInteraction(event, false);
     }
 
-    protected onKeyDown(event: KeyboardEvent): void {
+    protected onKeyDown(event: KeyboardEvent) {
         if (this.loading() || this.player.loadingTrackId() !== null || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) {
             return;
         }
@@ -189,7 +183,7 @@ export class PlayerWaveformComponent implements OnDestroy {
         event.preventDefault();
     }
 
-    public ngOnDestroy(): void {
+    public ngOnDestroy() {
         this.waveformSub?.unsubscribe();
     }
 }

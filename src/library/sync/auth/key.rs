@@ -2,10 +2,13 @@ use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
 
 use tokio::process::Command;
 
-use crate::library::sync::{
-    auth::{ensure_ssh_dir, fingerprint_public_line, ssh_dir},
-    error::LibrarySyncError,
-    model::SshKeyInfoDto,
+use crate::{
+    infra::hostname_or,
+    library::sync::{
+        auth::{ensure_ssh_dir, fingerprint_public_line, ssh_dir},
+        error::LibrarySyncError,
+        model::SshKeyInfoDto,
+    },
 };
 
 pub(super) fn app_key_path() -> PathBuf {
@@ -40,9 +43,7 @@ pub async fn generate_app_key(regenerate: bool) -> Result<SshKeyInfoDto, Library
     let _ = fs::remove_file(&key_path);
     let _ = fs::remove_file(public_key_path());
 
-    let hostname = std::env::var("HOSTNAME")
-        .or_else(|_| std::env::var("COMPUTERNAME"))
-        .unwrap_or_else(|_| "vortexdl".to_string());
+    let hostname = hostname_or("vortexdl");
     let output = Command::new("ssh-keygen")
         .args([
             "-q",

@@ -25,10 +25,8 @@ NEW_VERSION=${NEW_VERSION:-$SUGGESTED_VERSION}
 
 echo -e "${BLUE}Updating to version:${NC} $NEW_VERSION"
 
-sed -i "s/^version = \"$CURRENT_VERSION\"/version = \"$NEW_VERSION\"/" Cargo.toml
-sed -i "0,/\"version\": \"$CURRENT_VERSION\"/s/\"version\": \"$CURRENT_VERSION\"/\"version\": \"$NEW_VERSION\"/" frontend/package.json
-
-cargo check --quiet 2>/dev/null || true
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+"$SCRIPT_DIR/bump-version.sh" "$NEW_VERSION"
 
 git add Cargo.toml Cargo.lock frontend/package.json
 

@@ -8,28 +8,20 @@ use crate::{
     domain::AudioFormat,
     infra::{
         db::{CachedTrack, TrackCacheReader, TrackCacheRepo},
-        system_time_to_secs,
+        size_and_mtime, system_time_to_secs,
     },
     library::{ARCHIVE_DIR, metadata, types::LibraryTrack},
 };
 
 const PARSED_UPDATE_BATCH_SIZE: usize = 256;
 
-fn get_file_timestamps(metadata: &fs::Metadata) -> (u64, u64) {
-    let mtime = metadata
-        .modified()
-        .ok()
-        .map(system_time_to_secs)
-        .unwrap_or(0);
-    let mut created_at = metadata
+fn file_created_at(metadata: &fs::Metadata, mtime: u64) -> u64 {
+    let created_at = metadata
         .created()
         .ok()
         .map(system_time_to_secs)
         .unwrap_or(0);
-    if created_at == 0 {
-        created_at = mtime;
-    }
-    (mtime, created_at)
+    if created_at == 0 { mtime } else { created_at }
 }
 
 fn insert_track(tracks: &mut HashMap<i64, LibraryTrack>, id: i64, data: LibraryTrack) {
@@ -126,8 +118,9 @@ fn scan_directory_blocking(root: PathBuf) -> HashMap<i64, LibraryTrack> {
                 continue;
             };
 
-            let size = metadata.len();
-            let (mtime, created_at) = get_file_timestamps(&metadata);
+            let (size, mtime) = size_and_mtime(&metadata);
+            let mtime = mtime.unwrap_or(0);
+            let created_at = file_created_at(&metadata, mtime);
             let path_str = path.to_string_lossy().into_owned();
 
             let is_archived = path

@@ -6,11 +6,15 @@ use std::{
 
 use redb::{Database, ReadableDatabase, ReadableTable};
 
-pub mod cache;
-pub mod settings;
-pub mod stats;
+mod cache;
+mod json;
+mod settings;
+mod stats;
 
 pub use cache::{CachedTrack, TrackCacheReader, TrackCacheRepo};
+pub use json::{
+    apply_json_changes, load_json_by_key, load_json_map, load_json_values, save_json_by_key,
+};
 pub use settings::SettingsRepo;
 pub use stats::{DeletedTrackRecord, PersistentStats, StatsRepo};
 

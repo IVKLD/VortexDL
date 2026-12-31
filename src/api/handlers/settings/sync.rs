@@ -5,7 +5,7 @@ use utoipa::ToSchema;
 use crate::{
     app::AppState,
     backup::{BackupAction, BackupError, BackupService, BackupTarget},
-    downloader::ServerEvent,
+    downloader::{OperationKind, ServerEvent},
 };
 
 #[derive(Deserialize, ToSchema)]
@@ -50,47 +50,42 @@ pub async fn sync_handler(
     State(state): State<AppState>,
     Json(payload): Json<SyncRequest>,
 ) -> Result<StatusCode, BackupError> {
-    let (id, label, phase) = match payload.action {
+    let (kind, id, label, phase) = match payload.action {
         BackupAction::Export => (
+            OperationKind::BackupExport,
             "backup-export",
             "Exporting configuration",
             "Uploading configuration snapshot...",
         ),
         BackupAction::Import => (
+            OperationKind::BackupImport,
             "backup-import",
             "Importing configuration",
             "Downloading configuration snapshot...",
         ),
     };
 
-    state.events.publish(ServerEvent::operation(
-        id, label, phase, 0, None, false, None,
-    ));
+    state
+        .events
+        .publish(ServerEvent::operation_started(kind, id, label, phase));
 
     match BackupService::execute_target(&state.settings, &payload.provider, payload.action).await {
         Ok(()) => {
-            state.events.publish(ServerEvent::operation(
+            state.events.publish(ServerEvent::operation_finished(
+                kind,
                 id,
                 label,
                 "Completed",
                 1,
                 Some(1),
-                true,
-                None,
             ));
             Ok(StatusCode::OK)
         }
         Err(e) => {
             let msg = e.to_string();
-            state.events.publish(ServerEvent::operation(
-                id,
-                label,
-                msg.clone(),
-                0,
-                None,
-                true,
-                Some(msg),
-            ));
+            state
+                .events
+                .publish(ServerEvent::operation_failed(kind, id, label, msg));
             Err(e)
         }
     }

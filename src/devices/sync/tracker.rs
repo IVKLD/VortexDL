@@ -3,13 +3,10 @@ use std::time::Duration;
 use tokio::task::JoinHandle;
 
 use crate::{
-    devices::{adb, error::DeviceError, registry},
+    devices::{adb, apply_target, enabled_targets, error::DeviceError, registry},
     downloader::{MessageLevel, ServerEvent},
     infra::EventBus,
-    library::{
-        LibraryService,
-        sync::{LibrarySyncService, SyncApplyRequest},
-    },
+    library::{LibraryService, sync::LibrarySyncService},
     settings::SettingsManager,
 };
 
@@ -125,16 +122,14 @@ pub async fn sync_connected(library: LibraryService, settings: SettingsManager, 
     };
 
     let connected = registry::get_connected_devices();
-    for id in connected.iter() {
-        if let Some(cfg) = adb_settings.find_enabled_device(id) {
-            spawn_sync(
-                id.to_string(),
-                cfg.remote_music_dir.clone(),
-                library.clone(),
-                settings.clone(),
-                events.clone(),
-            );
-        }
+    for (device_id, remote_music_dir) in enabled_targets(&adb_settings, connected) {
+        spawn_sync(
+            device_id,
+            remote_music_dir,
+            library.clone(),
+            settings.clone(),
+            events.clone(),
+        );
     }
 }
 
@@ -147,11 +142,8 @@ fn spawn_sync(
 ) {
     tokio::spawn(async move {
         let service = LibrarySyncService::new(library, settings, events.clone());
-        match service
-            .apply_adb(&device_id, &remote_music_dir, &SyncApplyRequest::default())
-            .await
-        {
-            Ok(outcome) if outcome.status == "conflicts" => {
+        match apply_target(&service, &device_id, &remote_music_dir).await {
+            Ok(outcome) if outcome.is_conflicts() => {
                 let message = format!(
                     "Library sync with {device_id} has {} conflict(s); resolve them in settings",
                     outcome.conflicts.len()

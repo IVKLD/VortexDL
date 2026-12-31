@@ -1,0 +1,40 @@
+@mixin search-card-shell {
+  :host {
+    display: block;
+    width: 100%;
+  }
+
+  app-music-card {
+    width: 100%;
+
+    &:hover {
+      [actions] button:not([matMenuTriggerFor]) {
+        opacity: 1;
+      }
+    }
+
+    [meta] {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-right: 12px;
+      flex-shrink: 0;
+    }
+
+    [actions] {
+      display: flex;
+      align-items: center;
+
+      button:not([matMenuTriggerFor]) {
+        flex-shrink: 0;
+        opacity: 0;
+        transition: opacity 0.2s ease, color 0.2s ease;
+        color: var(--mat-sys-on-surface-variant);
+
+        &:hover {
+          color: var(--mat-sys-primary);
+        }
+      }
+    }
+  }
+}

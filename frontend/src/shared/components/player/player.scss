@@ -6,15 +6,20 @@
   background: var(--mat-sys-surface-container-low);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 16px;
-  padding: 20px 16px;
+  padding: 12px;
   transition: padding-bottom 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 
-  app-player-controls {
+  app-player-controls,
+  app-track-actions,
+  app-player-volume {
     max-height: 0;
-    margin: 0;
     opacity: 0;
     overflow: hidden;
     pointer-events: none;
+  }
+
+  app-player-controls {
+    margin: 0;
     transition: max-height 0.25s cubic-bezier(0.4, 0, 0.2, 1),
                 opacity 0.2s ease,
                 margin 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -26,10 +31,6 @@
 
   app-track-actions,
   app-player-volume {
-    max-height: 0;
-    opacity: 0;
-    overflow: hidden;
-    pointer-events: none;
     transition: max-height 0.25s cubic-bezier(0.4, 0, 0.2, 1),
                 opacity 0.2s ease,
                 margin-top 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -37,35 +38,34 @@
 
   &:hover,
   &:focus-within {
-    app-player-controls {
-      max-height: 100px;
-      margin: 8px 0;
+    app-player-controls,
+    app-track-actions,
+    app-player-volume {
       opacity: 1;
       overflow: visible;
       pointer-events: auto;
     }
 
+    app-player-controls {
+      max-height: 100px;
+      margin: 8px 0;
+    }
+
     app-track-actions {
       max-height: 40px;
-      opacity: 1;
-      overflow: visible;
-      pointer-events: auto;
       margin-top: 4px;
     }
 
     app-player-volume {
       max-height: 48px;
-      opacity: 1;
-      overflow: visible;
-      pointer-events: auto;
     }
   }
 
   @media (max-height: 840px) {
-    padding: 14px 16px;
+    padding: 10px;
   }
 
   @media (max-height: 680px) {
-    padding: 10px 16px;
+    padding: 8px;
   }
 }

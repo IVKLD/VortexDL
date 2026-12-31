@@ -3,7 +3,10 @@
         <span class="info-label">Music Track</span>
         <h2>{{ track.title }}</h2>
     </div>
-    <button mat-dialog-close mat-icon-button>
+    <button
+        mat-dialog-close
+        mat-icon-button
+    >
         <mat-icon>close</mat-icon>
     </button>
 </header>
@@ -11,7 +14,14 @@
 <mat-dialog-content>
     <figure>
         @if (track.artworkUrl) {
-            <img [alt]="track.title" [ngSrc]="track.artworkUrl" height="240" width="240"/>
+            <img
+                [alt]="track.title"
+                [ngSrc]="track.artworkUrl"
+                [ngSrcset]="artworkSrcset(track.artworkUrl, 240) ?? '1x'"
+                height="240"
+                priority
+                width="240"
+            />
         } @else {
             <mat-icon>music_note</mat-icon>
         }
@@ -45,22 +55,39 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-    <button (click)="player.play(track)" [matTooltip]="isPlaying() ? 'Pause' : 'Play'" mat-icon-button>
+    <button
+        (click)="player.play(track)"
+        [matTooltip]="isPlaying() ? 'Pause' : 'Play'"
+        mat-icon-button
+    >
         <mat-icon>{{ isPlaying() ? 'pause' : 'play_arrow' }}</mat-icon>
     </button>
 
-    <button (click)="actions.download(track)" mat-icon-button matTooltip="Download">
+    <button
+        (click)="actions.download(track)"
+        mat-icon-button
+        matTooltip="Download"
+    >
         <mat-icon>save</mat-icon>
     </button>
 
     @if (track.sourceUrl || track.permalinkUrl; as link) {
-        <button (click)="actions.openSource(link)" mat-icon-button matTooltip="Original source">
+        <button
+            (click)="actions.openSource(link)"
+            mat-icon-button
+            matTooltip="Original source"
+        >
             <mat-icon>open_in_new</mat-icon>
         </button>
     }
 
     @if (isLocalTrack()) {
-        <button (click)="actions.delete([track.id])" mat-dialog-close mat-icon-button matTooltip="Delete from library">
+        <button
+            (click)="actions.delete([track.id])"
+            mat-dialog-close
+            mat-icon-button
+            matTooltip="Delete from library"
+        >
             <mat-icon>delete</mat-icon>
         </button>
     }

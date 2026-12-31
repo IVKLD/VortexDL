@@ -1,7 +1,7 @@
-import { TrackRestriction } from '@shared/models/track-restriction.type';
-import { TRACK_RESTRICTIONS_STORAGE_KEY } from '@app/services/utils/track-restrictions-storage-key.util';
+import { TrackRestriction } from '@shared/models/track-restriction.enum';
+import { TRACK_RESTRICTIONS_STORAGE_KEY } from '@app/services/constants/track-restrictions-storage-key.constant';
 
-export function saveTrackRestrictions(restrictions: ReadonlyMap<number, TrackRestriction>): void {
+export function saveTrackRestrictions(restrictions: ReadonlyMap<number, TrackRestriction>) {
     try {
         const record: Record<number, TrackRestriction> = {};
 

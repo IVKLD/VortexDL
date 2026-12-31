@@ -67,9 +67,9 @@ mat-dialog-content {
     border-radius: 20px;
     font-size: 0.7rem;
     font-weight: 600;
-    color: var(--vortex-error);
-    background: var(--vortex-error-bg);
-    border: 1px solid var(--vortex-error-border);
+    color: var(--mat-sys-error);
+    background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--mat-sys-error) 20%, transparent);
   }
 }
 
@@ -77,90 +77,6 @@ mat-dialog-content {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-}
-
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 10px;
-  border: 1px solid var(--vortex-device-border);
-  background: rgba(255, 255, 255, 0.015);
-  transition: border-color 0.2s ease, background-color 0.2s ease;
-
-  &.selected {
-    border-color: var(--mat-sys-primary);
-    background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
-  }
-
-  &.missing {
-    border-style: dashed;
-  }
-}
-
-.side-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--vortex-text-primary);
-  min-width: 0;
-
-  mat-icon {
-    flex-shrink: 0;
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
-    color: var(--mat-sys-primary);
-  }
-
-  .device-name {
-    font-weight: 400;
-    color: var(--vortex-text-secondary);
-  }
-}
-
-.meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-
-  > div {
-    display: flex;
-    gap: 8px;
-    min-width: 0;
-    font-size: 0.78rem;
-  }
-
-  dt {
-    flex-shrink: 0;
-    color: var(--vortex-text-secondary);
-  }
-
-  dd {
-    margin: 0;
-    min-width: 0;
-    color: var(--vortex-text-primary);
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-.missing-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.8rem;
-  color: var(--vortex-text-secondary);
-
-  mat-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-    color: var(--vortex-error);
-  }
 }
 
 .resolution-toggle {

@@ -1,0 +1,127 @@
+:host {
+  display: block;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container-low);
+  transition: border-color 150ms ease;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5em;
+  margin-bottom: 4px;
+
+  .label {
+    font-size: .68rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .close {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    margin: -4px -6px -4px 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    --mat-icon-button-state-layer-size: 28px;
+    color: var(--mat-sys-on-surface-variant);
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+
+    &:hover {
+      color: var(--mat-sys-error);
+    }
+  }
+}
+
+.content {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  width: 100%;
+  box-sizing: border-box;
+  padding: .25em;
+  border-radius: 12px;
+  color: var(--mat-sys-on-surface);
+  text-decoration: none;
+  transition: background 150ms ease;
+
+  &:hover {
+    background: var(--mat-sys-surface-container);
+  }
+
+  &.active {
+    background: var(--mat-sys-surface-container);
+  }
+
+  .cover {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--mat-sys-surface-container-highest);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    mat-icon {
+      font-size: 1.5rem;
+      height: 1.5rem;
+      width: 1.5rem;
+      color: var(--mat-sys-on-surface-variant);
+    }
+  }
+
+  .info {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1 1 auto;
+
+    .title {
+      font-size: .85rem;
+      font-weight: 500;
+    }
+
+    .author,
+    .meta {
+      font-size: .72rem;
+      color: var(--mat-sys-on-surface-variant);
+    }
+
+    .truncate {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .arrow {
+    flex: 0 0 auto;
+    font-size: 1.25rem;
+    height: 1.25rem;
+    width: 1.25rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}

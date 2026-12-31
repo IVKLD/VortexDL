@@ -3,6 +3,8 @@ use std::collections::BTreeMap;
 use super::{LibrarySyncService, PeerInfo, PreparedSync};
 use crate::{
     devices::{adb, files},
+    downloader::OperationKind,
+    infra::FileService,
     library::sync::{
         error::LibrarySyncError,
         model::{LibraryManifest, Resolution, SyncApplyRequest, SyncOutcomeDto, SyncPlanDto},
@@ -39,13 +41,9 @@ pub(super) async fn write_device_manifest(
 ) -> Result<(), LibrarySyncError> {
     let dir = format!("{}/.vortex", remote_dir.trim_end_matches('/'));
     files::ensure_dir(device, &dir).await?;
-    let tmp = std::env::temp_dir().join(format!(
-        "vortexdl-manifest-{}-{}.json",
-        std::process::id(),
-        super::now_ms()
-    ));
+    let tmp = FileService::unique_temp_path("vortexdl-manifest", ".json");
     let json = serde_json::to_string_pretty(manifest)?;
-    std::fs::write(&tmp, json)?;
+    tokio::fs::write(&tmp, json).await?;
     let remote = device_manifest_path(remote_dir);
     let result = files::push_atomic(device, &tmp.to_string_lossy(), &remote).await;
     let _ = tokio::fs::remove_file(&tmp).await;
@@ -111,6 +109,7 @@ impl LibrarySyncService {
         let op_id = format!("adb-library-sync:{device}");
         let label = format!("Syncing library with {device}");
         self.finish_apply(
+            OperationKind::AdbLibrarySync,
             &prepared,
             &op_id,
             &label,

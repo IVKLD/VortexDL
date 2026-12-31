@@ -55,9 +55,6 @@ pub enum AudioVerifyError {
     #[error("Audio file too small: {actual} bytes (minimum {min} bytes)")]
     TooSmall { actual: u64, min: u64 },
 
-    #[error("Integrity check failed: expected {expected} bytes, got on disk {actual}")]
-    SizeMismatch { expected: u64, actual: u64 },
-
     #[error("Audio integrity check failed: file is corrupted or truncated")]
     CorruptedOrTruncated,
 }

@@ -1,5 +1,7 @@
-pub mod client_pool;
-pub mod proxy;
+mod client_pool;
+mod fallback;
+mod proxy;
 
-pub use client_pool::{DEFAULT_USER_AGENT, HttpClientPool};
+pub use client_pool::HttpClientPool;
+pub use fallback::race_fallback_clients;
 pub use proxy::{ProxyHealthResult, race_proxies, test_proxies};

@@ -1,5 +1,7 @@
+import { SshHostKeyDialogMode } from '@shared/components/dialogs/ssh-host-key/models/ssh-host-key-dialog-mode.enum';
+
 export interface SshHostKeyDialogData {
-    mode: 'new' | 'mismatch';
+    mode: SshHostKeyDialogMode;
     host: string;
     port: number;
     keyType: string;

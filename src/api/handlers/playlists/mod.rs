@@ -18,6 +18,6 @@ pub async fn resolve_playlist(
     Json(body): Json<PlaylistResolveRequest>,
 ) -> Result<Json<PlaylistDetails>, SearchError> {
     Ok(Json(
-        state.search_service().resolve_playlist(&body.url).await?,
+        state.search_service.resolve_playlist(&body.url).await?,
     ))
 }

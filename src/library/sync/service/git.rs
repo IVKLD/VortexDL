@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::{LibrarySyncService, PeerInfo, PreparedSync};
+use crate::downloader::OperationKind;
 use crate::library::sync::{
     error::LibrarySyncError,
     git,
@@ -108,6 +109,7 @@ impl LibrarySyncService {
     ) -> Result<SyncOutcomeDto, LibrarySyncError> {
         let prepared = self.prepare_git(&request.resolutions).await?;
         self.finish_apply(
+            OperationKind::GitLibrarySync,
             &prepared,
             "library-git-sync",
             "Library sync (git)",

@@ -12,23 +12,23 @@ export class TrackSelection {
         return this._ids().includes(id);
     }
 
-    public select(id: number): void {
+    public select(id: number) {
         this._ids.update((ids) => (ids.includes(id) ? ids : [...ids, id]));
     }
 
-    public deselect(id: number): void {
+    public deselect(id: number) {
         this._ids.update((ids) => ids.filter((i) => i !== id));
     }
 
-    public toggle(id: number): void {
+    public toggle(id: number) {
         this._ids.update((ids) => (ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]));
     }
 
-    public remove(ids: number[]): void {
+    public remove(ids: number[]) {
         this._ids.update((current) => current.filter((id) => !ids.includes(id)));
     }
 
-    public clear(): void {
+    public clear() {
         this._ids.set([]);
     }
 }

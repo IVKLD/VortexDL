@@ -15,7 +15,7 @@ use crate::{
     domain::SourcePlatform,
     library::LibraryService,
     providers::{ProviderError, SoundCloudProvider, YouTubeProvider},
-    search::cache::SearchCache,
+    search::SearchCache,
     stream::{
         ByteRange, WaveformResponse,
         cache::{CachedStream, StreamCache, StreamTarget},
@@ -144,9 +144,10 @@ impl StreamService {
                 let range_str = range.and_then(|value| value.to_str().ok());
                 let res = self
                     .soundcloud
-                    .stream(&source, range_str)
+                    .client
+                    .stream_source(&source, range_str)
                     .await
-                    .map_err(map_soundcloud_stream_error)?;
+                    .map_err(ProviderError::from)?;
                 let status =
                     StatusCode::from_u16(res.status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
                 let mut builder = Response::builder().status(status);
@@ -156,15 +157,6 @@ impl StreamService {
                 Ok(builder.body(Body::from_stream(res.body))?)
             }
         }
-    }
-}
-
-fn map_soundcloud_stream_error(err: soundcloud_rs::Error) -> StreamError {
-    match err {
-        soundcloud_rs::Error::UpstreamStatus(code) => {
-            StreamError::Provider(ProviderError::UpstreamStatus(code))
-        }
-        other => StreamError::Provider(ProviderError::SoundCloud(other)),
     }
 }
 
@@ -209,7 +201,12 @@ impl StreamService {
             &info.mime_type
         };
 
-        let stream = self.youtube.stream(info, start, end).await?;
+        let stream = self
+            .youtube
+            .client
+            .stream_from_info(info, start, end)
+            .await
+            .map_err(ProviderError::from)?;
 
         let mut builder = Response::builder()
             .status(status)

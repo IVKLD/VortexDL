@@ -19,11 +19,13 @@
     <div class="row">
         <mat-form-field class="grow">
             <mat-label><mat-icon>link</mat-icon> Remote URL</mat-label>
-            <input [formField]="form().remoteUrl" matInput placeholder="https://github.com/user/music-library.git" />
+            <input
+                [formField]="form().remoteUrl"
+                matInput
+                placeholder="https://github.com/user/music-library.git"
+            />
             <mat-hint>Git remote repository URL used to synchronize your library</mat-hint>
-            @if (form().remoteUrl().invalid()) {
-                <mat-error>{{ form().remoteUrl().errors()[0]?.message || 'Invalid value' }}</mat-error>
-            }
+            <mat-error [appFieldError]="form().remoteUrl()" />
         </mat-form-field>
     </div>
 
@@ -34,29 +36,22 @@
         <div class="row">
             <mat-form-field>
                 <mat-label><mat-icon>person</mat-icon> Username</mat-label>
-                <input [formField]="form().username" matInput placeholder="forgejo-user" autocomplete="username" />
+                <input
+                    [formField]="form().username"
+                    matInput
+                    placeholder="forgejo-user"
+                    autocomplete="username"
+                />
                 <mat-hint>Forgejo/Gitea login for HTTP Git</mat-hint>
             </mat-form-field>
-            <mat-form-field class="grow">
-                <mat-label><mat-icon>key</mat-icon> Password / Access Token</mat-label>
-                <input
-                    #httpPassword="passwordToggle"
-                    [formField]="form().password"
-                    appPasswordToggle
-                    matInput
-                    autocomplete="current-password"
-                />
-                <button
-                    (click)="httpPassword.toggle()"
-                    mat-icon-button
-                    matSuffix
-                    type="button"
-                    [matTooltip]="httpPassword.hide() ? 'Show password' : 'Hide password'"
-                >
-                    <mat-icon>{{ httpPassword.hide() ? 'visibility_off' : 'visibility' }}</mat-icon>
-                </button>
-                <mat-hint>Password or access token (both are supported)</mat-hint>
-            </mat-form-field>
+            <app-password-field
+                [field]="form().password"
+                hint="Password or access token (both are supported)"
+                icon="key"
+                label="Password / Access Token"
+                autocomplete="current-password"
+                class="grow"
+            />
         </div>
 
         @if (remoteUrl.startsWith('http://')) {
@@ -74,32 +69,51 @@
                 <mat-form-field class="grow">
                     <mat-label><mat-icon>key</mat-icon> SSH Authentication</mat-label>
                     <mat-select [formField]="form().sshAuthMode">
-                        <mat-option value="system">System SSH (ssh-agent / ~/.ssh)</mat-option>
-                        <mat-option value="app">VortexDL key (no passphrase)</mat-option>
+                        <mat-option [value]="SshAuthMode.System">System SSH (ssh-agent / ~/.ssh)</mat-option>
+                        <mat-option [value]="SshAuthMode.App">VortexDL key (no passphrase)</mat-option>
                     </mat-select>
                     <mat-hint>The server fingerprint is confirmed once on first connection and remembered.</mat-hint>
                 </mat-form-field>
             </div>
 
-            @if (form().sshAuthMode().value() === 'app') {
+            @if (form().sshAuthMode().value() === SshAuthMode.App) {
                 <div class="summary-item">
                     <span>VortexDL SSH public key</span>
                     @if (state.keyInfo()?.exists) {
-                        <textarea class="simple-textarea" readonly rows="2" [value]="state.keyInfo()?.publicKey"></textarea>
+                        <textarea
+                            class="simple-textarea"
+                            readonly
+                            rows="2"
+                            [value]="state.keyInfo()?.publicKey"
+                        ></textarea>
                         @if (state.keyInfo()?.fingerprint; as fingerprint) {
                             <small class="fingerprint">{{ fingerprint }}</small>
                         }
                         <div class="actions-row">
-                            <button (click)="state.copyPublicKey()" mat-stroked-button type="button">
+                            <button
+                                (click)="state.copyPublicKey()"
+                                mat-stroked-button
+                                type="button"
+                            >
                                 <mat-icon>content_copy</mat-icon> Copy
                             </button>
-                            <button (click)="state.generateSshKey(true)" [disabled]="state.isGeneratingKey()" mat-button type="button">
+                            <button
+                                (click)="state.generateSshKey(true)"
+                                [disabled]="state.isGeneratingKey()"
+                                mat-button
+                                type="button"
+                            >
                                 <mat-icon [class.rotating]="state.isGeneratingKey()">autorenew</mat-icon> Regenerate
                             </button>
                         </div>
                     } @else {
                         <div class="actions-row">
-                            <button (click)="state.generateSshKey(false)" [disabled]="state.isGeneratingKey()" mat-flat-button type="button">
+                            <button
+                                (click)="state.generateSshKey(false)"
+                                [disabled]="state.isGeneratingKey()"
+                                mat-flat-button
+                                type="button"
+                            >
                                 <mat-icon [class.rotating]="state.isGeneratingKey()">key</mat-icon> Generate SSH Key
                             </button>
                         </div>
@@ -120,19 +134,23 @@
     <div class="row">
         <mat-form-field>
             <mat-label><mat-icon>call_split</mat-icon> Branch</mat-label>
-            <input [formField]="form().branch" matInput placeholder="main" />
+            <input
+                [formField]="form().branch"
+                matInput
+                placeholder="main"
+            />
             <mat-hint>Branch used for synchronization</mat-hint>
-            @if (form().branch().invalid()) {
-                <mat-error>{{ form().branch().errors()[0]?.message || 'Invalid value' }}</mat-error>
-            }
+            <mat-error [appFieldError]="form().branch()" />
         </mat-form-field>
         <mat-form-field>
             <mat-label><mat-icon>devices</mat-icon> Device Name</mat-label>
-            <input [formField]="form().deviceName" matInput placeholder="My Computer" />
+            <input
+                [formField]="form().deviceName"
+                matInput
+                placeholder="My Computer"
+            />
             <mat-hint>Name shown to other devices during sync</mat-hint>
-            @if (form().deviceName().invalid()) {
-                <mat-error>{{ form().deviceName().errors()[0]?.message || 'Invalid value' }}</mat-error>
-            }
+            <mat-error [appFieldError]="form().deviceName()" />
         </mat-form-field>
     </div>
 
@@ -146,16 +164,24 @@
             <mat-icon [class.rotating]="state.isTesting()">{{ state.isTesting() ? 'sync' : 'network_check' }}</mat-icon>
             Test Connection
         </button>
-        <button (click)="state.syncViaGit()" [disabled]="state.isSyncing()" mat-flat-button type="button">
+        <button
+            (click)="state.syncViaGit()"
+            [disabled]="state.isSyncing()"
+            mat-flat-button
+            type="button"
+        >
             <mat-icon [class.rotating]="state.isSyncing()">{{ state.isSyncing() ? 'sync' : 'cloud_sync' }}</mat-icon>
             Sync via Git
         </button>
     </div>
 
     @if (state.testResult(); as result) {
-        @if (result.status !== 'ok') {
-            <div class="warning" [class.error]="result.status === 'error'">
-                <mat-icon>{{ result.status === 'error' ? 'error_outline' : 'shield' }}</mat-icon>
+        @if (result.status !== GitConnectionTestStatus.Ok) {
+            <div
+                class="warning"
+                [class.error]="result.status === GitConnectionTestStatus.Error"
+            >
+                <mat-icon>{{ result.status === GitConnectionTestStatus.Error ? 'error_outline' : 'shield' }}</mat-icon>
                 <span>{{ result.message }}</span>
             </div>
         }

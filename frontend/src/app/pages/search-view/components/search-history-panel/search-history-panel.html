@@ -4,26 +4,37 @@
         <h3>Recent Searches</h3>
         <span class="count">{{ history.history().length }}</span>
     </div>
-    <button mat-icon-button matTooltip="Clear all"
-            (mousedown)="$event.preventDefault()" (click)="history.clear()"
-            aria-label="Clear search history">
+    <button
+        mat-icon-button
+        matTooltip="Clear all"
+        (mousedown)="$event.preventDefault()"
+        (click)="history.clear()"
+        aria-label="Clear search history"
+    >
         <mat-icon>delete_sweep</mat-icon>
     </button>
 </header>
 
 <div class="chips">
     @for (item of history.history(); track item) {
-        <div class="chip"
-             (mousedown)="$event.preventDefault(); selectItem.emit(item)"
-             (keydown.enter)="selectItem.emit(item)"
-             (keydown.space)="$event.preventDefault(); selectItem.emit(item)"
-             role="button" tabindex="0">
+        <div
+            class="chip"
+            (mousedown)="$event.preventDefault(); selectItem.emit(item)"
+            (keydown.enter)="selectItem.emit(item)"
+            (keydown.space)="$event.preventDefault(); selectItem.emit(item)"
+            role="button"
+            tabindex="0"
+        >
             <span class="label truncate">{{ item }}</span>
-            <button type="button" class="remove-btn"
-                    (mousedown)="$event.preventDefault(); $event.stopPropagation()"
-                    (keydown)="$event.stopPropagation()"
-                    (click)="$event.stopPropagation(); history.remove(item)"
-                    aria-label="Remove item" matTooltip="Remove">
+            <button
+                type="button"
+                class="remove-btn"
+                (mousedown)="$event.preventDefault(); $event.stopPropagation()"
+                (keydown)="$event.stopPropagation()"
+                (click)="$event.stopPropagation(); history.remove(item)"
+                aria-label="Remove item"
+                matTooltip="Remove"
+            >
                 <mat-icon>close</mat-icon>
             </button>
         </div>

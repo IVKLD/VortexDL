@@ -10,6 +10,7 @@ import { SettingsSwitchCardComponent } from '../../components/settings-switch-ca
 import { AdbDeviceListComponent } from './components/adb-device-list/adb-device-list.component';
 import { AdbState } from './adb.state';
 import { AdbService } from './adb.service';
+import { AdbDeviceActionsService } from './adb-device-actions.service';
 import { SettingsState } from '../../settings.state';
 
 @Component({
@@ -21,7 +22,7 @@ import { SettingsState } from '../../settings.state';
         SettingsSwitchCardComponent,
         AdbDeviceListComponent,
     ],
-    providers: [AdbState, AdbService],
+    providers: [AdbState, AdbService, AdbDeviceActionsService],
     templateUrl: './adb-section.component.html',
     styleUrl: './adb-section.component.scss',
 })

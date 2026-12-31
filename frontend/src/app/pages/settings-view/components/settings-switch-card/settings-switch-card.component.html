@@ -2,4 +2,9 @@
     <strong>{{ title() }}</strong>
     <p>{{ description() }}</p>
 </div>
-<mat-slide-toggle [formField]="control()" (click)="$event.stopPropagation()" (change)="onToggleChange()" tabindex="-1" />
+<mat-slide-toggle
+    [formField]="control()"
+    (click)="$event.stopPropagation()"
+    (change)="onToggleChange()"
+    tabindex="-1"
+/>

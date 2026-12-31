@@ -1,5 +1,5 @@
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { SEARCH_SKELETON_ROW_HEIGHT } from '@app/pages/search-view/utils/search-skeleton-row-height.util';
+import { SEARCH_ROW_HEIGHT } from '@app/pages/search-view/constants/search-row-height.constant';
 
 @Component({
     selector: 'app-search-skeleton',
@@ -16,7 +16,7 @@ export class SearchSkeletonComponent implements OnInit {
 
     protected readonly skeletons = signal<number[]>([]);
 
-    private _scheduleUpdate(): void {
+    private _scheduleUpdate() {
         if (this._frameId !== null) {
             return;
         }
@@ -27,20 +27,20 @@ export class SearchSkeletonComponent implements OnInit {
         });
     }
 
-    private _updateCount(): void {
+    private _updateCount() {
         const height = window.innerHeight;
-        const count = Math.max(5, Math.ceil(height / SEARCH_SKELETON_ROW_HEIGHT) + 1);
+        const count = Math.max(5, Math.ceil(height / SEARCH_ROW_HEIGHT) + 1);
 
         if (this.skeletons().length !== count) {
             this.skeletons.set(Array.from({ length: count }, (_, i) => i));
         }
     }
 
-    protected onResize(): void {
+    protected onResize() {
         this._scheduleUpdate();
     }
 
-    public ngOnInit(): void {
+    public ngOnInit() {
         this._destroyRef.onDestroy(() => {
             if (this._frameId !== null) {
                 cancelAnimationFrame(this._frameId);

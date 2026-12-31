@@ -7,7 +7,10 @@
         }
     </h2>
     @if (recentDeleted().length > 0) {
-        <button mat-button (click)="clearHistory.emit()">
+        <button
+            mat-button
+            (click)="clearHistory.emit()"
+        >
             <mat-icon>delete_outline</mat-icon>
             Clear History
         </button>
@@ -19,8 +22,14 @@
         @for (track of recentDeleted(); track (track.id + '-' + track.deletedAt)) {
             <mat-list-item>
                 <mat-icon matListItemIcon>music_off</mat-icon>
-                <div matListItemTitle class="truncate">{{ track.title || 'Unknown Title' }}</div>
-                <div matListItemLine class="truncate">{{ track.artist || 'Unknown Artist' }}</div>
+                <div
+                    matListItemTitle
+                    class="truncate"
+                >{{ track.title || 'Unknown Title' }}</div>
+                <div
+                    matListItemLine
+                    class="truncate"
+                >{{ track.artist || 'Unknown Artist' }}</div>
                 <div matListItemMeta>
                     @if (track.format) {
                         <app-format-badge [format]="track.format" />
@@ -36,6 +45,7 @@
         icon="delete_outline"
         heading="No deleted tracks"
         description="Tracks removed from your library will appear here."
-        [accent]="false" />
+        [accent]="false"
+    />
 }
 

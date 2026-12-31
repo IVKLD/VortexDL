@@ -21,7 +21,7 @@ mat-form-field {
   }
 
   .mat-mdc-form-field-required-marker {
-    color: var(--vortex-error) !important;
+    color: var(--mat-sys-error) !important;
     font-weight: 800;
   }
 
@@ -99,16 +99,16 @@ mat-form-field {
     padding-right: 0 !important;
 
     &.mdc-text-field--invalid {
-      --mdc-outlined-text-field-outline-color: var(--vortex-error);
-      --mdc-outlined-text-field-hover-outline-color: var(--vortex-error);
-      --mdc-outlined-text-field-focus-outline-color: var(--vortex-error);
-      --mdc-outlined-text-field-label-text-color: var(--vortex-error);
-      --mdc-outlined-text-field-hover-label-text-color: var(--vortex-error);
-      --mdc-outlined-text-field-focus-label-text-color: var(--vortex-error);
+      --mdc-outlined-text-field-outline-color: var(--mat-sys-error);
+      --mdc-outlined-text-field-hover-outline-color: var(--mat-sys-error);
+      --mdc-outlined-text-field-focus-outline-color: var(--mat-sys-error);
+      --mdc-outlined-text-field-label-text-color: var(--mat-sys-error);
+      --mdc-outlined-text-field-hover-label-text-color: var(--mat-sys-error);
+      --mdc-outlined-text-field-focus-label-text-color: var(--mat-sys-error);
 
       .mat-mdc-form-field-icon-prefix,
       .mat-mdc-form-field-icon-suffix {
-        color: var(--vortex-error) !important;
+        color: var(--mat-sys-error) !important;
       }
     }
 

@@ -1,5 +1,7 @@
+import { GitConnectionTestStatus } from '@app/services/models/git-connection-test-status.enum';
+
 export interface GitConnectionTestResult {
-    status: 'ok' | 'hostKeyRequired' | 'hostKeyMismatch' | 'error';
+    status: GitConnectionTestStatus;
     message: string;
     host?: string;
     port?: number;

@@ -110,29 +110,6 @@ mat-dialog-content {
   align-items: center;
 }
 
-.status-icon {
-  font-size: 18px;
-  width: 18px;
-  height: 18px;
-
-  &.loading-icon {
-    color: var(--mat-sys-primary);
-  }
-
-  &.success-icon {
-    color: var(--vortex-success);
-  }
-
-  &.failed-icon {
-    color: var(--vortex-error);
-    cursor: help;
-  }
-
-  &.idle-icon {
-    opacity: 0.5;
-  }
-}
-
 .column-header-row {
   display: flex;
   justify-content: space-between;
@@ -225,10 +202,10 @@ mat-dialog-content {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--vortex-error);
+  color: var(--mat-sys-error);
   font-size: 12px;
-  background: var(--vortex-error-bg);
-  border: 1px solid var(--vortex-error-border);
+  background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-error) 20%, transparent);
   padding: 8px 12px;
   border-radius: 8px;
   margin-top: 6px;

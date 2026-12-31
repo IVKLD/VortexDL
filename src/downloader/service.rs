@@ -11,13 +11,14 @@ use futures::stream::{self, StreamExt};
 use url::Url;
 
 use crate::{
-    api::types::{ApiStatus, DownloadStartResponse},
+    api::types::DownloadStartResponse,
+    devices::DeviceService,
     domain::DiscoveredTrack,
     downloader::{
         DownloadError,
         queue::DownloadQueue,
         track::{DownloadedTrackInfo, TrackDownloader},
-        types::{DownloadTask, ServerEvent},
+        types::DownloadTask,
     },
     infra::system_time_to_secs,
     library::{LibraryService, RegisterDownloadedTrackArgs},
@@ -31,6 +32,7 @@ pub struct DownloadService {
     worker: TrackDownloader,
     queue: Arc<DownloadQueue>,
     settings: SettingsManager,
+    device_service: DeviceService,
 }
 
 impl DownloadService {
@@ -39,28 +41,22 @@ impl DownloadService {
         worker: TrackDownloader,
         queue: Arc<DownloadQueue>,
         settings: SettingsManager,
+        device_service: DeviceService,
     ) -> Self {
         Self {
             library,
             worker,
             queue,
             settings,
+            device_service,
         }
     }
 
     pub async fn enqueue(&self, url: Url) -> Result<DownloadStartResponse, DownloadError> {
-        self.reserve_and_spawn(&url, |service, target_url| async move {
-            if let Err(e) = service.download_url(&target_url).await {
-                service.queue.publish(ServerEvent::Error {
-                    message: format!("Download failed: {e}"),
-                });
-            }
+        self.spawn_download_job(&url, |service, target_url| async move {
+            service.download_url(&target_url).await
         })?;
-
-        Ok(DownloadStartResponse {
-            status: ApiStatus::Queued,
-            message: format!("Started for: {url}"),
-        })
+        Ok(Self::queued_response(&url, "Started for: "))
     }
     pub async fn download_url(&self, url: &Url) -> Result<(), DownloadError> {
         self.download_url_contents(url).await?;
@@ -209,7 +205,12 @@ impl DownloadService {
     }
 
     async fn finalize_sync(&self) -> Result<(), DownloadError> {
-        self.device_service().sync_connected().await;
+        crate::devices::sync_connected(
+            self.library.clone(),
+            self.settings.clone(),
+            self.queue.events().clone(),
+        )
+        .await;
         self.worker.soundcloud.sync_client_id().await?;
         Ok(())
     }

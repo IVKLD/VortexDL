@@ -23,7 +23,7 @@ export class SettingsSwitchCardComponent {
   public readonly description = input.required<string>();
   public readonly control = input.required<FieldTree<boolean>>();
 
-  protected toggle(): void {
+  protected toggle() {
     const control = this.control()();
     control.controlValue.set(!control.controlValue());
     control.markAsDirty();
@@ -31,7 +31,7 @@ export class SettingsSwitchCardComponent {
     this._settingsState.saveSettings();
   }
 
-  protected onToggleChange(): void {
+  protected onToggleChange() {
     this._settingsState.saveSettings();
   }
 }

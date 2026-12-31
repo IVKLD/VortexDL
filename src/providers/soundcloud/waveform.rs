@@ -14,26 +14,16 @@ impl SoundCloudProvider {
             Ok(samples) => Ok(samples),
             Err(direct_err) => {
                 let settings = self.settings.read().await.clone();
-                if !settings.network.use_proxy || settings.network.fallback_proxies.is_empty() {
-                    return Err(direct_err);
-                }
-
-                let settings_clone = settings.clone();
-
-                net::race_proxies(
-                    &settings.network.fallback_proxies,
-                    settings.network.max_concurrent_proxies,
-                    move |proxy| {
-                        let settings = settings_clone.clone();
-
-                        async move {
-                            let client = ClientBuilder::new(&settings)
-                                .with_proxy(Some(&proxy))
-                                .build()
-                                .await?;
-                            fetch_waveform(&client, id).await
-                        }
+                net::race_fallback_clients(
+                    &settings,
+                    direct_err,
+                    |settings, proxy| async move {
+                        ClientBuilder::new(&settings)
+                            .with_proxy(Some(&proxy))
+                            .build()
+                            .await
                     },
+                    move |client, _proxy| async move { fetch_waveform(&client, id).await },
                 )
                 .await
             }

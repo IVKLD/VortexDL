@@ -32,7 +32,12 @@
         </button>
 
         <menu role="presentation">
-            <button [matMenuTriggerFor]="cardMenu" (click)="$event.stopPropagation()" mat-icon-button aria-label="Playlist actions">
+            <button
+                [matMenuTriggerFor]="cardMenu"
+                (click)="$event.stopPropagation()"
+                mat-icon-button
+                aria-label="Playlist actions"
+            >
                 <mat-icon>more_vert</mat-icon>
             </button>
         </menu>
@@ -40,7 +45,10 @@
 </app-music-card>
 
 <mat-menu #cardMenu="matMenu">
-    <button mat-menu-item (click)="openPlaylist.emit(playlist())">
+    <button
+        mat-menu-item
+        (click)="openPlaylist.emit(playlist())"
+    >
         <mat-icon>queue_music</mat-icon>
         <span>Open playlist</span>
     </button>

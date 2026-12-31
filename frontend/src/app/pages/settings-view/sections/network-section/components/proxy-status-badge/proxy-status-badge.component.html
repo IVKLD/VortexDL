@@ -1,0 +1,17 @@
+@if (compact()) {
+    <mat-icon
+        [class]="'status-icon ' + variant() + (loading() ? ' rotating' : '')"
+        [matTooltip]="tooltip() ?? ''"
+        [matTooltipDisabled]="tooltip() === null"
+    >{{ icon() }}</mat-icon>
+} @else {
+    <app-status-badge
+        [icon]="icon()"
+        [matTooltip]="tooltip() ?? ''"
+        [matTooltipDisabled]="tooltip() === null"
+        [rotating]="loading()"
+        [variant]="variant()"
+    >
+        {{ label() }}
+    </app-status-badge>
+}

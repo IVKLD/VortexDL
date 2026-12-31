@@ -5,10 +5,9 @@ use super::{
     handlers::{
         devices::sync::{PlayerSyncResponse, PullSyncRequest},
         settings::{
-            diagnostics::{ProxyTestResult, TestSoundCloudRequest},
+            diagnostics::TestSoundCloudRequest,
             sync::{SnapshotResponse, SyncRequest},
         },
-        tracks::stats::LibraryStatsResponse,
     },
     types::{ApiStatus, DownloadRequest, DownloadStartResponse, TrackRecord},
 };
@@ -17,12 +16,15 @@ use crate::{
     devices::{PullSyncResult, StorageInfo, StorageType},
     domain::{AudioFormat, TrackRestriction},
     downloader::{DownloadItem, DownloadStatus, MessageLevel},
-    infra::db::DeletedTrackRecord,
-    library::sync::{
-        ConflictDto, GenerateSshKeyRequest, GitConnectionTestRequest, GitConnectionTestResult,
-        GitStatusDto, LibraryManifest, LibrarySyncStatusDto, ManifestEntry, PeerStatusDto,
-        Resolution, SshKeyInfoDto, SyncApplyRequest, SyncOutcomeDto, SyncPlanDto, TrustHostRequest,
-        model::{ConflictReason, Tombstone},
+    infra::{db::DeletedTrackRecord, net::ProxyHealthResult},
+    library::{
+        LibraryStats,
+        sync::{
+            ConflictDto, ConflictReason, GenerateSshKeyRequest, GitConnectionTestRequest,
+            GitConnectionTestResult, GitStatusDto, LibraryManifest, LibrarySyncStatusDto,
+            ManifestEntry, PeerStatusDto, Resolution, SshKeyInfoDto, SyncApplyRequest,
+            SyncOutcomeDto, SyncPlanDto, Tombstone, TrustHostRequest,
+        },
     },
     search::{
         PlaylistDetails, PlaylistResolveRequest, PlaylistSearchResponse, PlaylistSummary,
@@ -35,6 +37,8 @@ use crate::{
     stream::WaveformResponse,
 };
 
+// utoipa requires explicit handler paths and schema identifiers. Keep this
+// list in sync with `build_router` in `api::mod` and the API DTOs/types.
 #[derive(OpenApi)]
 #[openapi(
     paths(
@@ -62,6 +66,8 @@ use crate::{
         handlers::devices::sync::sync_adb_device,
         handlers::devices::sync::sync_connected_devices,
         handlers::devices::sync::pull_adb_device,
+        handlers::devices::sync::plan_device_library_sync,
+        handlers::devices::sync::apply_device_library_sync,
         handlers::devices::scan::scan_adb_device,
         handlers::library_sync::get_library_sync_status,
         handlers::library_sync::plan_git_library_sync,
@@ -70,8 +76,6 @@ use crate::{
         handlers::library_sync::get_ssh_key,
         handlers::library_sync::generate_ssh_key,
         handlers::library_sync::trust_ssh_host,
-        handlers::library_sync::plan_device_library_sync,
-        handlers::library_sync::apply_device_library_sync,
         handlers::settings::config::get_settings,
         handlers::settings::config::update_settings,
         handlers::settings::sync::sync_handler,
@@ -87,7 +91,7 @@ use crate::{
             DownloadRequest,
             DownloadStartResponse,
             TrackRecord,
-            LibraryStatsResponse,
+            LibraryStats,
             DeletedTrackRecord,
 
             // Settings
@@ -133,7 +137,7 @@ use crate::{
             MessageLevel,
 
             // Diagnostics & Sync
-            ProxyTestResult,
+            ProxyHealthResult,
             SnapshotResponse,
             SyncRequest,
             TestSoundCloudRequest,

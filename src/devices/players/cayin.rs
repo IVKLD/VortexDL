@@ -13,11 +13,6 @@ impl CayinN3UltraScanner {
 }
 
 async fn trigger_cayin_scan_async(device: &str) -> Result<(), DeviceError> {
-    let mut stream = adb::connect_to_adb().await?;
-
-    let transport_cmd = format!("host:transport:{device}");
-    adb::send_adb_cmd(&mut stream, &transport_cmd).await?;
-
     let script = r#"
 input keyevent 224
 sleep 0.2
@@ -62,8 +57,7 @@ sleep 0.3
 input keyevent 3
 "#;
 
-    let shell_req = format!("shell:{}", script.trim());
-    adb::send_adb_cmd(&mut stream, &shell_req).await?;
+    let mut stream = adb::open_shell_stream(device, script.trim()).await?;
 
     let mut response = Vec::new();
     let _ = stream.read_to_end(&mut response).await;

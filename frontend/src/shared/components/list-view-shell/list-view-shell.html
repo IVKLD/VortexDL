@@ -4,7 +4,10 @@
     </div>
 }
 
-<div class="pane results-pane" [class.visible]="showResults()">
+<div
+    class="pane results-pane"
+    [class.visible]="showResults()"
+>
     <ng-content select="[results]"/>
 </div>
 
@@ -14,6 +17,9 @@
     </div>
 }
 
-<div class="pane initial-pane" [class.visible]="showInitial()">
+<div
+    class="pane initial-pane"
+    [class.visible]="showInitial()"
+>
     <ng-content select="[initial]"/>
 </div>

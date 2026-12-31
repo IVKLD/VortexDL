@@ -36,16 +36,18 @@ impl SoundCloudProvider {
             Err(err) if is_terminal_stream_error(&err) => Err(err),
             Err(direct_err) => {
                 let settings = self.settings.read().await.clone();
-                if !settings.network.use_proxy || settings.network.fallback_proxies.is_empty() {
-                    return Err(direct_err);
+                match race_stream(&settings, direct_err, id).await? {
+                    ProxyRaceResult::Resolved {
+                        url,
+                        stream_type,
+                        proxy_url,
+                    } => Ok(StreamSource {
+                        url,
+                        stream_type,
+                        proxy_url: Some(proxy_url),
+                    }),
+                    ProxyRaceResult::Terminal(err) => Err(err),
                 }
-
-                let (url, stream_type, proxy_url) = race_stream(&settings, id).await?;
-                Ok(StreamSource {
-                    url,
-                    stream_type,
-                    proxy_url,
-                })
             }
         }
     }
@@ -150,46 +152,34 @@ enum ProxyRaceResult {
 
 async fn race_stream(
     settings: &UserSettings,
+    direct_err: ProviderError,
     id: i64,
-) -> Result<(String, StreamType, Option<String>), ProviderError> {
-    let settings_clone = settings.clone();
-    let outcome = net::race_proxies(
-        &settings.network.fallback_proxies,
-        settings.network.max_concurrent_proxies,
-        move |proxy| {
-            let settings = settings_clone.clone();
-            async move {
-                let client = ClientBuilder::new(&settings)
-                    .with_proxy(Some(&proxy))
-                    .build()
-                    .await?;
-                match resolve_client_stream(&client, None, id).await {
-                    Ok((url, stream_type)) => Ok(ProxyRaceResult::Resolved {
-                        url,
-                        stream_type,
-                        proxy_url: proxy,
-                    }),
-                    // Deterministic errors are returned as an `Ok` outcome so
-                    // `race_proxies` stops the race immediately instead of
-                    // discarding the error as another failed proxy attempt.
-                    Err(err) if is_terminal_stream_error(&err) => {
-                        Ok(ProxyRaceResult::Terminal(err))
-                    }
-                    Err(err) => Err(err),
-                }
+) -> Result<ProxyRaceResult, ProviderError> {
+    net::race_fallback_clients(
+        settings,
+        direct_err,
+        |settings, proxy| async move {
+            ClientBuilder::new(&settings)
+                .with_proxy(Some(&proxy))
+                .build()
+                .await
+        },
+        move |client, proxy| async move {
+            match resolve_client_stream(&client, None, id).await {
+                Ok((url, stream_type)) => Ok(ProxyRaceResult::Resolved {
+                    url,
+                    stream_type,
+                    proxy_url: proxy,
+                }),
+                // Deterministic errors are returned as an `Ok` outcome so
+                // `race_proxies` stops the race immediately instead of
+                // discarding the error as another failed proxy attempt.
+                Err(err) if is_terminal_stream_error(&err) => Ok(ProxyRaceResult::Terminal(err)),
+                Err(err) => Err(err),
             }
         },
     )
-    .await?;
-
-    match outcome {
-        ProxyRaceResult::Resolved {
-            url,
-            stream_type,
-            proxy_url,
-        } => Ok((url, stream_type, Some(proxy_url))),
-        ProxyRaceResult::Terminal(err) => Err(err),
-    }
+    .await
 }
 
 #[cfg(test)]

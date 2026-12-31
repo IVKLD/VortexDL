@@ -1,7 +1,7 @@
 import { Directive, inject, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, filter, fromEvent, Subject, switchMap, takeUntil, tap, timer } from 'rxjs';
-import { DragAction } from '@shared/directives/drag-select/models/drag-action.type';
+import { DragAction } from '@shared/directives/drag-select/models/drag-action.enum';
 import { DragSelectService } from './drag-select.service';
 import { SelectableItem } from '@shared/directives/drag-select/models/selectable-item.type';
 import { SelectionHandler } from '@shared/directives/drag-select/models/selection-handler.type';
@@ -27,7 +27,7 @@ export class DragSelectDirective<T extends SelectableItem> {
             .pipe(
                 switchMap((event) => {
                     const isSelected = this.selection().has(this.item().id);
-                    const action: DragAction = isSelected ? 'deselect' : 'select';
+                    const action: DragAction = isSelected ? DragAction.Deselect : DragAction.Select;
 
                     if (this.selection().hasSelection()) {
                         this._dragService.startDrag(action);
@@ -55,26 +55,26 @@ export class DragSelectDirective<T extends SelectableItem> {
             .subscribe();
     }
 
-    private applyAction(action: DragAction): void {
-        if (action === 'deselect') {
+    private applyAction(action: DragAction) {
+        if (action === DragAction.Deselect) {
             this.selection().deselect(this.item().id);
         } else {
             this.selection().select(this.item().id);
         }
     }
 
-    protected onMouseDown(event: MouseEvent): void {
+    protected onMouseDown(event: MouseEvent) {
         if (event.button !== 0) return;
         this._press$.next(event);
     }
 
-    protected onMouseEnter(): void {
+    protected onMouseEnter() {
         if (this._dragService.isDragActive()) {
             this.applyAction(this._dragService.dragAction);
         }
     }
 
-    protected onClick(event: MouseEvent): void {
+    protected onClick(event: MouseEvent) {
         if (this._dragService.justFinishedDrag) {
             event.preventDefault();
             event.stopPropagation();

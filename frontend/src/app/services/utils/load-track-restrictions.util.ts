@@ -1,5 +1,5 @@
-import { TrackRestriction } from '@shared/models/track-restriction.type';
-import { TRACK_RESTRICTIONS_STORAGE_KEY } from '@app/services/utils/track-restrictions-storage-key.util';
+import { TrackRestriction } from '@shared/models/track-restriction.enum';
+import { TRACK_RESTRICTIONS_STORAGE_KEY } from '@app/services/constants/track-restrictions-storage-key.constant';
 
 export function loadTrackRestrictions(): Map<number, TrackRestriction> {
     try {
@@ -12,7 +12,7 @@ export function loadTrackRestrictions(): Map<number, TrackRestriction> {
         for (const [id, value] of Object.entries(parsed as Record<string, unknown>)) {
             const trackId = Number(id);
             if (!Number.isFinite(trackId)) continue;
-            if (value !== 'drm' && value !== 'go_plus') continue;
+            if (value !== TrackRestriction.Drm && value !== TrackRestriction.GoPlus) continue;
             restrictions.set(trackId, value);
         }
 

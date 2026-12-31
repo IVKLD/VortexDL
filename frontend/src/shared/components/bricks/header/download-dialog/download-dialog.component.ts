@@ -1,12 +1,9 @@
 import { Component, inject, signal } from '@angular/core';
-import {MusicTracksService} from "@app/pages/music-tracks-view/music-tracks.service";
-import {DownloadHistoryService} from "@app/services/download-history.service";
-import {NotificationService} from "@app/services/notification.service";
+import {TrackActionsService} from "@app/services/track-actions.service";
+import {DOWNLOAD_HISTORY} from "@app/services/download-history.token";
 import {DialogRef} from "@angular/cdk/dialog";
-import {form, FormField, required} from "@angular/forms/signals";
-import { downloadUrl } from '@shared/components/bricks/header/download-dialog/utils/download-url.util';
-import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
-import {finalize} from "rxjs";
+import {form, FormField, pattern, required} from "@angular/forms/signals";
+import { FieldErrorDirective } from '@shared/directives/field-error.directive';
 import {MatError, MatFormField, MatHint, MatInput, MatLabel} from "@angular/material/input";
 import {MatIcon} from "@angular/material/icon";
 import {MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle} from "@angular/material/dialog";
@@ -26,6 +23,7 @@ import {PlatformPipe} from "@shared/pipes/platform.pipe";
         MatFormField,
         MatLabel,
         FormField,
+        FieldErrorDirective,
         MatInput,
         MatList,
         MatListItem,
@@ -41,9 +39,8 @@ import {PlatformPipe} from "@shared/pipes/platform.pipe";
     styleUrl: './download-dialog.component.scss',
 })
 export class DownloadDialogComponent {
-    private readonly _trackService = inject(MusicTracksService);
-    private readonly _historyService = inject(DownloadHistoryService);
-    private readonly _notification = inject(NotificationService);
+    private readonly _actions = inject(TrackActionsService);
+    private readonly _historyService = inject(DOWNLOAD_HISTORY);
     private readonly _dialogRef = inject(DialogRef);
     private readonly _urlValue = signal('');
 
@@ -51,14 +48,14 @@ export class DownloadDialogComponent {
     protected readonly history = this._historyService.history;
     protected readonly urlField = form(this._urlValue, (f) => {
         required(f, {message: 'URL is required'});
-        downloadUrl(f);
+        pattern(f, /^\s*https?:\/\/(?:(?:[^/\s]+\.)*(?:youtube\.com|soundcloud\.com|soundcloud\.cloud)|youtu\.be)\/.+\s*$/i, {message: 'Invalid SoundCloud or YouTube URL'});
     });
 
     protected removeFromHistory(item: string) {
         this._historyService.remove(item);
     }
 
-    protected selectHistory(item: string) {
+    protected applyHistoryItem(item: string) {
         this.urlField().reset(item);
     }
 
@@ -68,14 +65,13 @@ export class DownloadDialogComponent {
         if (!url) return;
 
         this.isDownloading.set(true);
-        this._trackService.download(url).pipe(
-            finalize(() => this.isDownloading.set(false)),
-        ).subscribe({
-            next: () => {
+        this._actions.downloadFromUrl(url, {
+            errorMessage: 'Download failed',
+            onSuccess: () => {
                 this._historyService.add(url);
                 this._dialogRef.close();
             },
-            error: (err) => this._notification.error(parseErrorMessage(err, 'Download failed')),
+            onSettled: () => this.isDownloading.set(false),
         });
     }
 
@@ -85,7 +81,7 @@ export class DownloadDialogComponent {
         if (!url) return;
 
         this._historyService.add(url);
-        this._trackService.downloadDirect(url);
+        this._actions.downloadDirectUrl(url);
         this._dialogRef.close();
     }
 }

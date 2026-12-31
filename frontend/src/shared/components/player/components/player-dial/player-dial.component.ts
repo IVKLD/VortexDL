@@ -5,6 +5,7 @@ import {MatButton} from "@angular/material/button";
 
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { formatDurationSeconds } from '@shared/utils/format-duration-seconds.util';
+import { DIAL_CIRCUMFERENCE } from './constants/dial-circumference.constant';
 
 @Component({
     selector: 'app-player-dial',
@@ -17,10 +18,12 @@ import { formatDurationSeconds } from '@shared/utils/format-duration-seconds.uti
     styleUrl: './player-dial.component.scss',
     host: {
         '[class.loading]': 'isLoading()',
-        '(mousedown)': 'onMouseDown($event)',
-        '(touchstart)': 'onTouchStart($event)',
-        '(mouseenter)': 'onMouseEnter()',
-        '(mouseleave)': 'onMouseLeave()'
+        '(pointerdown)': 'onPointerDown($event)',
+        '(pointermove)': 'onPointerMove($event)',
+        '(pointerup)': 'onPointerUp($event)',
+        '(pointercancel)': 'onPointerCancel($event)',
+        '(pointerenter)': 'onPointerEnter()',
+        '(pointerleave)': 'onPointerLeave()'
     }
 })
 export class PlayerDialComponent implements OnDestroy {
@@ -39,13 +42,13 @@ export class PlayerDialComponent implements OnDestroy {
     private cachedCenterX = 0;
     private cachedCenterY = 0;
 
-    private dragMoveListener?: () => void;
-    private dragUpListener?: () => void;
-    
+    private dragPointerId: number | null = null;
+    private dragTarget: HTMLElement | null = null;
+
     private animationFrameId?: number;
     private lastText = '';
 
-    private runLoop = (): void => {
+    private runLoop = () => {
         this.updateUI();
 
         if (this.player.isPlaying() || this.isDragging || this.isHovered) {
@@ -61,6 +64,7 @@ export class PlayerDialComponent implements OnDestroy {
     protected readonly isLoading = computed(() =>
         this.loading() || this.player.loadingTrackId() !== null
     );
+    protected readonly circumference = DIAL_CIRCUMFERENCE;
 
     constructor() {
         effect(() => {
@@ -72,7 +76,7 @@ export class PlayerDialComponent implements OnDestroy {
         });
     }
 
-    private startLoop(): void {
+    private startLoop() {
         if (this.animationFrameId !== undefined) {
             return;
         }
@@ -80,16 +84,20 @@ export class PlayerDialComponent implements OnDestroy {
         this.animationFrameId = requestAnimationFrame(this.runLoop);
     }
 
-    private stopLoop(): void {
+    private stopLoop() {
         if (this.animationFrameId !== undefined) {
             cancelAnimationFrame(this.animationFrameId);
             this.animationFrameId = undefined;
         }
     }
 
-    private updateUI(): void {
+    private updateUI() {
         if (this.isLoading()) {
-            this.renderer.setStyle(this.progressCircle().nativeElement, 'stroke-dashoffset', '276.46');
+            this.renderer.setStyle(
+                this.progressCircle().nativeElement,
+                'stroke-dashoffset',
+                `${DIAL_CIRCUMFERENCE}`
+            );
 
             if (this.isHovered || this.isDragging) {
                 this.updateTimerText('--:-- / --:--');
@@ -102,7 +110,7 @@ export class PlayerDialComponent implements OnDestroy {
         const progress = this.isDragging ? this.dragProgress : this.player.progress();
 
         const ratio = duration > 0 ? Math.max(0, Math.min(1, progress / duration)) : 0;
-        const offset = 276.46 * (1 - ratio);
+        const offset = DIAL_CIRCUMFERENCE * (1 - ratio);
 
         this.renderer.setStyle(this.progressCircle().nativeElement, 'stroke-dashoffset', `${offset}`);
 
@@ -111,7 +119,7 @@ export class PlayerDialComponent implements OnDestroy {
         }
     }
 
-    private updateTimerText(text: string): void {
+    private updateTimerText(text: string) {
         if (this.lastText !== text) {
             this.lastText = text;
             this.renderer.setProperty(this.timerText().nativeElement, 'innerText', text);
@@ -136,7 +144,7 @@ export class PlayerDialComponent implements OnDestroy {
         return true;
     }
 
-    private updateDragProgress(clientX: number, clientY: number): void {
+    private updateDragProgress(clientX: number, clientY: number) {
         const duration = this.player.seekDuration();
         if (duration <= 0) return;
 
@@ -153,7 +161,7 @@ export class PlayerDialComponent implements OnDestroy {
         this.dragProgress = ratio * duration;
     }
 
-    private endDrag(): void {
+    private endDrag() {
         if (this.isDragging) {
             this.player.seek(this.dragProgress);
         }
@@ -161,21 +169,22 @@ export class PlayerDialComponent implements OnDestroy {
         this.cleanupDrag();
     }
 
-    private cleanupDrag(): void {
+    private cleanupDrag() {
         this.isDragging = false;
 
-        if (this.dragMoveListener) {
-            this.dragMoveListener();
-            this.dragMoveListener = undefined;
+        if (
+            this.dragTarget &&
+            this.dragPointerId !== null &&
+            this.dragTarget.hasPointerCapture(this.dragPointerId)
+        ) {
+            this.dragTarget.releasePointerCapture(this.dragPointerId);
         }
 
-        if (this.dragUpListener) {
-            this.dragUpListener();
-            this.dragUpListener = undefined;
-        }
+        this.dragPointerId = null;
+        this.dragTarget = null;
     }
 
-    protected onTogglePlay(event: Event): void {
+    protected onTogglePlay(event: Event) {
         event.stopPropagation();
 
         if (this.isLoading()) {
@@ -185,45 +194,43 @@ export class PlayerDialComponent implements OnDestroy {
         this.player.togglePlay();
     }
 
-    protected onMouseEnter(): void {
+    protected onPointerEnter() {
         this.isHovered = true;
         this.startLoop();
     }
 
-    protected onMouseLeave(): void {
+    protected onPointerLeave() {
         this.isHovered = false;
     }
 
-    protected onMouseDown(event: MouseEvent): void {
+    protected onPointerDown(event: PointerEvent) {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
         if (!this.startDrag(event.clientX, event.clientY)) return;
 
-        this.dragMoveListener = this.renderer.listen('document', 'mousemove', (moveEvent: MouseEvent) => {
-            this.updateDragProgress(moveEvent.clientX, moveEvent.clientY);
-        });
+        const target = event.currentTarget as HTMLElement | null;
 
-        this.dragUpListener = this.renderer.listen('document', 'mouseup', () => {
-            this.endDrag();
-        });
+        this.dragPointerId = event.pointerId;
+        this.dragTarget = target;
+        target?.setPointerCapture(event.pointerId);
+        event.preventDefault();
     }
 
-    protected onTouchStart(event: TouchEvent): void {
-        const touch = event.touches[0];
-        if (!touch || !this.startDrag(touch.clientX, touch.clientY)) return;
-        
-        this.dragMoveListener = this.renderer.listen('document', 'touchmove', (moveEvent: TouchEvent) => {
-            const moveTouch = moveEvent.touches[0];
-
-            if (moveTouch) {
-                this.updateDragProgress(moveTouch.clientX, moveTouch.clientY);
-            }
-        });
-
-        this.dragUpListener = this.renderer.listen('document', 'touchend', () => {
-            this.endDrag();
-        });
+    protected onPointerMove(event: PointerEvent) {
+        if (event.pointerId !== this.dragPointerId) return;
+        this.updateDragProgress(event.clientX, event.clientY);
     }
 
-    ngOnDestroy(): void {
+    protected onPointerUp(event: PointerEvent) {
+        if (event.pointerId !== this.dragPointerId) return;
+        this.endDrag();
+    }
+
+    protected onPointerCancel(event: PointerEvent) {
+        if (event.pointerId !== this.dragPointerId) return;
+        this.cleanupDrag();
+    }
+
+    ngOnDestroy() {
         this.cleanupDrag();
         this.stopLoop();
     }

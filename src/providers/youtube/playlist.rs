@@ -5,7 +5,7 @@ use crate::{
     domain::DiscoveredTrack,
     infra::net,
     providers::{
-        ProviderError,
+        ProviderError, ResolvedPlaylist,
         youtube::{ClientBuilder, YouTubeProvider},
     },
 };
@@ -21,20 +21,11 @@ pub(super) use parse::{
     extract_playlist_continuation, extract_playlist_title, extract_playlist_videos,
 };
 
-pub struct ResolvedYouTubePlaylist {
-    pub id: String,
-    pub title: String,
-    pub author: String,
-    pub artwork_url: Option<String>,
-    pub permalink_url: String,
-    pub tracks: Vec<DiscoveredTrack>,
-}
-
 impl YouTubeProvider {
     pub async fn resolve_playlist(
         &self,
         url: &Url,
-    ) -> Result<ResolvedYouTubePlaylist, ProviderError> {
+    ) -> Result<ResolvedPlaylist<DiscoveredTrack>, ProviderError> {
         let playlist_id = yt_audio_downloader::extract_playlist_id(url.as_str())
             .filter(|id| !id.is_empty())
             .ok_or_else(|| ProviderError::NotAPlaylist(url.to_string()))?;
@@ -43,28 +34,20 @@ impl YouTubeProvider {
             Ok(playlist) => Ok(playlist),
             Err(direct_err) => {
                 let settings = self.settings.read().await.clone();
-                if !settings.network.use_proxy || settings.network.fallback_proxies.is_empty() {
-                    return Err(direct_err);
-                }
-
-                let settings_clone = settings.clone();
                 let target_url = url.clone();
-
-                net::race_proxies(
-                    &settings.network.fallback_proxies,
-                    settings.network.max_concurrent_proxies,
-                    move |proxy| {
-                        let settings = settings_clone.clone();
+                net::race_fallback_clients(
+                    &settings,
+                    direct_err,
+                    |settings, proxy| async move {
+                        ClientBuilder::new(&settings)
+                            .with_proxy(Some(&proxy))
+                            .build()
+                            .await
+                    },
+                    move |client, _proxy| {
                         let url = target_url.clone();
                         let playlist_id = playlist_id.clone();
-
-                        async move {
-                            let client = ClientBuilder::new(&settings)
-                                .with_proxy(Some(&proxy))
-                                .build()
-                                .await?;
-                            resolve_playlist_with_client(&client, &url, &playlist_id).await
-                        }
+                        async move { resolve_playlist_with_client(&client, &url, &playlist_id).await }
                     },
                 )
                 .await
@@ -77,7 +60,7 @@ async fn resolve_playlist_with_client(
     client: &Client,
     url: &Url,
     playlist_id: &str,
-) -> Result<ResolvedYouTubePlaylist, ProviderError> {
+) -> Result<ResolvedPlaylist<DiscoveredTrack>, ProviderError> {
     let mut page_title = None;
     let mut page_author = None;
 
@@ -111,7 +94,7 @@ fn build_resolved(
     title: Option<String>,
     author: Option<String>,
     videos: Vec<VideoMetadata>,
-) -> ResolvedYouTubePlaylist {
+) -> ResolvedPlaylist<DiscoveredTrack> {
     let tracks: Vec<DiscoveredTrack> = videos.iter().map(DiscoveredTrack::from).collect();
     let author = author
         .or_else(|| videos.first().map(|video| video.author.clone()))
@@ -122,12 +105,13 @@ fn build_resolved(
         .and_then(|track| track.artwork_url.as_ref())
         .map(|url| url.to_string());
 
-    ResolvedYouTubePlaylist {
+    ResolvedPlaylist {
         id: playlist_id.to_string(),
         title: title.unwrap_or_else(|| "YouTube Playlist".to_string()),
         author,
         artwork_url,
         permalink_url: url.to_string(),
+        duration_ms: None,
         tracks,
     }
 }

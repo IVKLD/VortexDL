@@ -1,6 +1,9 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, path::Path};
 
-use crate::devices::{DeviceError, adb};
+use crate::{
+    devices::{DeviceError, adb},
+    infra::FileService,
+};
 
 pub async fn ensure_dir(device: &str, dir: &str) -> Result<(), DeviceError> {
     adb::exec_shell(device, &format!("mkdir -p {}", adb::shell_escape(dir))).await?;
@@ -44,37 +47,37 @@ pub async fn pull(device: &str, remote: &str, local: &str) -> Result<(), DeviceE
 /// Pulls to a temporary `.part` file and renames atomically on success so an interrupted
 /// transfer never leaves a truncated audio file in the local library.
 pub async fn pull_atomic(device: &str, remote: &str, local: &str) -> Result<(), DeviceError> {
-    let tmp = format!("{local}.part");
-    if let Err(e) = pull(device, remote, &tmp).await {
-        let _ = tokio::fs::remove_file(&tmp).await;
+    let tmp = FileService::part_path(Path::new(local));
+    let tmp_str = tmp.to_string_lossy();
+    if let Err(e) = pull(device, remote, tmp_str.as_ref()).await {
+        let _ = FileService::remove_file_if_exists(&tmp).await;
         return Err(e);
     }
-    if let Err(e) = tokio::fs::rename(&tmp, local).await {
-        let _ = tokio::fs::remove_file(&tmp).await;
-        return Err(DeviceError::AdbIo {
+    FileService::replace_file(&tmp, Path::new(local))
+        .await
+        .map_err(|e| DeviceError::AdbIo {
             operation: "rename pulled file",
             source: e,
-        });
-    }
-    Ok(())
+        })
 }
 
 /// Pushes to a temporary `.part` name and renames on success, so an interrupted transfer
 /// never leaves a truncated file under the final name (which sync would treat as present).
 pub async fn push_atomic(device: &str, local: &str, remote: &str) -> Result<(), DeviceError> {
-    let tmp = format!("{remote}.part");
-    if let Err(e) = push(device, local, &tmp).await {
-        let _ = delete_file(device, &tmp).await;
+    let tmp = FileService::part_path(Path::new(remote));
+    let tmp_str = tmp.to_string_lossy();
+    if let Err(e) = push(device, local, tmp_str.as_ref()).await {
+        let _ = delete_file(device, tmp_str.as_ref()).await;
         return Err(e);
     }
     let cmd = format!(
         "mv -f {} {} && echo OK",
-        adb::shell_escape(&tmp),
+        adb::shell_escape(tmp_str.as_ref()),
         adb::shell_escape(remote)
     );
     let out = adb::exec_shell(device, &cmd).await?;
     if !out.trim_end().ends_with("OK") {
-        let _ = delete_file(device, &tmp).await;
+        let _ = delete_file(device, tmp_str.as_ref()).await;
         return Err(DeviceError::FinalizeFailed {
             remote: remote.to_string(),
             output: out.trim().to_string(),

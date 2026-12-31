@@ -4,7 +4,7 @@ use utoipa::ToSchema;
 
 use crate::{
     domain::SourcePlatform,
-    providers::ProviderError,
+    providers::{ProviderError, ResolvedPlaylist},
     search::{SearchError, SearchService, SearchTrackItem, types::normalize_query_params},
 };
 
@@ -100,20 +100,21 @@ impl SearchService {
         }
 
         let duration_ms = resolved.duration_ms.or_else(|| total_duration_ms(&tracks));
+        let permalink_url = if resolved.permalink_url.is_empty() {
+            url.to_string()
+        } else {
+            resolved.permalink_url
+        };
 
-        Ok(finish_resolved(
-            resolved.id,
-            resolved.title,
-            resolved.author,
-            resolved.artwork_url,
+        Ok(finish_resolved(ResolvedPlaylist {
+            id: resolved.id,
+            title: resolved.title,
+            author: resolved.author,
+            artwork_url: resolved.artwork_url,
+            permalink_url,
             duration_ms,
-            if resolved.permalink_url.is_empty() {
-                url.to_string()
-            } else {
-                resolved.permalink_url
-            },
             tracks,
-        ))
+        }))
     }
 
     async fn resolve_youtube_playlist(&self, url: &Url) -> Result<PlaylistDetails, SearchError> {
@@ -132,37 +133,29 @@ impl SearchService {
 
         let duration_ms = total_duration_ms(&tracks);
 
-        Ok(finish_resolved(
-            resolved.id,
-            resolved.title,
-            resolved.author,
-            resolved.artwork_url,
+        Ok(finish_resolved(ResolvedPlaylist {
+            id: resolved.id,
+            title: resolved.title,
+            author: resolved.author,
+            artwork_url: resolved.artwork_url,
+            permalink_url: resolved.permalink_url,
             duration_ms,
-            resolved.permalink_url,
             tracks,
-        ))
+        }))
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn finish_resolved(
-    id: String,
-    title: String,
-    author: String,
-    artwork_url: Option<String>,
-    duration_ms: Option<i64>,
-    permalink_url: String,
-    tracks: Vec<SearchTrackItem>,
-) -> PlaylistDetails {
+fn finish_resolved(resolved: ResolvedPlaylist<SearchTrackItem>) -> PlaylistDetails {
+    let track_count = resolved.tracks.len();
     PlaylistDetails {
-        id,
-        title,
-        author,
-        artwork_url,
-        track_count: tracks.len(),
-        duration_ms,
-        permalink_url,
-        tracks,
+        id: resolved.id,
+        title: resolved.title,
+        author: resolved.author,
+        artwork_url: resolved.artwork_url,
+        track_count,
+        duration_ms: resolved.duration_ms,
+        permalink_url: resolved.permalink_url,
+        tracks: resolved.tracks,
     }
 }
 

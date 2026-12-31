@@ -8,7 +8,7 @@ export class PlayerWaveformService {
     private readonly cache = new Map<number, number[]>();
     private readonly maxCacheSize = 48;
 
-    private store(trackId: number, samples: number[]): void {
+    private store(trackId: number, samples: number[]) {
         if (!samples.length) return;
 
         if (this.cache.size >= this.maxCacheSize) {

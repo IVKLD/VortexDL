@@ -4,6 +4,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MusicCardTrack } from '@shared/components/music-card/models/music-card-track.type';
+import { artworkSrcset } from '@shared/utils/artwork-srcset.util';
 
 @Component({
     selector: 'app-music-card',
@@ -27,6 +28,7 @@ export class MusicCard {
     public readonly showPlayOverlay = input(true, { transform: booleanAttribute });
     public readonly playDisabled = input(false, { transform: booleanAttribute });
     public readonly playDisabledTooltip = input<string>('');
+    protected readonly artworkSrcset = artworkSrcset;
 
     protected readonly playIcon = computed(() => {
         if (this.playDisabled()) return 'block';
@@ -35,7 +37,7 @@ export class MusicCard {
 
     public readonly playTrack = output<MusicCardTrack>();
 
-    protected onPlayClick(event: MouseEvent): void {
+    protected onPlayClick(event: MouseEvent) {
         event.stopPropagation();
         if (this.playDisabled()) return;
         this.playTrack.emit(this.track());

@@ -2,16 +2,18 @@ import { Component, inject, input } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatDivider } from '@angular/material/divider';
-import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
+import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatOption, MatSelect } from '@angular/material/select';
-import { MatTooltip } from '@angular/material/tooltip';
-import { PasswordToggleDirective } from '@shared/directives/password-toggle.directive';
+import { FieldErrorDirective } from '@shared/directives/field-error.directive';
+import { PasswordFieldComponent } from '@shared/components/password-field/password-field.component';
 import { SettingsSwitchCardComponent } from '../../components/settings-switch-card/settings-switch-card.component';
 import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
 import { LibrarySyncState } from './library-sync.state';
 import { LibrarySyncStatusComponent } from './components/library-sync-status/library-sync-status.component';
+import { SshAuthMode } from '@app/pages/settings-view/models/ssh-auth-mode.enum';
+import { GitConnectionTestStatus } from '@app/services/models/git-connection-test-status.enum';
 
 @Component({
     selector: 'app-library-sync-section',
@@ -28,9 +30,8 @@ import { LibrarySyncStatusComponent } from './components/library-sync-status/lib
         MatLabel,
         MatOption,
         MatSelect,
-        MatSuffix,
-        MatTooltip,
-        PasswordToggleDirective,
+        FieldErrorDirective,
+        PasswordFieldComponent,
         SettingsSwitchCardComponent,
     ],
     providers: [LibrarySyncState],
@@ -41,4 +42,6 @@ export class LibrarySyncSectionComponent {
     protected readonly state = inject(LibrarySyncState);
 
     public readonly form = input.required<FieldTree<SettingsFormModel['librarySync']>>();
+    protected readonly SshAuthMode = SshAuthMode;
+    protected readonly GitConnectionTestStatus = GitConnectionTestStatus;
 }

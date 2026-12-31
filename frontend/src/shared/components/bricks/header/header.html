@@ -5,7 +5,7 @@
             <span class="label-text">v.{{ version }}</span>
         </div>
 
-        @if (headerService.hasFeature(Feature.Stats)) {
+        @if (hasFeature(Feature.Stats)) {
         <span class="separator">//</span>
         <div class="tracks-count">
             <span class="label-text">Tracks</span>
@@ -14,22 +14,30 @@
         }
     </div>
 
-    @if (headerService.hasFeature(Feature.Search) && headerService.searchBind(); as searchBind) {
+    @if (hasFeature(Feature.Search) && searchBind(); as searchBind) {
     <div class="center">
         <mat-form-field subscriptSizing="dynamic">
             <mat-icon matPrefix>search</mat-icon>
-            <input [formField]="searchBind.formField" matInput
-                [placeholder]="headerService.config()?.searchPlaceholder || 'Search...'"
-                (focus)="searchBind.onFocus?.()" (click)="searchBind.onFocus?.()" (blur)="searchBind.onBlur?.()"
-                (keydown)="onSearchKeydown($event)" />
+            <input
+                [formField]="searchBind.formField"
+                matInput
+                [placeholder]="config()?.searchPlaceholder || 'Search...'"
+                (focus)="searchBind.onFocus?.()"
+                (click)="searchBind.onFocus?.()"
+                (blur)="searchBind.onBlur?.()"
+                (keydown)="onSearchKeydown($event)"
+            />
         </mat-form-field>
     </div>
     }
 
     <div class="right">
-        @if (headerService.sortBind(); as bind) {
+        @if (sortBind(); as bind) {
         <div class="context-actions">
-            <button [matMenuTriggerFor]="sortMenu" mat-button>
+            <button
+                [matMenuTriggerFor]="sortMenu"
+                mat-button
+            >
                 <mat-icon>sort</mat-icon>
                 <span>
                     {{ activeSortLabel() }}
@@ -37,8 +45,11 @@
             </button>
 
             <mat-menu #sortMenu="matMenu">
-                @for (option of headerService.config()?.sortOptions || []; track option.value) {
-                <button (click)="bind.onSortChange(option.value)" mat-menu-item>
+                @for (option of config()?.sortOptions || []; track option.value) {
+                <button
+                    (click)="bind.onSortChange(option.value)"
+                    mat-menu-item
+                >
                     <mat-icon>{{ option.icon }}</mat-icon>
                     <span>{{ option.label }}</span>
                 </button>
@@ -49,14 +60,22 @@
 
         <app-button-group>
             <ng-template>
-                <button (click)="syncAll()" [disabled]="isSyncing()" [matTooltip]="isSyncing() ? 'Syncing' : 'Sync'"
-                    mat-flat-button>
+                <button
+                    (click)="sync.syncProfile()"
+                    [disabled]="isSyncing()"
+                    [matTooltip]="isSyncing() ? 'Syncing' : 'Sync'"
+                    mat-flat-button
+                >
                     <mat-icon [class.rotating]="isSyncing()">sync</mat-icon>
                 </button>
             </ng-template>
 
             <ng-template>
-                <button (click)="openDownloadDialog()" mat-flat-button matTooltip="Download">
+                <button
+                    (click)="openDownloadDialog()"
+                    mat-flat-button
+                    matTooltip="Download"
+                >
                     <mat-icon>download</mat-icon>
                 </button>
             </ng-template>

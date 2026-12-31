@@ -1,0 +1,41 @@
+<div class="header">
+    <span class="label">Playlist</span>
+
+    <button
+        type="button"
+        class="close"
+        mat-icon-button
+        aria-label="Close playlist"
+        matTooltip="Close playlist"
+        (click)="dismiss.emit()"
+    >
+        <mat-icon>close</mat-icon>
+    </button>
+</div>
+
+<a
+    class="content"
+    [routerLink]="'/playlist'"
+    [queryParams]="{ url: playlist().url }"
+    routerLinkActive="active"
+>
+    <div class="cover">
+        @if (playlist().summary?.artworkUrl; as artworkUrl) {
+            <img
+                [src]="artworkUrl"
+                alt=""
+            >
+        } @else {
+            <mat-icon>queue_music</mat-icon>
+        }
+    </div>
+
+    <div class="info">
+        <span class="title truncate">{{ playlist().summary?.title || 'Playlist' }}</span>
+        @if (playlist().summary?.author; as author) {
+            <span class="author truncate">{{ author }}</span>
+        }
+    </div>
+
+    <mat-icon class="arrow">chevron_right</mat-icon>
+</a>

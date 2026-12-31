@@ -1,5 +1,5 @@
 import { effect, inject, Injectable, NgZone, signal } from '@angular/core';
-import { DURATION_SETTLE_MS } from '@app/services/utils/duration-settle-ms.util';
+import { DURATION_SETTLE_MS } from '@app/services/constants/duration-settle-ms.constant';
 
 @Injectable({
     providedIn: 'root'
@@ -10,6 +10,7 @@ export class AudioEngineService {
     private pendingSeek: number | null = null;
     private durationTimer?: ReturnType<typeof setTimeout>;
     private pendingDuration: number | null = null;
+    private _volumeBeforeMute: number | null = null;
 
     private readonly _volume = signal<number>(
         +(localStorage.getItem('player_volume') ?? 0.2)
@@ -33,7 +34,7 @@ export class AudioEngineService {
         });
     }
 
-    private applyPendingSeek(duration: number): void {
+    private applyPendingSeek(duration: number) {
         if (this.pendingSeek === null) {
             return;
         }
@@ -44,7 +45,7 @@ export class AudioEngineService {
         this.progress.set(target);
     }
 
-    private clearDurationTimer(): void {
+    private clearDurationTimer() {
         if (this.durationTimer !== undefined) {
             clearTimeout(this.durationTimer);
             this.durationTimer = undefined;
@@ -53,7 +54,7 @@ export class AudioEngineService {
         this.pendingDuration = null;
     }
 
-    private syncDuration(): void {
+    private syncDuration() {
         const raw = this._audio.duration;
         const validDuration = Number.isFinite(raw) && raw > 0 ? raw : 0;
 
@@ -86,7 +87,7 @@ export class AudioEngineService {
         }, DURATION_SETTLE_MS);
     }
 
-    private listenToAudioEvents(): void {
+    private listenToAudioEvents() {
         this.zone.runOutsideAngular(() => {
             this._audio.addEventListener('timeupdate', () => {
                 if (this.pendingSeek !== null) {
@@ -99,17 +100,11 @@ export class AudioEngineService {
             this._audio.addEventListener('loadedmetadata', () => this.syncDuration());
             this._audio.addEventListener('durationchange', () => this.syncDuration());
 
-            this._audio.addEventListener('play', () => {
-                this.isPlaying.set(true);
-            });
+            this._audio.addEventListener('play', () => this.isPlaying.set(true));
 
-            this._audio.addEventListener('pause', () => {
-                this.isPlaying.set(false);
-            });
+            this._audio.addEventListener('pause', () => this.isPlaying.set(false));
 
-            this._audio.addEventListener('ended', () => {
-                this.zone.run(() => this.onEnded?.());
-            });
+            this._audio.addEventListener('ended', () => this.zone.run(() => this.onEnded?.()));
             this._audio.addEventListener('error', () => {
                 const mediaError = this._audio.error;
                 this.zone.run(() => this.onError?.(mediaError));
@@ -121,19 +116,28 @@ export class AudioEngineService {
         return this._audio;
     }
 
-    public setVolume(value: number): void {
+    public setVolume(value: number) {
         this._volume.set(value);
-    }
 
-    public toggleMute(): void {
-        if (this._volume() > 0) {
-            this._volume.set(0);
-        } else {
-            this._volume.set(0.2);
+        if (value > 0) {
+            this._volumeBeforeMute = value;
         }
     }
 
-    public seek(time: number): void {
+    public toggleMute() {
+        const current = this._volume();
+
+        if (current > 0) {
+            this._volumeBeforeMute = current;
+            this._volume.set(0);
+            return;
+        }
+
+        this._volume.set(this._volumeBeforeMute ?? 0.2);
+        this._volumeBeforeMute = null;
+    }
+
+    public seek(time: number) {
         if (!Number.isFinite(time) || time < 0) {
             return;
         }
@@ -153,11 +157,11 @@ export class AudioEngineService {
         this.progress.set(target);
     }
 
-    public pause(): void {
+    public pause() {
         this._audio.pause();
     }
 
-    public stop(): void {
+    public stop() {
         this.pendingSeek = null;
         this.clearDurationTimer();
         this._audio.pause();

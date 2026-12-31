@@ -6,7 +6,6 @@ import { buildTrackStreamUrl } from './player/utils/build-track-stream-url.util'
 import { errorName } from './player/utils/error-name.util';
 import { handleTrackSourcePlayback } from './player/utils/handle-track-source-playback.util';
 import { initPlayerSession } from './player/utils/init-player-session.util';
-import { isTrackPlayingState } from './player/utils/is-track-playing.util';
 import { resolvePlaybackDuration } from './player/utils/resolve-playback-duration.util';
 import { resolvePlaybackFailure } from './player/utils/resolve-playback-failure.util';
 import { resolveSeekDuration } from './player/utils/resolve-seek-duration.util';
@@ -39,6 +38,10 @@ export class PlayerService {
     public readonly queue = this.queueService.queue;
     public readonly shuffle = this.queueService.shuffle;
     public readonly isPlaying = this.audioEngine.isPlaying;
+    public readonly playingTrackId = computed<number | null>(() => {
+        if (!this.isPlaying() || this.loadingTrackId() !== null) return null;
+        return this.currentTrack()?.id ?? null;
+    });
     public readonly progress = this.audioEngine.progress;
     public readonly duration = computed(() =>
         resolvePlaybackDuration(this.currentTrack()?.duration, this.audioEngine.duration())
@@ -54,7 +57,7 @@ export class PlayerService {
         });
     }
 
-    private setupAudioEngineCallbacks(): void {
+    private setupAudioEngineCallbacks() {
         this.audioEngine.onEnded = () => this.next();
 
         this.audioEngine.onError = (err) => {
@@ -66,13 +69,13 @@ export class PlayerService {
         };
     }
 
-    private stopPlayback(): void {
+    private stopPlayback() {
         this.audioEngine.stop();
         this.currentTrack.set(null);
         this.loadingTrackId.set(null);
     }
 
-    private handlePlaybackError(track: PlayableTrack, error: unknown, prefix: string, generation: number): void {
+    private handlePlaybackError(track: PlayableTrack, error: unknown, prefix: string, generation: number) {
         const name = errorName(error);
         const isCurrent = generation === this.playbackGeneration && this.currentTrack()?.id === track.id;
         if (!isCurrent || name === 'AbortError' || this.failedGeneration === generation) return;
@@ -87,7 +90,7 @@ export class PlayerService {
 
         this.audioEngine.stop();
         this.loadingTrackId.set(null);
-        void resolvePlaybackFailure(this.streamProbe, track, error).then((failure) => {
+        resolvePlaybackFailure(this.streamProbe, track, error).then((failure) => {
             if (generation !== this.playbackGeneration || this.currentTrack()?.id !== track.id) return;
 
             if (failure.drm) {
@@ -100,7 +103,7 @@ export class PlayerService {
         });
     }
 
-    private skipDrmTrack(track: PlayableTrack, detail: string, prefix: string): void {
+    private skipDrmTrack(track: PlayableTrack, detail: string, prefix: string) {
         this.restrictions.markDrm(track.id);
         const nextTrack = this.queueService.getNextTrack(track);
 
@@ -113,7 +116,7 @@ export class PlayerService {
         this.startTrack(nextTrack);
     }
 
-    private playSource(track: PlayableTrack, src: string, generation: number): void {
+    private playSource(track: PlayableTrack, src: string, generation: number) {
         if (generation !== this.playbackGeneration || this.currentTrack()?.id !== track.id) return;
         this.sourceGeneration = generation;
         this.loadingTrackId.set(track.id);
@@ -131,7 +134,7 @@ export class PlayerService {
         );
     }
 
-    private startTrack(track: PlayableTrack): void {
+    private startTrack(track: PlayableTrack) {
         const generation = ++this.playbackGeneration;
         this.audioEngine.stop();
         this.currentTrack.set(track);
@@ -140,28 +143,16 @@ export class PlayerService {
         this.playSource(track, buildTrackStreamUrl(track), generation);
     }
 
-    public get audio(): HTMLAudioElement {
-        return this.audioEngine.audio;
-    }
-
-    public setVolume(value: number): void {
-        this.audioEngine.setVolume(value);
-    }
-
-    public toggleMute(): void {
-        this.audioEngine.toggleMute();
-    }
-
-    public toggleShuffle(): void {
+    public toggleShuffle() {
         this.queueService.toggleShuffle(this.currentTrack());
     }
 
-    public setQueue(tracks: PlayableTrack[]): void {
+    public setQueue(tracks: PlayableTrack[]) {
         this.currentPlaylist.set(null);
         this.queueService.setQueue(tracks, this.currentTrack());
     }
 
-    public playPlaylist(playlist: PlaylistContext, tracks: PlayableTrack[], track?: PlayableTrack): void {
+    public playPlaylist(playlist: PlaylistContext, tracks: PlayableTrack[], track?: PlayableTrack) {
         if (!tracks.length) return;
         const playable = filterPlaylistPlayback(this.restrictions, this._notification, tracks, track);
         if (!playable) return;
@@ -172,7 +163,7 @@ export class PlayerService {
 
         if (!track && this.currentTrack()?.id === first.id) {
             if (this.loadingTrackId() !== first.id) {
-                this.seek(0);
+                this.audioEngine.seek(0);
                 if (!this.isPlaying()) this.togglePlay();
             }
 
@@ -182,7 +173,7 @@ export class PlayerService {
         this.play(first);
     }
 
-    public removeFromQueue(ids: number[]): void {
+    public removeFromQueue(ids: number[]) {
         this.queueService.removeFromQueue(ids);
         const current = this.currentTrack();
 
@@ -204,39 +195,41 @@ export class PlayerService {
         this.startTrack(track);
     }
 
-    public togglePlay(): void {
+    public togglePlay() {
         if (this.isPlaying()) {
             this.audioEngine.pause();
-        } else if (this.audio.src) {
+        } else if (this.audioEngine.audio.src) {
             this.audioEngine.audio.play().catch(() => { });
         }
     }
 
-    public isTrackPlaying(trackId: number): boolean;
-    public isTrackPlaying(): boolean;
-    public isTrackPlaying(trackId?: number): boolean {
-        return isTrackPlayingState(this.isPlaying(), this.loadingTrackId(), this.currentTrack(), trackId);
+    public setVolume(value: number) {
+        this.audioEngine.setVolume(value);
     }
 
-    public seek(time: number): void {
+    public toggleMute() {
+        this.audioEngine.toggleMute();
+    }
+
+    public seek(time: number) {
         this.audioEngine.seek(time);
     }
 
     public seekDuration(): number {
-        return resolveSeekDuration(this.audio.duration, this.duration());
+        return resolveSeekDuration(this.audioEngine.audio.duration, this.duration());
     }
 
-    public next(): void {
+    public next() {
         const nextTrack = this.queueService.getNextTrack(this.currentTrack());
         if (nextTrack) this.play(nextTrack);
     }
 
-    public previous(): void {
+    public previous() {
         const current = this.currentTrack();
         if (!current) return;
 
-        if (this.audio.currentTime > 3) {
-            this.seek(0);
+        if (this.audioEngine.audio.currentTime > 3) {
+            this.audioEngine.seek(0);
             return;
         }
 

@@ -1,4 +1,4 @@
-use std::io;
+use std::{fmt::Display, io};
 
 use axum::http::{Error as HttpError, StatusCode};
 use reqwest::Error as ReqwestError;
@@ -11,34 +11,24 @@ use crate::{
     providers::ProviderError, stream::StreamError,
 };
 
-fn error(status: StatusCode, code: ErrorCode, message: impl ToString) -> ApiError {
-    ApiError::new(status, code, message.to_string())
-}
-
-fn bad_gateway(code: ErrorCode, message: impl ToString) -> ApiError {
-    error(StatusCode::BAD_GATEWAY, code, message)
-}
-
-fn unprocessable(code: ErrorCode, message: impl ToString) -> ApiError {
-    error(StatusCode::UNPROCESSABLE_ENTITY, code, message)
-}
-
-fn internal(code: ErrorCode, message: impl ToString) -> ApiError {
-    error(StatusCode::INTERNAL_SERVER_ERROR, code, message)
-}
-
 fn upstream_status(code: u16) -> ApiError {
-    error(
+    ApiError::new(
         StatusCode::from_u16(code).unwrap_or(StatusCode::BAD_GATEWAY),
         ErrorCode::NetworkError,
         format!("Upstream returned HTTP {code}"),
     )
 }
 
+fn unprocessable_error(code: ErrorCode, err: &impl Display) -> ApiError {
+    ApiError::unprocessable(code, err.to_string())
+}
+
 impl From<DbError> for ApiError {
     fn from(err: DbError) -> Self {
         match err {
-            DbError::Database(e) => internal(ErrorCode::DatabaseError, e),
+            DbError::Database(e) => {
+                Self::internal_with_code(ErrorCode::DatabaseError, e.to_string())
+            }
             DbError::Serialization(e) => Self::bad_request(e.to_string()),
         }
     }
@@ -46,7 +36,7 @@ impl From<DbError> for ApiError {
 
 impl From<io::Error> for ApiError {
     fn from(err: io::Error) -> Self {
-        internal(ErrorCode::IoError, err)
+        Self::internal_with_code(ErrorCode::IoError, err.to_string())
     }
 }
 
@@ -59,28 +49,28 @@ impl From<ReqwestError> for ApiError {
         } else {
             err.status().unwrap_or(StatusCode::BAD_GATEWAY)
         };
-        error(status, ErrorCode::NetworkError, err)
+        Self::new(status, ErrorCode::NetworkError, err.to_string())
     }
 }
 
 impl From<YoutubeAudioError> for ApiError {
     fn from(err: YoutubeAudioError) -> Self {
-        bad_gateway(ErrorCode::NetworkError, err)
+        Self::bad_gateway(ErrorCode::NetworkError, err.to_string())
     }
 }
 
 impl From<SoundCloudError> for ApiError {
     fn from(err: SoundCloudError) -> Self {
         match err {
-            e @ SoundCloudError::DrmProtected => unprocessable(ErrorCode::DrmProtected, e),
-            e @ SoundCloudError::UnsupportedHlsEncryption(_) => {
-                unprocessable(ErrorCode::UnsupportedEncryption, e)
+            SoundCloudError::DrmProtected => ProviderError::DrmProtected.into(),
+            SoundCloudError::UnsupportedHlsEncryption(method) => {
+                ProviderError::UnsupportedHlsEncryption(method).into()
             }
             SoundCloudError::UpstreamStatus(code) => upstream_status(code),
             e @ (SoundCloudError::HlsStreamExpired | SoundCloudError::EmptyHlsPlaylist) => {
-                bad_gateway(ErrorCode::NetworkError, e)
+                Self::bad_gateway(ErrorCode::NetworkError, e.to_string())
             }
-            _ => bad_gateway(ErrorCode::SoundCloudError, err),
+            other => Self::bad_gateway(ErrorCode::SoundCloudError, other.to_string()),
         }
     }
 }
@@ -99,7 +89,6 @@ impl From<ProviderError> for ApiError {
             ProviderError::Network(e) => e.into(),
             ProviderError::Io(e) => e.into(),
             ProviderError::UrlParse(e) => Self::bad_request(e.to_string()),
-            ProviderError::UpstreamStatus(code) => upstream_status(code),
             ProviderError::UnsupportedPlatform(url) => Self::bad_request(format!(
                 "Unsupported music URL: '{url}'. Supported platforms: SoundCloud and YouTube."
             )),
@@ -109,15 +98,19 @@ impl From<ProviderError> for ApiError {
             ProviderError::NoFallbackProxies
             | ProviderError::AllProxiesFailed
             | ProviderError::ProxyLimiterClosed(_)
-            | ProviderError::ProxyTask(_) => bad_gateway(ErrorCode::NetworkError, err),
-            e @ ProviderError::DrmProtected => unprocessable(ErrorCode::DrmProtected, e),
+            | ProviderError::ProxyTask(_) => {
+                Self::bad_gateway(ErrorCode::NetworkError, err.to_string())
+            }
+            e @ ProviderError::DrmProtected => unprocessable_error(ErrorCode::DrmProtected, &e),
             e @ ProviderError::UnsupportedStream(_) => {
-                unprocessable(ErrorCode::UnsupportedStream, e)
+                unprocessable_error(ErrorCode::UnsupportedStream, &e)
             }
             e @ ProviderError::UnsupportedHlsEncryption(_) => {
-                unprocessable(ErrorCode::UnsupportedEncryption, e)
+                unprocessable_error(ErrorCode::UnsupportedEncryption, &e)
             }
-            ProviderError::AudioVerify(e) => bad_gateway(ErrorCode::NetworkError, e),
+            ProviderError::AudioVerify(e) => {
+                Self::bad_gateway(ErrorCode::NetworkError, e.to_string())
+            }
             ProviderError::Settings(e) => e.into(),
         }
     }
@@ -143,7 +136,7 @@ impl From<DeviceError> for ApiError {
         match err {
             DeviceError::AlreadyInProgress => Self::conflict("Device is currently syncing")
                 .with_code(ErrorCode::AlreadyProcessing),
-            DeviceError::NotAvailable => error(
+            DeviceError::NotAvailable => Self::new(
                 StatusCode::SERVICE_UNAVAILABLE,
                 ErrorCode::DeviceError,
                 "ADB binary not found in PATH",
@@ -152,7 +145,7 @@ impl From<DeviceError> for ApiError {
                 Self::bad_request(err.to_string())
             }
             DeviceError::NoConnectedPlayer => Self::conflict(err.to_string()),
-            _ => internal(ErrorCode::DeviceError, err),
+            _ => Self::internal_with_code(ErrorCode::DeviceError, err.to_string()),
         }
     }
 }
@@ -160,9 +153,15 @@ impl From<DeviceError> for ApiError {
 impl From<BackupError> for ApiError {
     fn from(err: BackupError) -> Self {
         match err {
-            BackupError::Auth => error(StatusCode::UNAUTHORIZED, ErrorCode::InternalError, err),
+            BackupError::Auth => Self::new(
+                StatusCode::UNAUTHORIZED,
+                ErrorCode::InternalError,
+                err.to_string(),
+            ),
             BackupError::NotFound => Self::not_found(err.to_string()),
-            BackupError::HttpStatus(status) => error(status, ErrorCode::NetworkError, err),
+            BackupError::HttpStatus(status) => {
+                Self::new(status, ErrorCode::NetworkError, err.to_string())
+            }
             BackupError::Network(e) => e.into(),
             BackupError::FileSystem(e) => e.into(),
             BackupError::Database(e) => e.into(),
@@ -171,9 +170,11 @@ impl From<BackupError> for ApiError {
             BackupError::InvalidExtension | BackupError::PathTraversal => {
                 Self::bad_request(err.to_string())
             }
-            BackupError::UploadNotSupported => {
-                error(StatusCode::METHOD_NOT_ALLOWED, ErrorCode::BadRequest, err)
-            }
+            BackupError::UploadNotSupported => Self::new(
+                StatusCode::METHOD_NOT_ALLOWED,
+                ErrorCode::BadRequest,
+                err.to_string(),
+            ),
         }
     }
 }

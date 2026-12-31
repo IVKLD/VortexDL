@@ -1,6 +1,6 @@
 import { MediaSessionActionHandlers } from '@shared/models/media-session-action-handlers.type';
 
-export const setupMediaSessionHandlers = (handlers: MediaSessionActionHandlers): void => {
+export const setupMediaSessionHandlers = (handlers: MediaSessionActionHandlers) => {
     if (!('mediaSession' in navigator)) return;
 
     if (handlers.onPlay) {

@@ -1,5 +1,5 @@
-import { TrackRestriction } from '@shared/models/track-restriction.type';
+import { TrackRestriction } from '@shared/models/track-restriction.enum';
 
 export function trackRestrictionLabel(restriction: TrackRestriction): string {
-    return restriction === 'drm' ? 'DRM' : 'Go+';
+    return restriction === TrackRestriction.Drm ? 'DRM' : 'Go+';
 }

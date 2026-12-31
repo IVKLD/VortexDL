@@ -8,31 +8,24 @@ fn main() {
     println!("cargo:rerun-if-changed=frontend/public");
     println!("cargo:rerun-if-changed=frontend/package.json");
     println!("cargo:rerun-if-changed=frontend/yarn.lock");
-    println!("cargo:rerun-if-changed=build.rs");
 
     if profile == "release" || !dist_exists {
         println!("cargo:warning=Building frontend (profile: {})...", profile);
-
-        let status = Command::new("yarn")
-            .args(["install"])
-            .current_dir("frontend")
-            .status()
-            .expect("Failed to run yarn. Is it installed?");
-
-        if !status.success() {
-            panic!("yarn install failed");
-        }
-
-        let status = Command::new("yarn")
-            .args(["build"])
-            .current_dir("frontend")
-            .status()
-            .expect("Failed to run yarn build");
-
-        if !status.success() {
-            panic!("yarn build failed");
-        }
+        run_yarn(&["install"]);
+        run_yarn(&["build"]);
     } else {
         println!("cargo:warning=Skipping frontend build in debug profile (dist folder exists).");
+    }
+}
+
+fn run_yarn(args: &[&str]) {
+    let status = Command::new("yarn")
+        .args(args)
+        .current_dir("frontend")
+        .status()
+        .unwrap_or_else(|e| panic!("Failed to run yarn {}: {e}", args.join(" ")));
+
+    if !status.success() {
+        panic!("yarn {} failed", args.join(" "));
     }
 }

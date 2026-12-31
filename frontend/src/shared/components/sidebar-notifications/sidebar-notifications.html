@@ -1,28 +1,27 @@
 @for (notification of service.notifications(); track notification.id) {
-<div class="notification-item" [class]="notification.type"
-     [class.dismissing]="notification.dismissing"
-     [class.shake]="notification.shaking"
-     [class.expanded]="notification.expanded"
-     role="button"
-     tabindex="0"
-     [attr.aria-expanded]="notification.type === 'error' ? !!notification.expanded : null"
-     (click)="service.activate(notification.id)"
-     (keydown.enter)="service.activate(notification.id)"
-     (keydown.space)="service.activate(notification.id)">
-    <mat-icon>
-        @switch (notification.type) {
-            @case ('success') { check_circle }
-            @case ('error') { error }
-            @default { info }
-        }
-    </mat-icon>
+<div
+    class="notification-item"
+    [class]="notification.type"
+    [class.dismissing]="notification.dismissing"
+    [class.shake]="notification.shaking"
+    [class.expanded]="notification.expanded"
+    role="button"
+    tabindex="0"
+    [attr.aria-expanded]="notification.type === NotificationType.Error ? !!notification.expanded : null"
+    (click)="service.activate(notification.id)"
+    (keydown.enter)="service.activate(notification.id)"
+    (keydown.space)="service.activate(notification.id)"
+>
+    <mat-icon>{{ iconFor(notification.type) }}</mat-icon>
     <span class="message">{{ notification.message }}</span>
-    @if (notification.type === 'error') {
-        <button type="button"
-                class="close-button"
-                aria-label="Dismiss notification"
-                (click)="$event.stopPropagation(); service.dismiss(notification.id)"
-                (keydown)="$event.stopPropagation()">
+    @if (notification.type === NotificationType.Error) {
+        <button
+            type="button"
+            class="close-button"
+            aria-label="Dismiss notification"
+            (click)="$event.stopPropagation(); service.dismiss(notification.id)"
+            (keydown)="$event.stopPropagation()"
+        >
             <mat-icon>close</mat-icon>
         </button>
     }

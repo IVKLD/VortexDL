@@ -48,8 +48,8 @@ impl SearchService {
         duration: SearchDurationFilter,
     ) -> Result<SearchResponse, SearchError> {
         if offset == 0
-            && self.youtube.is_youtube_url(query)
-            && let Some(meta) = self.youtube.fetch_metadata(query).await
+            && yt_audio_downloader::is_youtube_url(query)
+            && let Some(meta) = self.youtube.client.fetch_metadata(query).await.ok()
         {
             let (id, vid, item) = SearchTrackItem::from_youtube_meta(&meta);
             self.cache.insert_youtube_id(id, vid);
@@ -67,8 +67,10 @@ impl SearchService {
 
         let Some((videos, next_token)) = self
             .youtube
+            .client
             .search_page(query, continuation.as_deref())
             .await
+            .ok()
         else {
             return Ok(SearchResponse::empty());
         };

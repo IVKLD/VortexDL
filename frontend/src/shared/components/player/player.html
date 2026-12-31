@@ -3,14 +3,16 @@
 <app-player-info
     [track]="track"
     [loading]="player.loadingTrackId() !== null"
-    (openDetails)="actions.openDetails($event)"/>
+    (openDetails)="details.open($event)"
+/>
+
+<app-player-waveform/>
 
 <app-player-controls
     [loading]="player.loadingTrackId() !== null"
     (previous)="player.previous()"
-    (next)="player.next()"/>
-
-<app-player-waveform/>
+    (next)="player.next()"
+/>
 
 <app-track-actions
     [track]="track"
@@ -21,10 +23,12 @@
     (saveToLibrary)="actions.saveToLibrary($event)"
     (sendToPlayer)="actions.sendToPlayer($event)"
     (openSource)="actions.openSource($event)"
-    (deleteTrack)="actions.deleteWithDialog($event)"/>
+    (deleteTrack)="actions.deleteWithDialog($event)"
+/>
 
 <app-player-volume
     [volume]="player.volume()"
     (volumeChange)="player.setVolume($event)"
-    (toggleMute)="player.toggleMute()"/>
+    (toggleMute)="player.toggleMute()"
+/>
 

@@ -1,8 +1,8 @@
-pub mod backends;
-pub mod error;
-pub mod service;
-pub mod snapshot;
-pub mod target;
+mod backends;
+mod error;
+mod service;
+mod snapshot;
+mod target;
 
 pub use backends::{HttpUrlBackend, LocalBackend, WebDavBackend};
 pub use error::BackupError;

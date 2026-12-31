@@ -1,6 +1,6 @@
 import { PlayableTrack } from '@shared/models/playable-track.type';
 
-export const updateMediaSessionMetadata = (track: PlayableTrack, album = 'VortexDL'): void => {
+export const updateMediaSessionMetadata = (track: PlayableTrack, album = 'VortexDL') => {
     if (!('mediaSession' in navigator)) return;
 
     navigator.mediaSession.metadata = new MediaMetadata({

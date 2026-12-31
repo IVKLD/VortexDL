@@ -1,12 +1,12 @@
 <h2 mat-dialog-title>
-    <mat-icon [class.danger]="data.mode === 'mismatch'">
-        {{ data.mode === 'mismatch' ? 'gpp_maybe' : 'verified_user' }}
+    <mat-icon [class.danger]="data.mode === SshHostKeyDialogMode.Mismatch">
+        {{ data.mode === SshHostKeyDialogMode.Mismatch ? 'gpp_maybe' : 'verified_user' }}
     </mat-icon>
-    <span>{{ data.mode === 'mismatch' ? 'SSH Host Key Changed' : 'Verify SSH Server Fingerprint' }}</span>
+    <span>{{ data.mode === SshHostKeyDialogMode.Mismatch ? 'SSH Host Key Changed' : 'Verify SSH Server Fingerprint' }}</span>
 </h2>
 
 <mat-dialog-content>
-    @if (data.mode === 'mismatch') {
+    @if (data.mode === SshHostKeyDialogMode.Mismatch) {
         <p>
             The key presented by <strong>{{ hostLabel }}</strong> does not match the fingerprint you trusted earlier.
             This can happen after reinstalling or rotating keys on the server, but it can also indicate a
@@ -40,9 +40,17 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-    <button mat-button mat-dialog-close type="button">Cancel</button>
-    <button mat-flat-button [mat-dialog-close]="true" type="button">
-        <mat-icon>{{ data.mode === 'mismatch' ? 'sync_problem' : 'verified_user' }}</mat-icon>
-        {{ data.mode === 'mismatch' ? 'Replace Trusted Key' : 'Trust and Remember' }}
+    <button
+        mat-button
+        [mat-dialog-close]="DialogResult.Cancelled"
+        type="button"
+    >Cancel</button>
+    <button
+        mat-flat-button
+        [mat-dialog-close]="DialogResult.Confirmed"
+        type="button"
+    >
+        <mat-icon>{{ data.mode === SshHostKeyDialogMode.Mismatch ? 'sync_problem' : 'verified_user' }}</mat-icon>
+        {{ data.mode === SshHostKeyDialogMode.Mismatch ? 'Replace Trusted Key' : 'Trust and Remember' }}
     </button>
 </mat-dialog-actions>

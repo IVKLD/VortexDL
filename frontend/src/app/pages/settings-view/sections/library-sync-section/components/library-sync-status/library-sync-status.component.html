@@ -1,7 +1,13 @@
 <section class="status-card">
     <header class="status-header">
         <h3><mat-icon>monitor_heart</mat-icon> Sync Status</h3>
-        <button (click)="state.refreshStatus()" [disabled]="state.isLoadingStatus()" mat-icon-button type="button" title="Refresh sync status">
+        <button
+            (click)="state.refreshStatus()"
+            [disabled]="state.isLoadingStatus()"
+            mat-icon-button
+            type="button"
+            title="Refresh sync status"
+        >
             <mat-icon [class.rotating]="state.isLoadingStatus()">refresh</mat-icon>
         </button>
     </header>
@@ -24,7 +30,10 @@
             </div>
             <div class="summary-item">
                 <span>Git remote</span>
-                <strong class="truncate" [title]="status.git?.remoteUrl ?? ''">{{ status.git?.remoteUrl || 'Not configured' }}</strong>
+                <strong
+                    class="truncate"
+                    [title]="status.git?.remoteUrl ?? ''"
+                >{{ status.git?.remoteUrl || 'Not configured' }}</strong>
             </div>
         </div>
 
@@ -62,7 +71,10 @@
                             @for (peer of status.peers ?? []; track peer.deviceId) {
                                 <tr>
                                     <td>
-                                        <span class="truncate" [title]="peer.name">{{ peer.name || peer.deviceId }}</span>
+                                        <span
+                                            class="truncate"
+                                            [title]="peer.name"
+                                        >{{ peer.name || peer.deviceId }}</span>
                                     </td>
                                     <td>{{ peer.kind }}</td>
                                     <td>{{ peer.tracks }}</td>

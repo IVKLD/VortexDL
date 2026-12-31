@@ -49,20 +49,6 @@ pub async fn exec(device: &str, args: &[&str]) -> Result<String, DeviceError> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-pub fn shell_escape(s: &str) -> String {
-    let mut escaped = String::with_capacity(s.len() + 2);
-    escaped.push('\'');
-    for c in s.chars() {
-        if c == '\'' {
-            escaped.push_str("'\\''");
-        } else {
-            escaped.push(c);
-        }
-    }
-    escaped.push('\'');
-    escaped
-}
-
 /// Parses ADB device list output format (`<id>\t<state>` per line).
 /// Used by both `adb devices` CLI output and `host:track-devices` protocol packets.
 pub fn parse_device_list(text: &str) -> HashSet<String> {

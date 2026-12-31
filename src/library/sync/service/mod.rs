@@ -1,18 +1,16 @@
 mod adb;
 mod adb_apply;
+mod apply_plan;
 mod git;
 mod git_apply;
 mod helpers;
 mod reconcile;
 
-use std::{
-    collections::{BTreeMap, HashMap},
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::collections::{BTreeMap, HashMap};
 
 use crate::{
-    downloader::ServerEvent,
-    infra::EventBus,
+    downloader::{OperationKind, ServerEvent},
+    infra::{EventBus, hostname_or, now_ms},
     library::{
         LibraryService, LibraryTrack,
         sync::{
@@ -28,12 +26,6 @@ use crate::{
     settings::SettingsManager,
 };
 
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
-}
 #[derive(Clone, Debug, Default)]
 pub struct ReconcileSummary {
     pub added: u64,
@@ -87,17 +79,26 @@ impl LibrarySyncService {
         }
     }
 
-    async fn progress(
+    fn progress(
         &self,
+        kind: OperationKind,
         id: &str,
         label: &str,
         phase: &str,
         done: bool,
         error: Option<String>,
     ) {
-        self.events.publish(ServerEvent::operation(
-            id, label, phase, 0, None, done, error,
-        ));
+        if let Some(error) = error {
+            self.events
+                .publish(ServerEvent::operation_failed(kind, id, label, error));
+            return;
+        }
+        let event = if done {
+            ServerEvent::operation_finished(kind, id, label, phase, 0, None)
+        } else {
+            ServerEvent::operation_started(kind, id, label, phase)
+        };
+        self.events.publish(event);
     }
 
     async fn device_name(&self) -> String {
@@ -105,9 +106,7 @@ impl LibrarySyncService {
         if !s.library_sync.device_name.trim().is_empty() {
             return s.library_sync.device_name.trim().to_string();
         }
-        std::env::var("HOSTNAME")
-            .or_else(|_| std::env::var("COMPUTERNAME"))
-            .unwrap_or_else(|_| "VortexDL".to_string())
+        hostname_or("VortexDL")
     }
 
     fn build_manifest(

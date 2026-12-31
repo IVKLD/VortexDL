@@ -3,7 +3,7 @@ export function handleTrackSourcePlayback(
     isCurrent: () => boolean,
     onLoadingEnd: () => void,
     onError: (error: unknown) => void,
-): void {
+) {
     promise
         .then(() => {
             if (isCurrent()) onLoadingEnd();

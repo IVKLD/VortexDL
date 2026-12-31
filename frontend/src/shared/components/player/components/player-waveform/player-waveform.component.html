@@ -6,7 +6,10 @@
         aria-label="Loading waveform"
     >
         @for (bar of skeletonBars; track bar) {
-            <span class="bar" aria-hidden="true"></span>
+            <span
+                class="bar"
+                aria-hidden="true"
+            ></span>
         }
     </div>
 } @else if (showWaveform()) {
@@ -24,7 +27,12 @@
         (pointercancel)="onPointerCancel($event)"
         (keydown)="onKeyDown($event)"
     >
-        <svg class="base" viewBox="0 0 720 100" preserveAspectRatio="none" aria-hidden="true">
+        <svg
+            class="base"
+            viewBox="0 0 720 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+        >
             @for (rect of bars(); track $index) {
                 <rect
                     [attr.x]="rect.x"
@@ -34,8 +42,15 @@
                 />
             }
         </svg>
-        <div class="progress" [style.clip-path]="clipPath()">
-            <svg viewBox="0 0 720 100" preserveAspectRatio="none" aria-hidden="true">
+        <div
+            class="progress"
+            [style.clip-path]="clipPath()"
+        >
+            <svg
+                viewBox="0 0 720 100"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+            >
                 @for (rect of bars(); track $index) {
                     <rect
                         [attr.x]="rect.x"

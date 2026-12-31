@@ -1,6 +1,6 @@
-pub mod args;
-pub mod commands;
-pub mod error;
+mod args;
+mod commands;
+mod error;
 
 pub use args::Args;
 pub use commands::run_download;

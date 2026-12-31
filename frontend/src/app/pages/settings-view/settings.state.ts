@@ -9,7 +9,8 @@ import { downloadsSchema, systemSchema } from './sections/downloads-section/down
 import { networkSchema } from './sections/network-section/network.schema';
 import { webdavSchema } from './sections/sync-section/sync.schema';
 import { librarySyncSchema } from './sections/library-sync-section/library-sync.schema';
-import { type SettingsSaveState } from '@app/pages/settings-view/models/settings-save-state.type';
+import { SettingsSaveState } from '@app/pages/settings-view/models/settings-save-state.enum';
+import { SshAuthMode } from '@app/pages/settings-view/models/ssh-auth-mode.enum';
 
 @Injectable({ providedIn: 'root' })
 export class SettingsState {
@@ -33,18 +34,18 @@ export class SettingsState {
 
     public readonly saveState = computed<SettingsSaveState>(() => {
         if (this._saving()) {
-            return 'saving';
+            return SettingsSaveState.Saving;
         }
 
         if (this._saveFailed()) {
-            return 'error';
+            return SettingsSaveState.Error;
         }
 
         if (this.settingsForm().dirty()) {
-            return 'dirty';
+            return SettingsSaveState.Dirty;
         }
 
-        return this._loaded() ? 'saved' : 'idle';
+        return this._loaded() ? SettingsSaveState.Saved : SettingsSaveState.Idle;
     });
 
     public readonly settingsModel = signal<SettingsFormModel>({
@@ -60,7 +61,7 @@ export class SettingsState {
             remoteUrl: '',
             branch: 'main',
             deviceName: '',
-            sshAuthMode: 'system',
+            sshAuthMode: SshAuthMode.System,
             username: '',
             password: '',
         },
@@ -76,10 +77,10 @@ export class SettingsState {
     });
 
     constructor() {
-        void this.loadSettings();
+        this.loadSettings();
     }
 
-    private _enqueueSave(): void {
+    private _enqueueSave() {
         const generation = this._saveGeneration;
         this._saveQueue = this._saveQueue.then(() => this._saveSettings(generation)).catch(() => {});
     }
@@ -149,7 +150,7 @@ export class SettingsState {
         }
     }
 
-    public saveSettings(): void {
+    public saveSettings() {
         if (this._suspendDepth > 0) {
             return;
         }

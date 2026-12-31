@@ -1,17 +1,20 @@
 import { Component, inject, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatButton } from '@angular/material/button';
 import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { MatInput } from '@angular/material/input';
-import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
+import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatTooltip } from '@angular/material/tooltip';
-import { MatProgressBar } from '@angular/material/progress-bar';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import { DownloadTrackingService } from '@app/services/download-tracking.service';
-import { PasswordToggleDirective } from '@shared/directives/password-toggle.directive';
+import { FieldErrorDirective } from '@shared/directives/field-error.directive';
+import { PasswordFieldComponent } from '@shared/components/password-field/password-field.component';
+import { OperationProgressComponent } from '@shared/components/operation-progress/operation-progress.component';
 import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
 import { SyncProviderType } from '@app/pages/settings-view/models/sync-provider-type.enum';
 import { SyncState } from './sync.state';
+import { OperationId } from '@shared/models/operation-id.enum';
+import { OperationStatus } from '@app/services/models/operation-status.enum';
 
 @Component({
     selector: 'app-sync-section',
@@ -21,16 +24,15 @@ import { SyncState } from './sync.state';
         MatFormField,
         MatHint,
         MatLabel,
-        MatSuffix,
         MatError,
         FormField,
         MatTooltip,
         MatButton,
-        MatIconButton,
         MatButtonToggleGroup,
         MatButtonToggle,
-        MatProgressBar,
-        PasswordToggleDirective,
+        FieldErrorDirective,
+        PasswordFieldComponent,
+        OperationProgressComponent,
     ],
     providers: [SyncState],
     templateUrl: './sync-section.component.html',
@@ -41,14 +43,11 @@ export class SyncSectionComponent {
     protected readonly syncState = inject(SyncState);
 
     public readonly form = input.required<FieldTree<SettingsFormModel['webdav']>>();
+    protected readonly OperationStatus = OperationStatus;
     public readonly SyncProviderType = SyncProviderType;
 
     protected activeBackupOp() {
-        const exp = this.tracking.getOperation('backup-export');
-        if (exp && !exp.done) return exp;
-        const imp = this.tracking.getOperation('backup-import');
-        if (imp && !imp.done) return imp;
-        return exp ?? imp;
+        return this.tracking.getActiveOperation([OperationId.BackupExport, OperationId.BackupImport]);
     }
 }
 

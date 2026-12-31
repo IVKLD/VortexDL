@@ -14,7 +14,7 @@
   @media (max-height: 680px) {
     padding: 0.25rem 1rem;
 
-    svg {
+    img {
       width: 28px;
       height: 28px;
     }
@@ -35,6 +35,6 @@
   letter-spacing: -0.5px;
 }
 
-svg {
+img {
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1));
 }

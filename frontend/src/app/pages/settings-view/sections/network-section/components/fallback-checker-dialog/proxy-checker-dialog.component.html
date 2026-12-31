@@ -7,8 +7,11 @@
         <div class="title-block">
             <h3>Raw Proxy Input</h3>
 
-            <button type="button" mat-flat-button (click)="testAll()"
-                    [disabled]="isTesting() || parsedProxies().length === 0 || invalidProxies().length > 0"
+            <button
+                type="button"
+                mat-flat-button
+                (click)="testAll()"
+                [disabled]="isTesting() || parsedProxies().length === 0 || invalidProxies().length > 0"
             >
                 @if (isTesting()) {
                     <mat-icon class="rotating">sync</mat-icon>
@@ -18,9 +21,14 @@
         </div>
 
         <div class="textarea-container">
-            <textarea class="simple-textarea" placeholder="Example:&#10;socks5://84.47.150.125:1080&#10;socks4://192.111.137.35:4145"
-                      rows="10" [value]="pastedText()" (input)="onTextChange($event)"></textarea>
-            <span class="textarea-hint">Supports SOCKS4, SOCKS5, and HTTP proxy URLs (e.g. socks5://user:pass@host:port)</span>
+            <textarea
+                class="simple-textarea"
+                placeholder="Example:&#10;socks5://84.47.150.125:1080&#10;http://192.111.137.35:8080"
+                rows="10"
+                [value]="pastedText()"
+                (input)="onTextChange($event)"
+            ></textarea>
+            <span class="textarea-hint">Supports SOCKS5 and HTTP(S) proxy URLs (e.g. socks5://user:pass@host:port)</span>
             
             @if (invalidProxies().length > 0) {
                 <div class="error-message">
@@ -42,24 +50,16 @@
                 </header>
                 <div class="container">
                     <rx-virtual-scroll-viewport [itemSize]="33">
-                        <div *rxVirtualFor="let status of importStatuses(); trackBy: 'url'" class="log-row">
+                        <div
+                            *rxVirtualFor="let status of importStatuses(); trackBy: 'url'"
+                            class="log-row"
+                        >
                             <span class="log-proxy-name truncate">{{ status.url }}</span>
                             <span class="status-icon-wrapper">
-                                @switch (true) {
-                                    @case (status.loading) {
-                                        <mat-icon class="status-icon loading-icon rotating">sync</mat-icon>
-                                    }
-                                    @case (status.valid === true) {
-                                        <mat-icon class="status-icon success-icon">check_circle</mat-icon>
-                                    }
-                                    @case (status.valid === false) {
-                                        <mat-icon class="status-icon failed-icon"
-                                                  [matTooltip]="status.error || 'Verification failed'">error</mat-icon>
-                                    }
-                                    @default {
-                                        <mat-icon class="status-icon idle-icon">help_outline</mat-icon>
-                                    }
-                                }
+                                <app-proxy-status-badge
+                                    [status]="status"
+                                    compact
+                                />
                             </span>
                         </div>
                     </rx-virtual-scroll-viewport>
@@ -79,9 +79,15 @@
                 }
             </div>
             @if (workingProxies().length > 0) {
-                <button type="button" mat-flat-button (click)="copyToClipboard()" [disabled]="copied()">
-                    <mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon>
-                    <span>{{ copied() ? 'Copied!' : 'Copy List' }}</span>
+                <button
+                    type="button"
+                    mat-flat-button
+                    [appCopyToClipboard]="workingProxies().join('\n')"
+                    #copy="copyToClipboard"
+                    [disabled]="copy.copied()"
+                >
+                    <mat-icon>{{ copy.copied() ? 'check' : 'content_copy' }}</mat-icon>
+                    <span>{{ copy.copied() ? 'Copied!' : 'Copy List' }}</span>
                 </button>
             }
         </div>
@@ -108,9 +114,17 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-    <button type="button" mat-button mat-dialog-close>Cancel</button>
-    <button type="button" mat-flat-button [mat-dialog-close]="workingProxies()"
-            [disabled]="workingProxies().length === 0">
+    <button
+        type="button"
+        mat-button
+        mat-dialog-close
+    >Cancel</button>
+    <button
+        type="button"
+        mat-flat-button
+        [mat-dialog-close]="workingProxies()"
+        [disabled]="workingProxies().length === 0"
+    >
         <mat-icon>add_task</mat-icon>
         <span>Import {{ workingProxies().length }} Working</span>
     </button>

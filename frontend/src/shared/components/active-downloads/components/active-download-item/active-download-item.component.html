@@ -6,7 +6,13 @@
 
 <div class="img-container">
     @if (data.artworkUrl) {
-        <img [alt]="data.title" [ngSrc]="data.artworkUrl" height="40" width="40"/>
+        <img
+            [alt]="data.title"
+            [ngSrc]="data.artworkUrl"
+            [ngSrcset]="artworkSrcset(data.artworkUrl, 40) ?? '1x'"
+            height="40"
+            width="40"
+        />
     } @else {
         <mat-icon>music_note</mat-icon>
     }
@@ -23,7 +29,10 @@
         <div class="download-status-row">
             @if (hasProgress) {
                 <small class="progress-text">{{ progressPercent }}%</small>
-                <mat-progress-bar mode="determinate" [value]="progressPercent"/>
+                <mat-progress-bar
+                    mode="determinate"
+                    [value]="progressPercent"
+                />
             } @else {
                 <mat-progress-bar mode="indeterminate"/>
             }
@@ -31,6 +40,10 @@
     }
 </div>
 
-<button (click)="remove.emit(data.id)" class="item-remove-btn" mat-icon-button>
+<button
+    (click)="remove.emit(data.id)"
+    class="item-remove-btn"
+    mat-icon-button
+>
     <mat-icon>close</mat-icon>
 </button>

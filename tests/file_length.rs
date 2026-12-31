@@ -52,12 +52,20 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
 fn all_source_files_respect_line_limit() {
     let root = repo_root();
     let mut files = Vec::new();
-    for rel in ["src", "tests", "frontend/src"] {
+    // `libs/yt-audio-downloader-rs` is intentionally excluded (hard rule: never touch it).
+    for rel in [
+        "src",
+        "tests",
+        "frontend/src",
+        "libs/soundcloud-rs/src",
+        "libs/soundcloud-rs/tests",
+    ] {
         collect(&root.join(rel), &mut files);
     }
     for rel in [
         "frontend/eslint.config.mjs",
         "frontend/eslint.local-rules.mjs",
+        "frontend/eslint.spacing-rules.mjs",
     ] {
         let path = root.join(rel);
         if path.is_file() {

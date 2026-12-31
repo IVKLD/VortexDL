@@ -28,11 +28,9 @@ export class NotificationService {
             );
 
             // Stop shake animation after 500ms
-            setTimeout(() => {
-                this._notifications.update(prev =>
+            setTimeout(() => this._notifications.update(prev =>
                     prev.map(n => n.id === existing.id ? { ...n, shaking: false } : n)
-                );
-            }, 500);
+                ), 500);
 
             if (duration > 0) {
                 this._durations.set(existing.id, duration);
@@ -69,9 +67,7 @@ export class NotificationService {
 
     private scheduleDismiss(id: string, duration: number) {
         this.clearDismissTimeout(id);
-        const timeout = setTimeout(() => {
-            this.dismiss(id);
-        }, duration);
+        const timeout = setTimeout(() => this.dismiss(id), duration);
         this._timeouts.set(id, timeout);
     }
 
@@ -133,8 +129,6 @@ export class NotificationService {
             prev.map(n => n.id === id ? { ...n, dismissing: true } : n)
         );
 
-        setTimeout(() => {
-            this._notifications.update(prev => prev.filter(n => n.id !== id));
-        }, 300);
+        setTimeout(() => this._notifications.update(prev => prev.filter(n => n.id !== id)), 300);
     }
 }

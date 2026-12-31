@@ -15,10 +15,6 @@
   --vortex-success-bg: color-mix(in srgb, var(--vortex-success) 10%, transparent);
   --vortex-success-border: color-mix(in srgb, var(--vortex-success) 20%, transparent);
 
-  --vortex-error: #f44336;
-  --vortex-error-bg: color-mix(in srgb, var(--vortex-error) 10%, transparent);
-  --vortex-error-border: color-mix(in srgb, var(--vortex-error) 20%, transparent);
-
   --vortex-info: #3b82f6;
   --vortex-info-bg: color-mix(in srgb, var(--vortex-info) 10%, transparent);
   --vortex-info-border: color-mix(in srgb, var(--vortex-info) 25%, transparent);
@@ -27,7 +23,7 @@
   --vortex-text-secondary: rgba(255, 255, 255, 0.45);
   --vortex-divider: rgba(255, 255, 255, 0.08);
 
-  --vortex-platform-youtube: #ff5252;
+  --vortex-platform-youtube: var(--mat-sys-error);
   --vortex-platform-youtube-bg: color-mix(in srgb, var(--vortex-platform-youtube) 15%, transparent);
   --vortex-platform-youtube-border: color-mix(in srgb, var(--vortex-platform-youtube) 35%, transparent);
 

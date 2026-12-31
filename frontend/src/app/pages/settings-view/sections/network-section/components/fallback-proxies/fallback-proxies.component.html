@@ -5,23 +5,45 @@
     </div>
 
     <div class="actions-list">
-        <button class="solid-btn" mat-icon-button type="button" (click)="testAllProxies()"
-                [disabled]="isTestingAll() || form().fallbackProxies().value().length === 0" matTooltip="Test all proxies">
+        <button
+            class="solid-btn"
+            mat-icon-button
+            type="button"
+            (click)="testAllProxies()"
+            [disabled]="isTestingAll() || form().fallbackProxies().value().length === 0"
+            matTooltip="Test all proxies"
+        >
             <mat-icon>play_circle</mat-icon>
         </button>
-        <button class="solid-btn" mat-icon-button type="button" (click)="pruneFailedActive()"
-                [disabled]="isTestingAll() || !hasFailedProxies" matTooltip="Remove failed proxies">
+        <button
+            class="solid-btn"
+            mat-icon-button
+            type="button"
+            (click)="pruneFailedActive()"
+            [disabled]="isTestingAll() || !hasFailedProxies"
+            matTooltip="Remove failed proxies"
+        >
             <mat-icon>cleaning_services</mat-icon>
         </button>
-        <button class="solid-btn" mat-icon-button type="button" (click)="clearAllActive()"
-                [disabled]="isTestingAll() || form().fallbackProxies().value().length === 0" matTooltip="Remove all proxies">
+        <button
+            class="solid-btn"
+            mat-icon-button
+            type="button"
+            (click)="clearAllActive()"
+            [disabled]="isTestingAll() || form().fallbackProxies().value().length === 0"
+            matTooltip="Remove all proxies"
+        >
             <mat-icon>delete_sweep</mat-icon>
         </button>
 
         <mat-divider vertical/>
 
-        <button mat-icon-button type="button" (click)="openProxyChecker()"
-                matTooltip="Open proxy checker">
+        <button
+            mat-icon-button
+            type="button"
+            (click)="openProxyChecker()"
+            matTooltip="Open proxy checker"
+        >
             <mat-icon>analytics</mat-icon>
         </button>
     </div>
@@ -33,40 +55,30 @@
             <div class="proxy-item">
                 <div class="proxy-url-container">
                     <mat-icon class="proxy-icon">network_ping</mat-icon>
-                    <span class="proxy-url truncate" [title]="proxy">{{ proxy }}</span>
+                    <span
+                        class="proxy-url truncate"
+                        [title]="proxy"
+                    >{{ proxy }}</span>
                 </div>
                 <div class="proxy-actions">
-                    @switch (true) {
-                        @case (proxyStatuses()[proxy]?.loading) {
-                            <app-status-badge variant="checking" icon="sync" rotating>
-                                Checking...
-                            </app-status-badge>
-                        }
-                        @case (proxyStatuses()[proxy]?.valid === true) {
-                            <app-status-badge variant="success" icon="check_circle">
-                                Working
-                            </app-status-badge>
-                        }
-                        @case (proxyStatuses()[proxy]?.valid === false) {
-                            <app-status-badge variant="error" icon="error"
-                                  [matTooltip]="proxyStatuses()[proxy]?.error || 'Verification failed'">
-                                Failed
-                            </app-status-badge>
-                        }
-                        @default {
-                            <app-status-badge variant="idle" icon="help_outline">
-                                Untested
-                            </app-status-badge>
-                        }
-                    }
+                    <app-proxy-status-badge [status]="proxyStatuses()[proxy]" />
 
-                    <button mat-icon-button type="button" (click)="testIndividualProxy(proxy)"
-                            [disabled]="proxyStatuses()[proxy]?.loading" matTooltip="Test connection">
+                    <button
+                        mat-icon-button
+                        type="button"
+                        (click)="testIndividualProxy(proxy)"
+                        [disabled]="proxyStatuses()[proxy]?.loading"
+                        matTooltip="Test connection"
+                    >
                         <mat-icon>play_circle</mat-icon>
                     </button>
 
-                    <button mat-icon-button type="button" (click)="remove(proxy)"
-                            matTooltip="Remove proxy">
+                    <button
+                        mat-icon-button
+                        type="button"
+                        (click)="remove(proxy)"
+                        matTooltip="Remove proxy"
+                    >
                         <mat-icon>delete</mat-icon>
                     </button>
                 </div>
@@ -77,5 +89,6 @@
     <app-empty-pane
         icon="dns"
         heading="No fallback proxies configured"
-        description="Click &quot;Open Proxy Checker&quot; to paste and test a list of proxies!" />
+        description="Click &quot;Open Proxy Checker&quot; to paste and test a list of proxies!"
+    />
 }

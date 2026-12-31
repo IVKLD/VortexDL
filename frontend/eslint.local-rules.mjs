@@ -3,17 +3,15 @@ export const FORBIDDEN_DEEP = ["::ng-deep", "::v-deep", "/deep/"];
 function isInputProperty(node) {
     if (!node || node.type !== "PropertyDefinition") return false;
     const value = node.value;
-    if (value?.type === "CallExpression") {
-        const callee = value.callee;
-        if (callee.type === "Identifier" && callee.name === "input") return true;
-        if (callee.type === "MemberExpression" && callee.object?.type === "Identifier" && callee.object.name === "input") return true;
-    }
-    return (node.decorators ?? []).some(dec =>
-        dec.expression && (dec.expression.name === "Input" || dec.expression.callee?.name === "Input")
-    );
+    if (value?.type !== "CallExpression") return false;
+    const callee = value.callee;
+    if (callee.type === "Identifier" && callee.name === "input") return true;
+    return callee.type === "MemberExpression"
+        && callee.object?.type === "Identifier"
+        && callee.object.name === "input";
 }
 
-function getMemberName(node, fallback) {
+export function getMemberName(node, fallback = null) {
     if (node.key?.type === "Identifier") return node.key.name;
     if (node.key?.type === "Literal") return String(node.key.value);
     if (node.type === "MethodDefinition" && node.kind === "constructor") return "constructor";
@@ -75,7 +73,7 @@ export const sortClassMembersRule = {
         schema: [],
     },
     create(context) {
-        const sourceCode = context.sourceCode || context.getSourceCode();
+        const sourceCode = context.sourceCode;
         return {
             ClassBody(node) {
                 const members = node.body.filter(m => m.type !== "EmptyStatement");
@@ -138,10 +136,64 @@ function findThisReferences(node, targetName) {
     return references;
 }
 
+const SIDE_EFFECT_TYPES = new Set([
+    "AssignmentExpression",
+    "AwaitExpression",
+    "CallExpression",
+    "ChainExpression",
+    "ImportExpression",
+    "NewExpression",
+    "TaggedTemplateExpression",
+    "UpdateExpression",
+    "YieldExpression",
+]);
+
+function isSideEffectExpression(node) {
+    if (SIDE_EFFECT_TYPES.has(node.type)) return true;
+    return node.type === "UnaryExpression" && node.operator === "void";
+}
+
+export const noUnnecessaryArrowBracesRule = {
+    meta: {
+        type: "suggestion",
+        docs: {
+            description: "Disallow unnecessary block braces around single-expression arrow function bodies.",
+        },
+        fixable: "code",
+        schema: [],
+        messages: {
+            unnecessaryBraces: "Unexpected block statement surrounding a single expression arrow body.",
+        },
+    },
+    create(context) {
+        const sourceCode = context.sourceCode;
+        return {
+            ArrowFunctionExpression(node) {
+                const body = node.body;
+                if (body.type !== "BlockStatement") return;
+                if (body.body.length !== 1) return;
+                const statement = body.body[0];
+                if (statement.type !== "ExpressionStatement") return;
+                if (statement.directive) return;
+                if (!isSideEffectExpression(statement.expression)) return;
+                if (sourceCode.getCommentsInside(body).length > 0) return;
+                const expressionText = sourceCode.getText(statement.expression);
+                context.report({
+                    node: body,
+                    messageId: "unnecessaryBraces",
+                    fix(fixer) {
+                        return fixer.replaceText(body, expressionText);
+                    },
+                });
+            },
+        };
+    },
+};
+
 export const inputsBeforeUsageRule = {
     meta: {
         type: "problem",
-        docs: { description: "Enforce signal inputs/Inputs to be declared above any class members that use them." },
+        docs: { description: "Enforce signal inputs to be declared above any class members that use them." },
         schema: [],
     },
     create(context) {

@@ -46,8 +46,8 @@
   }
 
   &.error {
-    color: var(--vortex-error);
-    background: var(--vortex-error-bg);
-    border-color: var(--vortex-error-border);
+    color: var(--mat-sys-error);
+    background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
+    border-color: color-mix(in srgb, var(--mat-sys-error) 20%, transparent);
   }
 }

@@ -3,7 +3,6 @@ import { MusicTracksViewState } from '@app/pages/music-tracks-view/music-tracks-
 import { DownloadTrackingService } from '@app/services/download-tracking.service';
 import { NotificationService } from '@app/services/notification.service';
 import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
-import { LoadingService } from '@app/services/loading.service';
 import { AudioFormat } from '@shared/models/audio-format.enum';
 import { FileSizePipe } from '@shared/pipes/file-size.pipe';
 import { ActivityDay } from '@app/pages/dashboard-view/models/activity-day.type';
@@ -11,7 +10,7 @@ import { DeletedTrack } from '@app/pages/dashboard-view/models/deleted-track.typ
 import { FormatItem } from '@app/pages/dashboard-view/models/format-item.type';
 import { LibraryStats } from '@app/pages/dashboard-view/models/library-stats.type';
 import { DashboardViewService } from './dashboard-view.service';
-import { FORMATS_CONFIG } from '@app/pages/dashboard-view/utils/formats-config.util';
+import { FORMATS_CONFIG } from '@app/pages/dashboard-view/constants/formats-config.constant';
 import { bucketTimestampsByDays } from '@app/pages/dashboard-view/utils/bucket-timestamps-by-days.util';
 
 @Injectable({ providedIn: 'root' })
@@ -26,7 +25,6 @@ export class DashboardViewState {
     );
 
     public readonly serverStats = signal<LibraryStats | null>(null);
-    public readonly loading = inject(LoadingService).isLoading;
 
     public readonly recentDeleted = computed<DeletedTrack[]>(() => this.serverStats()?.recentDeleted ?? []);
     public readonly deletedCount = computed<number>(() => this.serverStats()?.totalDeleted ?? 0);

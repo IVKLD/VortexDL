@@ -1,9 +1,9 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { AdbService } from './adb.service';
-import { WebSocketService } from '@app/services/websocket.service';
+import { FieldTree } from '@angular/forms/signals';
 import { finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FieldTree } from '@angular/forms/signals';
+import { AdbService } from './adb.service';
+import { WebSocketService } from '@app/services/websocket.service';
 import { AdbDeviceSettings } from '@app/pages/settings-view/models/adb-device-settings.type';
 import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
 
@@ -62,7 +62,7 @@ export class AdbState {
         }
     }
 
-    public removeDevice(form: FieldTree<SettingsFormModel['adb']>, index: number): void {
+    public removeDevice(form: FieldTree<SettingsFormModel['adb']>, index: number) {
         form.devices().value.update((current: AdbDeviceSettings[]) => current.filter((_, i) => i !== index));
         form.devices().markAsDirty();
     }

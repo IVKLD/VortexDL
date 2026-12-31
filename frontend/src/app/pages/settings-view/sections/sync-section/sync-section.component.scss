@@ -13,19 +13,10 @@
   color: var(--vortex-text-secondary);
 
   &.error {
-    color: var(--vortex-error, #f44336);
+    color: var(--mat-sys-error);
   }
 
   &.done {
     color: var(--vortex-success, #4caf50);
-  }
-
-  .progress-slot {
-    height: 4px;
-  }
-
-  mat-progress-bar {
-    height: 4px;
-    border-radius: 4px;
   }
 }

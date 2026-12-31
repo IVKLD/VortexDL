@@ -1,5 +1,5 @@
 import { AudioFormat } from '@shared/models/audio-format.enum';
-import { TrackRestriction } from '@shared/models/track-restriction.type';
+import { TrackRestriction } from '@shared/models/track-restriction.enum';
 
 export interface PlayableTrack {
     id: number;

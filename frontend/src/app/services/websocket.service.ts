@@ -19,9 +19,7 @@ export class WebSocketService {
             const run = () => {
                 ws = new WebSocket(this._wsUrl(path));
 
-                ws.onopen = () => {
-                    attempt = 0;
-                };
+                ws.onopen = () => attempt = 0;
 
                 ws.onmessage = e => this._zone.run(() => {
                     try {
@@ -55,9 +53,7 @@ export class WebSocketService {
             const ws = new WebSocket(this._wsUrl(path));
             let received = 0;
 
-            ws.onopen = () => {
-                ws.send(JSON.stringify(payload));
-            };
+            ws.onopen = () => ws.send(JSON.stringify(payload));
 
             ws.onmessage = (event) => {
                 this._zone.run(() => {
@@ -80,19 +76,15 @@ export class WebSocketService {
                 });
             };
 
-            ws.onerror = (err) => {
-                this._zone.run(() => sub.error(err));
-            };
+            ws.onerror = (err) => this._zone.run(() => sub.error(err));
 
-            ws.onclose = () => {
-                this._zone.run(() => {
+            ws.onclose = () => this._zone.run(() => {
                     if (expectedCount !== undefined && received < expectedCount) {
                         sub.error(new Error('Connection closed prematurely'));
                     } else {
                         sub.complete();
                     }
                 });
-            };
 
             return () => {
                 ws.onclose = ws.onerror = ws.onmessage = null;

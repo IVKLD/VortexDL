@@ -1,11 +1,14 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { MusicTracksViewState } from '../pages/music-tracks-view/music-tracks-view.state';
-import { AudioFormat } from '@shared/models/audio-format.enum';
+import { Subject } from 'rxjs';
+import { MusicTrack } from '@shared/models/music-track.type';
 import { DownloadStatus } from '@app/services/models/download-status.enum';
+import { downloadItemToMusicTrack } from '@app/services/utils/download-item-to-music-track.util';
 import { ServerEventType } from '@app/services/models/server-event-type.enum';
+import { MessageLevel } from '@app/services/models/message-level.enum';
 import { type DownloadItem } from '@app/services/models/download-item.type';
 import { type OperationProgress } from '@app/services/models/operation-progress.type';
+import { OperationStatus } from '@app/services/models/operation-status.enum';
 import { type ServerEvent } from '@app/services/models/server-event.type';
 import { operationsEqual } from '@app/services/utils/operations-equal.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -14,8 +17,8 @@ import { WebSocketService } from './websocket.service';
 @Injectable({ providedIn: 'root' })
 export class DownloadTrackingService {
     private readonly _http = inject(HttpClient);
-    private readonly _musicState = inject(MusicTracksViewState);
     private readonly _wsService = inject(WebSocketService);
+    private readonly _trackDownloaded = new Subject<MusicTrack>();
 
     private readonly _errors = signal<string[]>([]);
     private readonly _operationTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -26,6 +29,7 @@ export class DownloadTrackingService {
     public readonly activeOperations = signal<OperationProgress[]>([]);
     public readonly errors = this._errors.asReadonly();
     public readonly syncingUrls = signal<string[]>([]);
+    public readonly trackDownloaded$ = this._trackDownloaded.asObservable();
 
     constructor() {
         this.syncActiveDownloads();
@@ -72,7 +76,7 @@ export class DownloadTrackingService {
                 else this.fetchSyncingUrls();
                 break;
             case ServerEventType.Message:
-                if (event.level === 'error') this.addError(event.message);
+                if (event.level === MessageLevel.Error) this.addError(event.message);
                 break;
             case ServerEventType.Error:
                 this.addError(event.message);
@@ -88,7 +92,7 @@ export class DownloadTrackingService {
             this._operationTimers.delete(operation.id);
         }
 
-        if (operation.done) {
+        if (operation.status === OperationStatus.Done || operation.status === OperationStatus.Failed) {
             this._pendingOperations.delete(operation.id);
             this.applyOperation(operation);
             const delay = operation.error ? 5000 : 2500;
@@ -158,16 +162,7 @@ export class DownloadTrackingService {
         switch (item.status) {
             case DownloadStatus.Finished:
                 this.activeDownloads.update(downloads => downloads.filter(d => d.id !== item.id));
-                this._musicState.addTrack({
-                    id: item.id,
-                    artist: item.artist,
-                    title: item.title,
-                    format: item.format || AudioFormat.MP3,
-                    artworkUrl: item.artworkUrl || undefined,
-                    sourceUrl: item.sourceUrl || undefined,
-                    createdAt: item.createdAt || 0,
-                    size: item.size || 0,
-                });
+                this._trackDownloaded.next(downloadItemToMusicTrack(item));
                 break;
             case DownloadStatus.Failed:
                 this.activeDownloads.update(downloads => downloads.filter(d => d.id !== item.id));
@@ -212,6 +207,11 @@ export class DownloadTrackingService {
 
     public getOperation(id: string): OperationProgress | undefined {
         return this.activeOperations().find((o) => o.id === id);
+    }
+
+    public getActiveOperation(ids: readonly string[]): OperationProgress | undefined {
+        const operations = ids.map((id) => this.getOperation(id));
+        return operations.find((op) => !!op && op.status === OperationStatus.Running) ?? operations.find((op) => !!op);
     }
 
     public dismissOperation(id: string) {

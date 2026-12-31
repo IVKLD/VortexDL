@@ -18,6 +18,10 @@
     }
 }
 
+h2 mat-icon.danger {
+    color: var(--mat-sys-error);
+}
+
 .mat-mdc-dialog-title {
     display: flex !important;
     align-items: center;

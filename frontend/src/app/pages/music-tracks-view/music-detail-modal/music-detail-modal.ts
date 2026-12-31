@@ -11,6 +11,8 @@ import { FormatBadgeComponent } from '@shared/components/format-badge/format-bad
 import { PlayerService } from '@app/services/player.service';
 import { TrackActionsService } from '@app/services/track-actions.service';
 import { MusicTracksViewState } from '@app/pages/music-tracks-view/music-tracks-view.state';
+import { isSameTrackId } from '@shared/utils/is-same-track-id.util';
+import { artworkSrcset } from '@shared/utils/artwork-srcset.util';
 
 @Component({
     selector: 'app-music-detail-modal',
@@ -37,7 +39,8 @@ export class MusicDetailModal {
 
     public readonly track: PlayableTrack = inject(MAT_DIALOG_DATA);
     protected readonly AudioFormat = AudioFormat;
+    protected readonly artworkSrcset = artworkSrcset;
 
-    protected readonly isPlaying = computed(() => this.player.isTrackPlaying(this.track.id));
+    protected readonly isPlaying = computed(() => isSameTrackId(this.player.playingTrackId(), this.track.id));
     protected readonly isLocalTrack = computed(() => this.state.isTrackLocal(this.track.id));
 }

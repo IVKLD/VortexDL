@@ -11,7 +11,6 @@ use serde::Deserialize;
 use url::Url;
 use utoipa::ToSchema;
 
-pub use crate::infra::net::ProxyHealthResult as ProxyTestResult;
 use crate::{app::AppState, infra::net, providers::ProviderError};
 
 #[derive(Deserialize, ToSchema)]

@@ -3,10 +3,6 @@
     flex-direction: column;
 }
 
-h2 mat-icon.danger {
-    color: var(--vortex-error);
-}
-
 mat-dialog-content {
     display: flex;
     flex-direction: column;
@@ -43,8 +39,8 @@ mat-dialog-content {
     border: 1px solid var(--mat-sys-outline-variant);
 
     &.mismatch {
-        border-color: var(--vortex-error-border);
-        background: var(--vortex-error-bg);
+        border-color: color-mix(in srgb, var(--mat-sys-error) 20%, transparent);
+        background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
     }
 
     span {

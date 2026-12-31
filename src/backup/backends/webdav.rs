@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use reqwest::{
     Client, Method, StatusCode,
@@ -7,10 +5,10 @@ use reqwest::{
 };
 use tracing::debug;
 
-use crate::backup::error::BackupError;
+use super::REQUEST_TIMEOUT;
+use crate::backup::{WebDavBackupConfig, error::BackupError};
 
 const SNAPSHOT_FILENAME: &str = "state.json";
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub struct WebDavBackend {
     client: Client,
@@ -55,6 +53,15 @@ impl WebDavBackend {
         })
     }
 
+    pub fn from_config(config: &WebDavBackupConfig) -> Result<Self, BackupError> {
+        Self::new(
+            config.base_url.as_str(),
+            config.remote_dir.to_string_lossy(),
+            &config.username,
+            &config.password,
+        )
+    }
+
     async fn ensure_dir(&self) -> Result<(), BackupError> {
         let mut current = self.base_url.clone();
         for segment in &self.dir_segments {
@@ -72,18 +79,10 @@ impl WebDavBackend {
             match response.status() {
                 s if s.is_success() => {}
                 StatusCode::METHOD_NOT_ALLOWED => {}
-                other => return Err(Self::map_status(other)),
+                other => return Err(BackupError::from_status(other)),
             }
         }
         Ok(())
-    }
-
-    fn map_status(status: StatusCode) -> BackupError {
-        match status {
-            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => BackupError::Auth,
-            StatusCode::NOT_FOUND => BackupError::NotFound,
-            other => BackupError::HttpStatus(other),
-        }
     }
 
     pub async fn upload(&self, data: Vec<u8>) -> Result<(), BackupError> {
@@ -105,7 +104,7 @@ impl WebDavBackend {
                 debug!("WebDAV upload complete");
                 Ok(())
             }
-            other => Err(Self::map_status(other)),
+            other => Err(BackupError::from_status(other)),
         }
     }
 
@@ -125,7 +124,7 @@ impl WebDavBackend {
                 debug!("WebDAV download complete ({} bytes)", bytes.len());
                 Ok(bytes.to_vec())
             }
-            other => Err(Self::map_status(other)),
+            other => Err(BackupError::from_status(other)),
         }
     }
 }

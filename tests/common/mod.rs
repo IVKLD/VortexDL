@@ -1,19 +1,18 @@
-#![allow(dead_code)]
 use std::{
-    fs::{self, OpenOptions},
-    io::Write,
+    fs,
     net::TcpListener,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use id3::{
-    Content, Tag, TagLike, Version,
-    frame::{ExtendedText, Frame},
-};
 use reqwest::Client;
 use tokio::time::sleep;
+
+pub mod http;
+pub mod library;
+pub mod settings;
+pub mod tracks;
 
 pub struct TempWorkspace {
     root: PathBuf,
@@ -52,6 +51,7 @@ pub struct ServerProcess {
 }
 
 impl ServerProcess {
+    #[allow(dead_code)] // Used by the e2e binary only.
     pub async fn spawn(label: &str, client: &Client) -> Self {
         let workspace = TempWorkspace::new(label);
         let music_dir = workspace.path().join("music");
@@ -88,6 +88,7 @@ impl ServerProcess {
         server
     }
 
+    #[allow(dead_code)] // Used by the e2e binary only.
     pub async fn restart(&mut self, client: &Client) {
         self.stop();
         self.child = spawn_child(
@@ -124,10 +125,12 @@ impl ServerProcess {
         format!("{}{path}", self.base_url)
     }
 
+    #[allow(dead_code)] // Used by the e2e binary only.
     pub fn root(&self) -> &Path {
         self.workspace.path()
     }
 
+    #[allow(dead_code)] // Used by the e2e binary only.
     pub fn music_dir(&self) -> PathBuf {
         self.music_dir.clone()
     }
@@ -169,34 +172,4 @@ fn spawn_child(workspace: &Path, music_dir: &Path, envs: &[(String, String)], po
 pub fn pick_free_port() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port");
     listener.local_addr().expect("local addr").port()
-}
-
-fn set_txxx(tag: &mut Tag, key: &str, value: &str) {
-    tag.remove_extended_text(Some(key), None);
-    tag.add_frame(Frame::with_content(
-        "TXXX",
-        Content::ExtendedText(ExtendedText {
-            description: key.to_string(),
-            value: value.to_string(),
-        }),
-    ));
-}
-
-pub fn write_track(path: &Path, id: i64, artist: &str, title: &str, audio: &[u8]) {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).expect("create music dir");
-    }
-    fs::write(path, b"").expect("create audio placeholder");
-    let mut tag = Tag::new();
-    tag.set_title(title);
-    tag.set_artist(artist);
-    set_txxx(&mut tag, "vortex-track-id", &id.to_string());
-    set_txxx(&mut tag, "vortex-platform", "soundcloud");
-    tag.write_to_path(path, Version::Id3v23)
-        .expect("write track tags");
-    let mut file = OpenOptions::new()
-        .append(true)
-        .open(path)
-        .expect("open audio placeholder");
-    file.write_all(audio).expect("append audio bytes");
 }

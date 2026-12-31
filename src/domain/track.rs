@@ -3,7 +3,7 @@ use soundcloud_rs::Track;
 use url::Url;
 use yt_audio_downloader::{models::VideoMetadata, youtube_id_to_i64};
 
-use crate::domain::track_name::parse_track_metadata;
+use crate::domain::{SourcePlatform, track_name::parse_track_metadata};
 
 #[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq, Eq, utoipa::ToSchema)]
 pub struct TrackMetadata {
@@ -12,7 +12,7 @@ pub struct TrackMetadata {
     pub title: String,
     pub artwork_url: Option<String>,
     pub source_url: Option<String>,
-    pub platform: String,
+    pub platform: SourcePlatform,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, utoipa::ToSchema)]

@@ -5,13 +5,14 @@ use std::{
 
 use tracing::{error, info, warn};
 
-use super::{ProgressEmitter, PullSyncResult};
+use super::{ProgressEmitter, PullSyncResult, local_rel_key::local_rel_key};
 use crate::{
     devices::{
         DeviceError, files,
         registry::{self, SyncGuard},
     },
     domain::{self, AudioFormat},
+    downloader::OperationKind,
     infra::{EventBus, FileService},
     library::LibraryService,
     settings::SettingsManager,
@@ -33,7 +34,12 @@ pub async fn pull_from_device(
     } else {
         format!("Importing from {device}")
     };
-    let progress = ProgressEmitter::new(events, format!("adb-pull:{device}"), label);
+    let progress = ProgressEmitter::new(
+        events,
+        OperationKind::AdbPull,
+        format!("adb-pull:{device}"),
+        label,
+    );
     progress.update("Listing device files...", 0, None);
 
     let remote_files = match files::list_files(device, remote_dir).await {
@@ -86,7 +92,7 @@ pub async fn pull_from_device(
     }
 
     let output_dir = PathBuf::from(settings.read().await.downloads.output_path.clone());
-    if let Err(e) = FileService::ensure_dir(&output_dir).await {
+    if let Err(e) = tokio::fs::create_dir_all(&output_dir).await {
         error!(
             "Failed to ensure output directory {}: {e}",
             output_dir.display()
@@ -104,14 +110,7 @@ pub async fn pull_from_device(
     }
 
     let local_tracks = library.active_tracks().await;
-    let local_rel_lower: HashSet<String> = local_tracks
-        .iter()
-        .filter_map(|t| {
-            let name = t.path.file_name().and_then(|f| f.to_str())?;
-            let artist_dir = domain::clean_filename(&t.metadata.artist);
-            Some(format!("{artist_dir}/{name}").to_lowercase())
-        })
-        .collect();
+    let local_rel_lower: HashSet<String> = local_tracks.iter().filter_map(local_rel_key).collect();
 
     let to_pull: Vec<_> = remote_entries
         .iter()
@@ -122,14 +121,12 @@ pub async fn pull_from_device(
         local_tracks
             .iter()
             .filter_map(|track| {
-                let name = track.path.file_name().and_then(|f| f.to_str())?;
-                let artist_dir = domain::clean_filename(&track.metadata.artist);
-                let rel_lower = format!("{artist_dir}/{name}").to_lowercase();
-                if remote_rel_lower.contains(&rel_lower) {
-                    None
-                } else {
-                    Some((track, name))
+                let key = local_rel_key(track)?;
+                if remote_rel_lower.contains(&key) {
+                    return None;
                 }
+                let name = track.path.file_name().and_then(|f| f.to_str())?;
+                Some((track, name))
             })
             .collect()
     } else {
@@ -163,7 +160,11 @@ pub async fn pull_from_device(
             completed_ops,
             Some(total_ops),
         );
-        if let Err(e) = FileService::ensure_parent_dir(&local_full).await {
+        let ensure_parent = match local_full.parent() {
+            Some(parent) => tokio::fs::create_dir_all(parent).await,
+            None => Ok(()),
+        };
+        if let Err(e) = ensure_parent {
             result.failed += 1;
             completed_ops += 1;
             error!(

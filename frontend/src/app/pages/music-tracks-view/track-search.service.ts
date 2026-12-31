@@ -9,9 +9,7 @@ export class TrackSearch {
 
     public readonly query = signal<string>('');
 
-    public readonly form = form(this.query, (p) => {
-        debounce(p, 200);
-    });
+    public readonly form = form(this.query, (p) => debounce(p, 200));
 
     public readonly isSearching = computed(() => this.form().value() !== this.query());
     public readonly isEmpty = computed(() => this.query().trim().length === 0);

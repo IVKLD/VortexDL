@@ -3,22 +3,32 @@
         <mat-icon>android</mat-icon>
         Android Debug Bridge (ADB)
     </h2>
-    <button (click)="state.refreshDevices()" [disabled]="state.isRefreshing()" mat-icon-button type="button">
+    <button
+        (click)="state.refreshDevices()"
+        [disabled]="state.isRefreshing()"
+        mat-icon-button
+        type="button"
+    >
         <mat-icon [class.rotating]="state.isRefreshing()">sync</mat-icon>
     </button>
 </header>
 
 <div class="switches">
-    <app-settings-switch-card title="Auto-Sync on Connect"
+    <app-settings-switch-card
+        title="Auto-Sync on Connect"
         description="Automatically start synchronization when a configured device is detected"
-        [control]="form().autoSync" />
+        [control]="form().autoSync"
+    />
 </div>
 
 <mat-divider />
 
 <section class="devices-list">
     <h3>Connected & Configured Devices</h3>
-    <app-adb-device-list [form]="form().devices" [connectedDevices]="state.connectedDevices()"
+    <app-adb-device-list
+        [form]="form().devices"
+        [connectedDevices]="state.connectedDevices()"
         [refreshTrigger]="state.refreshTrigger()"
-        (remove)="state.removeDevice(form(), $event); settingsState.saveSettings()" />
+        (remove)="state.removeDevice(form(), $event); settingsState.saveSettings()"
+    />
 </section>

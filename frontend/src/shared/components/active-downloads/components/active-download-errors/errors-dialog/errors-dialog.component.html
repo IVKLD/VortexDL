@@ -10,13 +10,14 @@
                 </div>
             }
         </div>
-    } @else {
-        <p>No errors found.</p>
     }
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
     @if (errors.length > 0) {
-        <button mat-button [mat-dialog-close]="ErrorsDialogResult.Clear">Clear All</button>
+        <button
+            mat-button
+            [mat-dialog-close]="ErrorsDialogResult.ClearAll"
+        >Clear All</button>
     }
 </mat-dialog-actions>

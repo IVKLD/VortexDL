@@ -1,25 +1,24 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { NotificationService } from '@app/services/notification.service';
-import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
-import { LoadingService } from '@app/services/loading.service';
 import { SettingsState } from '@app/pages/settings-view/settings.state';
-import { DEFAULT_SEARCH_SETTINGS } from '@app/pages/search-view/utils/default-search-settings.util';
-import { DURATION_OPTIONS } from '@app/pages/search-view/utils/duration-options.util';
-import { SORT_OPTIONS } from '@app/pages/search-view/utils/sort-options.util';
-import { PlaylistDetails } from '@app/pages/search-view/models/playlist-details.type';
-import { PlaylistSearchRdo } from '@app/pages/search-view/models/playlist-search-rdo.type';
+import { DEFAULT_SEARCH_SETTINGS } from '@app/pages/search-view/constants/default-search-settings.constant';
+import { DURATION_OPTIONS } from '@app/pages/search-view/constants/duration-options.constant';
+import { SORT_OPTIONS } from '@app/pages/search-view/constants/sort-options.constant';
 import { PlaylistSummary } from '@app/pages/search-view/models/playlist-summary.type';
 import { SearchContentKind } from '@app/pages/search-view/models/search-content-kind.enum';
 import { SearchDurationFilter } from '@app/pages/search-view/models/search-duration-filter.enum';
 import { SearchProvider } from '@app/pages/search-view/models/search-provider.enum';
-import { SearchRdo } from '@app/pages/search-view/models/search-rdo.type';
 import { SearchSettingsModel } from '@app/pages/search-view/models/search-settings-model.type';
 import { SearchSortOption } from '@app/pages/search-view/models/search-sort-option.enum';
 import { SearchTrackItemRdo } from '@app/pages/search-view/models/search-track-item-rdo.type';
+import { appendUnique } from '@app/pages/search-view/utils/append-unique.util';
 import { playlistUrlFromInput } from '@app/pages/search-view/utils/playlist-url-from-input.util';
-import { loadingPlaylistSummary } from '@app/pages/search-view/utils/loading-playlist-summary.util';
-import { SearchHistoryService } from './search-history.service';
+import { SEARCH_SORT_COMPARATORS } from '@app/pages/search-view/constants/search-sort-comparators.constant';
+import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
+import { SortModule } from '@shared/utils/sort-module.util';
+import { SEARCH_HISTORY } from './search-history.token';
 import { SearchFilterService } from './search-filter.service';
 import { SearchViewService } from './search-view.service';
 
@@ -27,21 +26,21 @@ import { SearchViewService } from './search-view.service';
 export class SearchViewState {
     private readonly _api = inject(SearchViewService);
     private readonly _filter = inject(SearchFilterService);
-    private readonly _history = inject(SearchHistoryService);
+    private readonly _history = inject(SEARCH_HISTORY);
     private readonly _notification = inject(NotificationService);
+    private readonly _router = inject(Router);
     private readonly _settingsState = inject(SettingsState);
     private _searchRequestId = 0;
-    private _playlistRequestId = 0;
     private _submittedQuery = '';
+    private readonly _loading = signal(false);
+    private readonly _sorting = new SortModule<SearchTrackItemRdo, SearchSortOption>(SEARCH_SORT_COMPARATORS);
 
     public readonly query = signal<string>('');
     public readonly hasSearched = signal<boolean>(false);
     public readonly showHistory = signal<boolean>(false);
     public readonly rawTracks = signal<SearchTrackItemRdo[]>([]);
     public readonly playlists = signal<PlaylistSummary[]>([]);
-    public readonly selectedPlaylist = signal<PlaylistDetails | null>(null);
-    public readonly playlistPreview = signal<PlaylistSummary | null>(null);
-    public readonly loading = inject(LoadingService).isLoading;
+    public readonly loading = this._loading.asReadonly();
     public readonly hasMore = signal<boolean>(false);
     public readonly hasMorePlaylists = signal<boolean>(false);
     public readonly config = signal<SearchSettingsModel>(DEFAULT_SEARCH_SETTINGS);
@@ -59,25 +58,71 @@ export class SearchViewState {
     });
     public readonly results = computed(() => {
         const { duration, sort } = this.config();
-        return this._filter.apply(this.rawTracks(), duration, sort);
+        const filtered = this._filter.filterByDuration(this.rawTracks(), duration);
+        return this._sorting.sort(filtered, sort);
     });
 
-    private requestTracks(query: string, offset: number): Observable<SearchRdo> {
+    private async searchTracks(query: string, offset: number, append: boolean): Promise<void> {
         const limit = this._settingsState.settingsModel().system?.limitPerPage ?? 20;
         const { provider, duration } = this.config();
         const dur = provider === SearchProvider.YouTube ? duration : undefined;
-        return this._api.searchTracks(query, limit, offset, provider, dur);
+        const requestId = ++this._searchRequestId;
+        this._loading.set(true);
+
+        try {
+            const result = await firstValueFrom(this._api.searchTracks(query, limit, offset, provider, dur));
+            if (requestId !== this._searchRequestId) return;
+
+            this.rawTracks.update((prev) => append ? appendUnique(prev, result.tracks) : result.tracks);
+            this.hasMore.set(result.hasMore);
+        } catch (err) {
+            if (requestId === this._searchRequestId) {
+                this._notification.error(parseErrorMessage(err, 'Search failed'));
+            }
+        } finally {
+            if (requestId === this._searchRequestId) this._loading.set(false);
+        }
     }
 
-    private requestPlaylists(query: string, offset: number): Observable<PlaylistSearchRdo> {
+    private async searchPlaylists(query: string, offset: number, append: boolean): Promise<void> {
         const limit = this._settingsState.settingsModel().system?.limitPerPage ?? 20;
-        return this._api.searchPlaylists(query, limit, offset);
+        const requestId = ++this._searchRequestId;
+        this._loading.set(true);
+
+        try {
+            const result = await firstValueFrom(this._api.searchPlaylists(query, limit, offset));
+            if (requestId !== this._searchRequestId) return;
+
+            this.playlists.update((prev) => append ? appendUnique(prev, result.playlists) : result.playlists);
+            this.hasMorePlaylists.set(result.hasMore);
+        } catch (err) {
+            if (requestId === this._searchRequestId) {
+                this._notification.error(parseErrorMessage(err, 'Playlist search failed'));
+            }
+        } finally {
+            if (requestId === this._searchRequestId) this._loading.set(false);
+        }
     }
 
-    private refetchIfSearched(): void {
-        if (this.hasSearched() && this._submittedQuery && !this.selectedPlaylist()) {
+    private clearResults() {
+        this._loading.set(false);
+        this.rawTracks.set([]);
+        this.hasMore.set(false);
+        this.playlists.set([]);
+        this.hasMorePlaylists.set(false);
+    }
+
+    private refetchIfSearched() {
+        if (this.hasSearched() && this._submittedQuery) {
             this.search(this._submittedQuery);
         }
+    }
+
+    private navigateToPlaylist(url: string, preview?: PlaylistSummary) {
+        this._router.navigate(['/playlist'], {
+            queryParams: { url },
+            state: preview ? { preview } : undefined,
+        });
     }
 
     public setKind(kind: SearchContentKind) {
@@ -105,146 +150,63 @@ export class SearchViewState {
         this.config.update((c) => ({ ...c, sort }));
     }
 
-    public clear() {
-        this._searchRequestId++;
-        this._playlistRequestId++;
-        this._submittedQuery = '';
-        this.query.set('');
-        this.hasSearched.set(false);
-        this.showHistory.set(false);
-        this.rawTracks.set([]);
-        this.playlists.set([]);
-        this.selectedPlaylist.set(null);
-        this.playlistPreview.set(null);
-        this.hasMore.set(false);
-        this.hasMorePlaylists.set(false);
-    }
-
-    public search(query: string) {
+    public async search(query: string): Promise<void> {
         const trimmed = query.trim();
 
         if (!trimmed) {
-            this.clear();
+            this._searchRequestId++;
+            this._submittedQuery = '';
+            this.query.set('');
+            this.hasSearched.set(false);
+            this.showHistory.set(false);
+            this.clearResults();
             return;
         }
-
-        const searchId = ++this._searchRequestId;
-        this._playlistRequestId++;
-        this._submittedQuery = trimmed;
-        this.query.set(trimmed);
-        this.hasSearched.set(true);
-        this.showHistory.set(false);
-        this.selectedPlaylist.set(null);
-        this.playlistPreview.set(null);
-        this._history.add(trimmed);
 
         const playlistUrl = playlistUrlFromInput(trimmed);
 
         if (playlistUrl) {
-            this.rawTracks.set([]);
-            this.playlists.set([]);
-            this.hasMore.set(false);
-            this.hasMorePlaylists.set(false);
-            this.openPlaylist(playlistUrl);
+            this.query.set(this._submittedQuery);
+            this.showHistory.set(false);
+            this._history.add(trimmed);
+            this.navigateToPlaylist(playlistUrl);
             return;
         }
+
+        this._submittedQuery = trimmed;
+        this.query.set(trimmed);
+        this.hasSearched.set(true);
+        this.showHistory.set(false);
+        this._history.add(trimmed);
+        this.clearResults();
+
+        if (this.isPlaylistMode() && this.config().provider !== SearchProvider.SoundCloud) return;
 
         if (this.isPlaylistMode()) {
-            this.rawTracks.set([]);
-            this.hasMore.set(false);
-            this.playlists.set([]);
-            this.hasMorePlaylists.set(false);
-            if (this.config().provider !== SearchProvider.SoundCloud) return;
-            this.requestPlaylists(trimmed, 0).subscribe({
-                next: (res) => {
-                    if (searchId !== this._searchRequestId) return;
-                    this.playlists.set(res.playlists);
-                    this.hasMorePlaylists.set(res.hasMore);
-                },
-                error: (err) => {
-                    if (searchId === this._searchRequestId) this._notification.error(parseErrorMessage(err, 'Playlist search failed'));
-                },
-            });
+            await this.searchPlaylists(trimmed, 0, false);
+
             return;
         }
 
-        this.playlists.set([]);
-        this.hasMorePlaylists.set(false);
-        this.rawTracks.set([]);
-        this.hasMore.set(false);
-        this.requestTracks(trimmed, 0).subscribe({
-            next: (res) => {
-                if (searchId !== this._searchRequestId) return;
-                this.rawTracks.set(res.tracks);
-                this.hasMore.set(res.hasMore);
-            },
-            error: (err) => {
-                if (searchId === this._searchRequestId) this._notification.error(parseErrorMessage(err, 'Search failed'));
-            },
-        });
+        await this.searchTracks(trimmed, 0, false);
     }
 
-    public loadMore() {
+    public async loadMore(): Promise<void> {
         const q = this._submittedQuery;
         if (!q || this.loading()) return;
-        const searchId = this._searchRequestId;
 
         if (this.isPlaylistMode()) {
             if (!this.hasMorePlaylists() || this.playlists().length === 0 ||
-                this.config().provider !== SearchProvider.SoundCloud) {
-                return;
-            }
-
-            this.requestPlaylists(q, this.playlists().length).subscribe({
-                next: (res) => {
-                    if (searchId !== this._searchRequestId) return;
-                    const ids = new Set(this.playlists().map((p) => p.id));
-                    this.playlists.update((prev) => [...prev, ...res.playlists.filter((p) => !ids.has(p.id))]);
-                    this.hasMorePlaylists.set(res.hasMore);
-                },
-                error: (err) => {
-                    if (searchId === this._searchRequestId) this._notification.error(parseErrorMessage(err, 'Playlist search failed'));
-                },
-            });
+                this.config().provider !== SearchProvider.SoundCloud) return;
+            await this.searchPlaylists(q, this.playlists().length, true);
             return;
         }
 
         if (!this.hasMore() || this.rawTracks().length === 0) return;
-        this.requestTracks(q, this.rawTracks().length).subscribe({
-            next: (res) => {
-                if (searchId !== this._searchRequestId) return;
-                const ids = new Set(this.rawTracks().map((t) => t.id));
-                this.rawTracks.update((prev) => [...prev, ...res.tracks.filter((t) => !ids.has(t.id))]);
-                this.hasMore.set(res.hasMore);
-            },
-            error: (err) => {
-                if (searchId === this._searchRequestId) this._notification.error(parseErrorMessage(err, 'Search failed'));
-            },
-        });
+        await this.searchTracks(q, this.rawTracks().length, true);
     }
 
-    public openPlaylist(url: string, preview?: PlaylistSummary): void {
-        const requestId = ++this._playlistRequestId;
-        this._searchRequestId++;
-        this.selectedPlaylist.set(null);
-        this.playlistPreview.set(preview ?? loadingPlaylistSummary(url));
-        this._api.resolvePlaylist(url).subscribe({
-            next: (details) => {
-                if (requestId !== this._playlistRequestId) return;
-                this.playlistPreview.set(null);
-                this.selectedPlaylist.set(details);
-            },
-            error: (err) => {
-                if (requestId !== this._playlistRequestId) return;
-                this.playlistPreview.set(null);
-                this._notification.error(parseErrorMessage(err, 'Failed to load playlist'));
-            },
-        });
-    }
-
-    public closePlaylist(): void {
-        this._playlistRequestId++;
-        this.selectedPlaylist.set(null);
-        this.playlistPreview.set(null);
+    public openPlaylist(playlist: PlaylistSummary) {
+        this.navigateToPlaylist(playlist.permalinkUrl, playlist);
     }
 }

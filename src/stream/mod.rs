@@ -1,13 +1,12 @@
-pub mod cache;
-pub mod error;
-mod range;
-pub mod service;
+mod cache;
+mod error;
+mod service;
 
 pub use cache::{CachedStream, StreamCache};
 pub use error::StreamError;
-pub use range::ByteRange;
 use serde::Serialize;
 pub use service::StreamService;
+pub use soundcloud_rs::ByteRange;
 use utoipa::ToSchema;
 
 #[derive(Debug, Serialize, ToSchema)]

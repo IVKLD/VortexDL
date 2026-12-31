@@ -69,37 +69,74 @@ impl From<DiscoveredTrack> for DownloadItem {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum OperationKind {
+    AdbPull,
+    AdbLibrarySync,
+    GitLibrarySync,
+    BackupExport,
+    BackupImport,
+    LibraryReindex,
+    SendToPlayer,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum OperationStatus {
+    Running,
+    Done,
+    Failed,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OperationProgress {
+    pub kind: OperationKind,
     pub id: String,
     pub label: String,
     pub phase: String,
     pub current: u64,
     pub total: Option<u64>,
-    pub done: bool,
+    pub status: OperationStatus,
     pub error: Option<String>,
 }
 
 impl OperationProgress {
     pub fn new(
+        kind: OperationKind,
         id: impl Into<String>,
         label: impl Into<String>,
         phase: impl Into<String>,
-        current: u64,
-        total: Option<u64>,
-        done: bool,
-        error: Option<String>,
     ) -> Self {
         Self {
+            kind,
             id: id.into(),
             label: label.into(),
             phase: phase.into(),
-            current,
-            total,
-            done,
-            error,
+            current: 0,
+            total: None,
+            status: OperationStatus::Running,
+            error: None,
         }
+    }
+
+    fn with_progress(mut self, current: u64, total: Option<u64>) -> Self {
+        self.current = current;
+        self.total = total;
+        self
+    }
+
+    fn finished(mut self) -> Self {
+        self.status = OperationStatus::Done;
+        self
+    }
+
+    fn failed(mut self, error: String) -> Self {
+        self.phase = error.clone();
+        self.error = Some(error);
+        self.status = OperationStatus::Failed;
+        self
     }
 }
 
@@ -128,17 +165,54 @@ pub enum ServerEvent {
 }
 
 impl ServerEvent {
-    pub fn operation(
+    pub fn operation_started(
+        kind: OperationKind,
+        id: impl Into<String>,
+        label: impl Into<String>,
+        phase: impl Into<String>,
+    ) -> Self {
+        Self::OperationProgress {
+            operation: OperationProgress::new(kind, id, label, phase),
+        }
+    }
+
+    pub fn operation_updated(
+        kind: OperationKind,
         id: impl Into<String>,
         label: impl Into<String>,
         phase: impl Into<String>,
         current: u64,
         total: Option<u64>,
-        done: bool,
-        error: Option<String>,
     ) -> Self {
         Self::OperationProgress {
-            operation: OperationProgress::new(id, label, phase, current, total, done, error),
+            operation: OperationProgress::new(kind, id, label, phase).with_progress(current, total),
+        }
+    }
+
+    pub fn operation_finished(
+        kind: OperationKind,
+        id: impl Into<String>,
+        label: impl Into<String>,
+        phase: impl Into<String>,
+        current: u64,
+        total: Option<u64>,
+    ) -> Self {
+        Self::OperationProgress {
+            operation: OperationProgress::new(kind, id, label, phase)
+                .with_progress(current, total)
+                .finished(),
+        }
+    }
+
+    pub fn operation_failed(
+        kind: OperationKind,
+        id: impl Into<String>,
+        label: impl Into<String>,
+        error: impl Into<String>,
+    ) -> Self {
+        let error = error.into();
+        Self::OperationProgress {
+            operation: OperationProgress::new(kind, id, label, error.clone()).failed(error),
         }
     }
 }

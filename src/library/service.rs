@@ -170,9 +170,7 @@ impl LibraryService {
         let mtime = FileService::mtime_secs(&args.path).await.unwrap_or(now);
 
         let platform =
-            SourcePlatform::detect_from_optional_url(args.source_url.as_ref().map(|u| u.as_str()))
-                .as_str()
-                .to_string();
+            SourcePlatform::detect_from_optional_url(args.source_url.as_ref().map(|u| u.as_str()));
 
         let metadata = TrackMetadata {
             id: args.id,

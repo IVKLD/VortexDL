@@ -105,13 +105,19 @@ pub async fn subscribe_track_devices() -> Result<TcpStream, DeviceError> {
     Ok(stream)
 }
 
-/// Executes an arbitrary shell command on a specific device over the direct ADB TCP socket.
-pub async fn exec_shell(device: &str, cmd: &str) -> Result<String, DeviceError> {
+/// Opens a shell command stream on a specific device over the direct ADB TCP socket.
+pub async fn open_shell_stream(device: &str, cmd: &str) -> Result<TcpStream, DeviceError> {
     let mut stream = connect_to_adb().await?;
     let transport_cmd = format!("host:transport:{device}");
     send_adb_cmd(&mut stream, &transport_cmd).await?;
     let shell_req = format!("shell:{cmd}");
     send_adb_cmd(&mut stream, &shell_req).await?;
+    Ok(stream)
+}
+
+/// Executes an arbitrary shell command on a specific device over the direct ADB TCP socket.
+pub async fn exec_shell(device: &str, cmd: &str) -> Result<String, DeviceError> {
+    let mut stream = open_shell_stream(device, cmd).await?;
 
     let mut response = Vec::new();
     stream

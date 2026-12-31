@@ -5,19 +5,19 @@ use axum::http::{
 use reqwest::Client;
 use serde_json::{Value, json};
 
-use crate::common::ServerProcess;
+use crate::{
+    common::{
+        ServerProcess,
+        http::{
+            get_json, get_response, get_status, post_json_response, post_json_status, post_response,
+        },
+        library::PROBE_TRACK_ID,
+    },
+    support::{assert_device_conflict, assert_device_error_body},
+};
 
 pub async fn check_openapi_and_swagger(client: &Client, primary: &ServerProcess) {
-    let openapi: Value = client
-        .get(primary.url("/api-docs/openapi.json"))
-        .send()
-        .await
-        .expect("GET openapi.json")
-        .error_for_status()
-        .expect("openapi status")
-        .json()
-        .await
-        .expect("openapi json");
+    let openapi = get_json(client, &primary.url("/api-docs/openapi.json")).await;
     let paths = openapi["paths"].as_object().expect("openapi paths object");
     for expected in [
         "/api/settings",
@@ -55,20 +55,12 @@ pub async fn check_openapi_and_swagger(client: &Client, primary: &ServerProcess)
     assert!(probe_responses.contains_key("204"));
     assert!(probe_responses.contains_key("422"));
 
-    let swagger_resp = client
-        .get(primary.url("/swagger-ui/"))
-        .send()
-        .await
-        .expect("GET swagger-ui");
-    assert!(swagger_resp.status().is_success(), "swagger-ui failed");
+    let swagger_status = get_status(client, &primary.url("/swagger-ui/")).await;
+    assert!(swagger_status.is_success(), "swagger-ui failed");
 
     // Both static frontend and API must never be cached by the browser.
     for path in ["/", "/api/settings"] {
-        let resp = client
-            .get(primary.url(path))
-            .send()
-            .await
-            .unwrap_or_else(|e| panic!("GET {path}: {e}"));
+        let resp = get_response(client, &primary.url(path)).await;
         assert!(
             resp.status().is_success(),
             "GET {path} failed: {}",
@@ -94,64 +86,31 @@ pub async fn check_openapi_and_swagger(client: &Client, primary: &ServerProcess)
 }
 
 pub async fn check_download_search_stream(client: &Client, primary: &ServerProcess) {
-    let queue: Value = client
-        .get(primary.url("/api/download/queue"))
-        .send()
-        .await
-        .expect("GET queue")
-        .error_for_status()
-        .expect("queue status")
-        .json()
-        .await
-        .expect("queue json");
+    let queue = get_json(client, &primary.url("/api/download/queue")).await;
     assert_eq!(queue, json!([]), "fresh download queue must be empty");
-    let syncing: Value = client
-        .get(primary.url("/api/download/syncing"))
-        .send()
-        .await
-        .expect("GET syncing")
-        .error_for_status()
-        .expect("syncing status")
-        .json()
-        .await
-        .expect("syncing json");
+    let syncing = get_json(client, &primary.url("/api/download/syncing")).await;
     assert_eq!(syncing, json!([]), "fresh syncing list must be empty");
 
-    let direct_invalid = client
-        .get(primary.url("/api/download/direct?url=https://example.com/not-supported"))
-        .send()
-        .await
-        .expect("GET direct invalid")
-        .status();
+    let direct_invalid = get_status(
+        client,
+        &primary.url("/api/download/direct?url=https://example.com/not-supported"),
+    )
+    .await;
     assert_eq!(direct_invalid, StatusCode::BAD_REQUEST);
-    let search_empty = client
-        .get(primary.url("/api/search/tracks?query="))
-        .send()
-        .await
-        .expect("GET search empty")
-        .status();
+    let search_empty = get_status(client, &primary.url("/api/search/tracks?query=")).await;
     assert_eq!(search_empty, StatusCode::BAD_REQUEST);
-    let playlist_search_empty = client
-        .get(primary.url("/api/search/playlists?query="))
-        .send()
-        .await
-        .expect("GET playlist search empty")
-        .status();
+    let playlist_search_empty =
+        get_status(client, &primary.url("/api/search/playlists?query=")).await;
     assert_eq!(playlist_search_empty, StatusCode::BAD_REQUEST);
-    let playlist_resolve_invalid = client
-        .post(primary.url("/api/playlists/resolve"))
-        .json(&json!({ "url": "https://example.com/not-music" }))
-        .send()
-        .await
-        .expect("POST playlist resolve invalid")
-        .status();
+    let playlist_resolve_invalid = post_json_status(
+        client,
+        &primary.url("/api/playlists/resolve"),
+        &json!({ "url": "https://example.com/not-music" }),
+    )
+    .await;
     assert_eq!(playlist_resolve_invalid, StatusCode::BAD_REQUEST);
 
-    let stream_missing = client
-        .get(primary.url("/api/stream/999999"))
-        .send()
-        .await
-        .expect("GET stream missing");
+    let stream_missing = get_response(client, &primary.url("/api/stream/999999")).await;
     assert_eq!(stream_missing.status(), StatusCode::BAD_REQUEST);
     let stream_missing_json: Value = stream_missing
         .json()
@@ -164,24 +123,15 @@ pub async fn check_download_search_stream(client: &Client, primary: &ServerProce
     );
     assert_eq!(stream_missing_json["code"], "BAD_REQUEST");
 
-    let waveform_missing = client
-        .get(primary.url("/api/stream/999999/waveform"))
-        .send()
-        .await
-        .expect("GET waveform missing")
-        .status();
+    let waveform_missing = get_status(client, &primary.url("/api/stream/999999/waveform")).await;
     assert_eq!(waveform_missing, StatusCode::NOT_FOUND);
-    let probe_local = client
-        .get(primary.url("/api/stream/424242/probe"))
-        .send()
-        .await
-        .expect("GET probe local");
-    assert_eq!(probe_local.status(), StatusCode::NO_CONTENT);
-    let probe_missing = client
-        .get(primary.url("/api/stream/999999/probe"))
-        .send()
-        .await
-        .expect("GET probe missing");
+    let probe_local = get_status(
+        client,
+        &primary.url(&format!("/api/stream/{PROBE_TRACK_ID}/probe")),
+    )
+    .await;
+    assert_eq!(probe_local, StatusCode::NO_CONTENT);
+    let probe_missing = get_response(client, &primary.url("/api/stream/999999/probe")).await;
     assert_eq!(probe_missing.status(), StatusCode::BAD_REQUEST);
     let probe_missing_json: Value = probe_missing
         .json()
@@ -196,19 +146,24 @@ pub async fn check_download_search_stream(client: &Client, primary: &ServerProce
 }
 
 pub async fn check_devices(client: &Client, primary: &ServerProcess) {
-    let devices_resp = client
-        .get(primary.url("/api/devices"))
-        .send()
-        .await
-        .expect("GET devices");
-    crate::support::check_devices_response(devices_resp).await;
-    let pull_missing = client
-        .post(primary.url("/api/devices/nonexistent-device/pull"))
-        .json(&json!({ "mirror": false }))
-        .send()
-        .await
-        .expect("POST pull missing device")
-        .status();
+    let devices_resp = get_response(client, &primary.url("/api/devices")).await;
+    match devices_resp.status() {
+        StatusCode::OK => {
+            let devices: Vec<String> = devices_resp.json().await.expect("devices json");
+            assert!(devices.iter().all(|id| !id.is_empty()));
+        }
+        StatusCode::SERVICE_UNAVAILABLE => {
+            let err: Value = devices_resp.json().await.expect("devices error json");
+            assert_device_error_body(&err);
+        }
+        status => panic!("unexpected GET /api/devices status: {status}"),
+    }
+    let pull_missing = post_json_status(
+        client,
+        &primary.url("/api/devices/nonexistent-device/pull"),
+        &json!({ "mirror": false }),
+    )
+    .await;
     assert!(
         pull_missing.is_client_error() || pull_missing.is_server_error(),
         "unexpected pull status: {pull_missing}"
@@ -217,19 +172,14 @@ pub async fn check_devices(client: &Client, primary: &ServerProcess) {
 }
 
 async fn check_no_player_errors(client: &Client, primary: &ServerProcess) {
-    let sync_resp = client
-        .post(primary.url("/api/devices/sync"))
-        .send()
-        .await
-        .expect("POST devices sync");
-    crate::support::assert_device_conflict(sync_resp, &["player", "connected"]).await;
+    let sync_resp = post_response(client, &primary.url("/api/devices/sync")).await;
+    assert_device_conflict(sync_resp, &["player", "connected"]).await;
 
-    let player_resp = client
-        .post(primary.url("/api/download/player"))
-        .json(&json!({ "url": "https://soundcloud.com/artist/track" }))
-        .send()
-        .await
-        .expect("POST download player");
-    crate::support::assert_device_conflict(player_resp, &["No configured and enabled ADB player"])
-        .await;
+    let player_resp = post_json_response(
+        client,
+        &primary.url("/api/download/player"),
+        &json!({ "url": "https://soundcloud.com/artist/track" }),
+    )
+    .await;
+    assert_device_conflict(player_resp, &["No configured and enabled ADB player"]).await;
 }

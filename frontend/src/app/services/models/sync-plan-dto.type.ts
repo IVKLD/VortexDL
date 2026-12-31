@@ -1,5 +1,5 @@
 import { ConflictDto } from '@app/services/models/conflict-dto.type';
-import { SyncRelation } from '@app/services/models/sync-relation.type';
+import { SyncRelation } from '@app/services/models/sync-relation.enum';
 
 export interface SyncPlanDto {
     peerId: string;

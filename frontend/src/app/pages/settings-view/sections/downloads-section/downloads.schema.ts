@@ -1,7 +1,6 @@
-import { max, min, required, schema, validate } from '@angular/forms/signals';
+import { max, min, pattern, required, schema } from '@angular/forms/signals';
 import { DownloadSettings } from '@app/pages/settings-view/models/download-settings.type';
 import { SystemSettings } from '@app/pages/settings-view/models/system-settings.type';
-import { namingTemplateValidator } from '@app/pages/settings-view/sections/downloads-section/utils/naming-template-validator.util';
 
 export const downloadsSchema = schema<DownloadSettings>((f) => {
     required(f.outputPath, { message: 'Output path is required' });
@@ -9,7 +8,7 @@ export const downloadsSchema = schema<DownloadSettings>((f) => {
     min(f.maxConcurrent, 1, { message: 'Must have at least 1 concurrent download' });
     max(f.maxConcurrent, 100, { message: 'Maximum 100 concurrent downloads allowed' });
     required(f.namingTemplate, { message: 'Naming template is required' });
-    validate(f.namingTemplate, namingTemplateValidator);
+    pattern(f.namingTemplate, /^(?:[^{}]|\{artist\}|\{title\})*$/, { message: 'Only {artist} and {title} are allowed. Remove any other { or } characters.' });
 });
 
 export const systemSchema = schema<SystemSettings>((f) => {

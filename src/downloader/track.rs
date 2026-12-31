@@ -6,7 +6,7 @@ use url::Url;
 use crate::{
     domain::{AudioFormat, DiscoveredTrack, SourcePlatform},
     downloader::{cancellation, error::DownloadError, types::DownloadTask},
-    infra::FileService,
+    infra::{FileService, verify_audio_file},
     providers::{ProgressCallback, ProviderError, SoundCloudProvider, YouTubeProvider},
 };
 
@@ -41,7 +41,13 @@ impl TrackDownloader {
 
         match result {
             Some(Ok(())) => {
-                let size = FileService::file_size(&task.file_path).await.unwrap_or(0);
+                verify_audio_file(&task.file_path)
+                    .await
+                    .map_err(ProviderError::from)?;
+                let size = tokio::fs::metadata(&task.file_path)
+                    .await
+                    .map(|meta| meta.len())
+                    .unwrap_or(0);
                 let format = AudioFormat::from_path(&task.file_path);
                 Ok(Some(DownloadedTrackInfo {
                     file_path: task.file_path.clone(),

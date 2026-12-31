@@ -4,9 +4,11 @@ import { NotificationService } from '@app/services/notification.service';
 import { LibrarySyncService } from '@app/services/library-sync.service';
 import { type GitConnectionTestRequest } from '@app/services/models/git-connection-test-request.type';
 import { type GitConnectionTestResult } from '@app/services/models/git-connection-test-result.type';
+import { GitConnectionTestStatus } from '@app/services/models/git-connection-test-status.enum';
+import { SshAuthMode } from '@app/pages/settings-view/models/ssh-auth-mode.enum';
 import { type LibrarySyncStatus } from '@app/services/models/library-sync-status.type';
-import { type Resolution } from '@app/services/models/resolution.type';
 import { type SshKeyInfo } from '@app/services/models/ssh-key-info.type';
+import { LibrarySyncRunnerService } from '@app/services/library-sync-runner.service';
 import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
 import { SettingsState } from '../../settings.state';
 import { LibrarySyncDialogsService } from './library-sync-dialogs.service';
@@ -14,6 +16,7 @@ import { LibrarySyncDialogsService } from './library-sync-dialogs.service';
 @Injectable()
 export class LibrarySyncState {
     private readonly _api = inject(LibrarySyncService);
+    private readonly _syncRunner = inject(LibrarySyncRunnerService);
     private readonly _settingsState = inject(SettingsState);
     private readonly _notification = inject(NotificationService);
     private readonly _dialogs = inject(LibrarySyncDialogsService);
@@ -28,8 +31,8 @@ export class LibrarySyncState {
     public readonly testResult = signal<GitConnectionTestResult | null>(null);
 
     constructor() {
-        void this.refreshStatus();
-        void this.loadKeyInfo();
+        this.refreshStatus();
+        this.loadKeyInfo();
     }
 
     private async loadKeyInfo(): Promise<void> {
@@ -44,7 +47,7 @@ export class LibrarySyncState {
         const form = this._settingsState.settingsForm.librarySync;
         return {
             remoteUrl: form.remoteUrl().value().trim(),
-            sshAuthMode: form.sshAuthMode().value() || 'system',
+            sshAuthMode: form.sshAuthMode().value() || SshAuthMode.System,
             username: form.username().value(),
             password: form.password().value(),
         };
@@ -56,7 +59,7 @@ export class LibrarySyncState {
                 host: result.host ?? '',
                 port: result.port ?? 22,
                 fingerprint: result.fingerprint ?? '',
-                replace: result.status === 'hostKeyMismatch',
+                replace: result.status === GitConnectionTestStatus.HostKeyMismatch,
             })
         );
     }
@@ -125,7 +128,10 @@ export class LibrarySyncState {
         try {
             let result = await firstValueFrom(this._api.testConnection(request));
 
-            if (result.status === 'hostKeyRequired' || result.status === 'hostKeyMismatch') {
+            if (
+                result.status === GitConnectionTestStatus.HostKeyRequired
+                || result.status === GitConnectionTestStatus.HostKeyMismatch
+            ) {
                 if (!(await this._dialogs.confirmHostKey(result))) {
                     this.testResult.set(result);
                     return;
@@ -137,14 +143,14 @@ export class LibrarySyncState {
 
             this.testResult.set(result);
 
-            if (result.status === 'ok') {
+            if (result.status === GitConnectionTestStatus.Ok) {
                 this._notification.success(result.message || 'Connection successful');
             } else {
                 this._notification.error(result.message || 'Connection test failed');
             }
         } catch (err) {
             const message = parseErrorMessage(err, 'Connection test failed');
-            this.testResult.set({ status: 'error', message });
+            this.testResult.set({ status: GitConnectionTestStatus.Error, message });
             this._notification.error(message);
         } finally {
             this.isTesting.set(false);
@@ -192,35 +198,19 @@ export class LibrarySyncState {
             this._settingsState.saveSettings();
 
             await this._settingsState.runExternalSync(async () => {
-                const plan = await firstValueFrom(this._api.planGit());
-                let resolutions: Record<string, Resolution> = {};
-
-                if (plan.conflicts.length > 0) {
-                    const localDeviceName = this.status()?.deviceName
+                const outcome = await this._syncRunner.run({
+                    plan: this._api.planGit(),
+                    apply: (resolutions) => this._api.applyGit({ resolutions }),
+                    peerFallback: remoteUrl,
+                    localDeviceName: () =>
+                        this.status()?.deviceName
                         || this._settingsState.settingsForm.librarySync.deviceName().value().trim()
-                        || undefined;
-                    const chosen = await this._api.resolveConflicts(
-                        plan.conflicts, plan.peerName || remoteUrl, localDeviceName
-                    );
-
-                    if (!chosen) {
-                        return;
-                    }
-
-                    resolutions = chosen;
-                }
-
-                const outcome = await firstValueFrom(this._api.applyGit({ resolutions }));
-                shouldRefresh = true;
-
-                if (outcome.status === 'conflicts') {
-                    this._notification.error(
-                        outcome.message ||
-                            `Synchronization completed with ${outcome.conflicts.length} unresolved conflict(s)`
-                    );
-                } else {
-                    this._notification.success(outcome.message || 'Library synchronized successfully');
-                }
+                        || undefined,
+                    successFallback: 'Library synchronized successfully',
+                    conflictFallback: (count) =>
+                        `Synchronization completed with ${count} unresolved conflict(s)`,
+                });
+                if (outcome) shouldRefresh = true;
             });
         } catch (err) {
             shouldRefresh = true;

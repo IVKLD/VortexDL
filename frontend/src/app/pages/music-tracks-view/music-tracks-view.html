@@ -1,19 +1,33 @@
-<app-list-view-shell [loading]="state.isLoading() || state.search.isSearching()" [hasResults]="tracks().length > 0"
+<app-list-view-shell
+    [loading]="state.isLoading() || state.search.isSearching()"
+    [hasResults]="tracks().length > 0"
     [empty]="state.search.hasQuery() && tracks().length === 0"
-    [initial]="state.search.isEmpty() && tracks().length === 0">
+    [initial]="state.search.isEmpty() && tracks().length === 0"
+>
 
     <app-search-skeleton skeleton />
 
     <ng-container results>
-        <rx-virtual-scroll-viewport [itemSize]="82" scrollWindow>
-            <app-music-card #card *rxVirtualFor="let track of tracks(); trackBy: 'id'"
-                [appDragSelect]="track" [selection]="state.selection" (itemClick)="actions.openDetails($event)"
-                [isActive]="activeTrackId() === track.id" [isPlaying]="player.isTrackPlaying(track.id)"
-                [isLoadingStream]="player.loadingTrackId() === track.id"
-                [isSelected]="state.selection.has(track.id)" [track]="track" (playTrack)="playTrack(track)"
+        <rx-virtual-scroll-viewport
+            [itemSize]="82"
+            scrollWindow
+        >
+            <app-music-card
+                #card
+                *rxVirtualFor="let track of tracks(); trackBy: 'id'"
+                [appDragSelect]="track"
+                [selection]="state.selection"
+                (itemClick)="details.open($event)"
+                [isActive]="isSameTrackId(activeTrackId(), track.id)"
+                [isPlaying]="isSameTrackId(player.playingTrackId(), track.id)"
+                [isLoadingStream]="isSameTrackId(player.loadingTrackId(), track.id)"
+                [isSelected]="state.selection.has(track.id)"
+                [track]="track"
+                (playTrack)="playTrack(track)"
                 [playDisabled]="restrictions.isRestricted(track)"
                 [playDisabledTooltip]="restrictionTooltip(track)"
-                [matContextMenuTriggerFor]="cardMenu">
+                [matContextMenuTriggerFor]="cardMenu"
+            >
                 <aside meta>
                     @if ((track.sourceUrl || track.permalinkUrl) | platform; as platform) {
                         <app-platform-chip [platform]="platform" />
@@ -24,27 +38,48 @@
                     }
                 </aside>
 
-                <div actions class="actions-wrapper">
+                <div
+                    actions
+                    class="actions-wrapper"
+                >
                     <menu role="presentation">
-                        <button [matMenuTriggerFor]="cardMenu" (click)="$event.stopPropagation()" mat-icon-button>
+                        <button
+                            [matMenuTriggerFor]="cardMenu"
+                            (click)="$event.stopPropagation()"
+                            mat-icon-button
+                        >
                             <mat-icon>more_vert</mat-icon>
                         </button>
                     </menu>
 
                     <mat-menu #cardMenu="matMenu">
-                        <button mat-menu-item [disabled]="restrictions.isRestricted(track)" (click)="playTrack(track)">
+                        <button
+                            mat-menu-item
+                            [disabled]="restrictions.isRestricted(track)"
+                            (click)="playTrack(track)"
+                        >
                             <mat-icon>{{ card.isPlaying() ? 'pause' : 'play_arrow' }}</mat-icon>
                             <span>{{ card.isPlaying() ? 'Pause' : 'Play' }}</span>
                         </button>
-                        <button mat-menu-item (click)="state.selection.toggle(track.id)">
+                        <button
+                            mat-menu-item
+                            (click)="state.selection.toggle(track.id)"
+                        >
                             <mat-icon>{{ card.isSelected() ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
                             <span>{{ card.isSelected() ? 'Deselect' : 'Select' }}</span>
                         </button>
-                        <button mat-menu-item (click)="actions.download(track)">
+                        <button
+                            mat-menu-item
+                            (click)="actions.download(track)"
+                        >
                             <mat-icon>save</mat-icon>
                             <span>Download</span>
                         </button>
-                        <button mat-menu-item class="delete-menu-item" (click)="actions.delete([track.id])">
+                        <button
+                            mat-menu-item
+                            class="delete-menu-item"
+                            (click)="actions.delete([track.id])"
+                        >
                             <mat-icon>delete</mat-icon>
                             <span>Delete</span>
                         </button>
@@ -54,13 +89,26 @@
         </rx-virtual-scroll-viewport>
     </ng-container>
 
-    <app-empty-pane empty icon="search_off" heading="No results found" description="Try a different search query" />
+    <app-empty-pane
+        empty
+        icon="search_off"
+        heading="No results found"
+        description="Try a different search query"
+    />
 
-    <app-empty-pane initial icon="library_music" heading="No tracks yet"
-        description="Your library is empty. Go to Dashboard to start downloading music." [accent]="true" />
+    <app-empty-pane
+        initial
+        icon="library_music"
+        heading="No tracks yet"
+        description="Your library is empty. Go to Dashboard to start downloading music."
+        [accent]="true"
+    />
 </app-list-view-shell>
 
 @if (state.selection.hasSelection()) {
-<app-selection-bar [count]="state.selection.count()" (deleteSelected)="deleteSelected()"
-    (clearSelection)="state.selection.clear()" />
+<app-selection-bar
+    [count]="state.selection.count()"
+    (deleteSelected)="deleteSelected()"
+    (clearSelection)="state.selection.clear()"
+/>
 }

@@ -1,0 +1,27 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+}
+
+.status-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+
+  &.checking {
+    color: var(--mat-sys-primary);
+  }
+
+  &.success {
+    color: var(--vortex-success);
+  }
+
+  &.error {
+    color: var(--mat-sys-error);
+    cursor: help;
+  }
+
+  &.idle {
+    opacity: 0.5;
+  }
+}

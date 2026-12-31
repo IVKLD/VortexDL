@@ -6,16 +6,17 @@ use notify::{
 };
 use tokio::sync::mpsc;
 
+use super::{
+    auto_git::{auto_git_enabled, run_auto_git_sync},
+    reindex_library_with_events,
+};
 use crate::{
     app::AppError,
-    devices::{DeviceService, is_pulling},
+    devices::is_pulling,
     domain::AudioFormat,
     downloader::{DownloadQueue, MessageLevel, ServerEvent},
     infra::EventBus,
-    library::{
-        LibraryService,
-        sync::{LibrarySyncService, SyncApplyRequest},
-    },
+    library::{LibraryService, sync::LibrarySyncService},
     settings::SettingsManager,
 };
 
@@ -24,7 +25,6 @@ use crate::{
 /// and dynamically rebinds if output_path changes in settings.
 pub async fn start_library_watcher(
     library: LibraryService,
-    devices: DeviceService,
     settings: SettingsManager,
     queue: Arc<DownloadQueue>,
     events: EventBus,
@@ -98,62 +98,37 @@ pub async fn start_library_watcher(
                         message: "Library changes detected, reindexing...".to_string(),
                         level: MessageLevel::Info,
                     });
-                    events.publish(ServerEvent::operation(
-                        "library-reindex",
-                        "Reindexing library",
-                        "Scanning music directory...",
-                        0,
-                        None,
-                        false,
-                        None,
-                    ));
-
-                    let count = library.reindex().await;
-                    events.publish(ServerEvent::operation(
-                        "library-reindex",
-                        "Reindexing library",
-                        format!("Indexed {count} tracks"),
-                        count as u64,
-                        Some(count as u64),
-                        true,
-                        None,
-                    ));
 
                     let sync_service =
                         LibrarySyncService::new(library.clone(), settings.clone(), events.clone());
-                    let sync_summary = match sync_service.reconcile_local().await {
-                        Ok(s) => s,
-                        Err(e) => {
-                            tracing::error!("Library sync reconcile failed: {e}");
-                            Default::default()
-                        }
-                    };
+                    let sync_summary = reindex_library_with_events(
+                        &library,
+                        &sync_service,
+                        &events,
+                        |e| tracing::error!("Library sync reconcile failed: {e}"),
+                    )
+                    .await;
+
                     let sync_settings = settings.read().await.library_sync.clone();
-                    if sync_settings.enabled
-                        && sync_settings.auto_sync
-                        && sync_summary.changed() > 0
-                    {
-                        match sync_service.apply_git(&SyncApplyRequest::default()).await {
-                            Ok(outcome) if outcome.status == "conflicts" => {
-                                events.publish(ServerEvent::Message {
-                                    message: format!(
-                                        "Library git sync has {} conflict(s); resolve them in settings",
-                                        outcome.conflicts.len()
-                                    ),
-                                    level: MessageLevel::Error,
-                                });
-                            }
-                            Ok(outcome) => {
-                                tracing::info!("Auto git library sync: {}", outcome.message);
-                            }
-                            Err(e) => {
-                                tracing::warn!("Auto git library sync failed: {e}");
-                            }
-                        }
+                    if auto_git_enabled(&sync_settings) && sync_summary.changed() > 0 {
+                        run_auto_git_sync(&sync_service, "Auto", |conflicts| {
+                            events.publish(ServerEvent::Message {
+                                message: format!(
+                                    "Library git sync has {conflicts} conflict(s); resolve them in settings"
+                                ),
+                                level: MessageLevel::Error,
+                            });
+                        })
+                        .await;
                     }
 
                     if !is_pulling() {
-                        devices.sync_connected().await;
+                        crate::devices::sync_connected(
+                            library.clone(),
+                            settings.clone(),
+                            events.clone(),
+                        )
+                        .await;
                     } else {
                         tracing::debug!("Library watcher: pull from device in progress, skipping reverse sync");
                     }

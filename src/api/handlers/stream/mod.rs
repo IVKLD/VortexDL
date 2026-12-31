@@ -35,7 +35,7 @@ pub async fn stream_audio(
     Query(params): Query<StreamQuery>,
     req: Request,
 ) -> Result<Response, StreamError> {
-    state.stream_service().serve(id, params.url, req).await
+    state.stream_service.serve(id, params.url, req).await
 }
 
 #[utoipa::path(
@@ -55,7 +55,7 @@ pub async fn stream_probe(
     Path(id): Path<i64>,
     Query(params): Query<StreamQuery>,
 ) -> Result<StatusCode, StreamError> {
-    state.stream_service().probe(id, params.url).await?;
+    state.stream_service.probe(id, params.url).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -73,5 +73,5 @@ pub async fn stream_waveform(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Result<Json<WaveformResponse>, StreamError> {
-    Ok(Json(state.stream_service().waveform(id).await?))
+    Ok(Json(state.stream_service.waveform(id).await?))
 }
