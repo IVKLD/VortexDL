@@ -32,6 +32,14 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
 
+      - name: Ensure release tag is on main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Release tag $RELEASE_TAG is not on main. Merge dev into main to release." >&2
+            exit 1
+          fi
+
       - uses: ./.github/actions/setup
 
       - name: Build Releases
