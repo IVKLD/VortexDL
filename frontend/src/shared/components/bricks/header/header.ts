@@ -7,6 +7,7 @@ import { HeaderSortBind } from '@shared/components/bricks/header/models/header-s
 import {filter} from 'rxjs';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {MusicLibraryState} from '@app/services/library/music-library.state';
+import { logError } from '@shared/utils/log-error.util';
 
 import {MatFormField, MatPrefix} from '@angular/material/form-field';
 import {MatInput} from '@angular/material/input';
@@ -70,7 +71,10 @@ export class Header {
         this._router.events.pipe(
             filter(event => event instanceof NavigationEnd),
             takeUntilDestroyed()
-        ).subscribe(() => this.updateHeader());
+        ).subscribe({
+            next: () => this.updateHeader(),
+            error: logError('Header navigation error'),
+        });
     }
 
     private updateHeader() {

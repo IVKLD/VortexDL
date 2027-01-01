@@ -1,13 +1,41 @@
-@if (state.url(); as url) {
-    <app-playlist-details
-        [url]="url"
-        [preview]="state.preview()"
-        (back)="state.back()"
-    />
+<app-playlist-details
+    [data]="state.playlist()"
+    [loading]="state.loading()"
+>
+    <button
+        aria-label="Back"
+        mat-icon-button
+        matTooltip="Back"
+        type="button"
+        (click)="back()"
+    >
+        <mat-icon>arrow_back</mat-icon>
+    </button>
+</app-playlist-details>
+
+@if (state.loading() && !state.playlist()) {
+<app-search-skeleton />
+} @else if (!state.playlist()) {
+<app-empty-pane
+    icon="queue_music"
+    heading="Playlist unavailable"
+    description="Choose a playlist from search results or paste a playlist link."
+/>
+} @else if (state.tracks().length === 0) {
+<app-empty-pane
+    icon="queue_music"
+    heading="Playlist is empty"
+    description="This playlist has no playable tracks."
+/>
 } @else {
-    <app-empty-pane
-        icon="queue_music"
-        heading="Playlist unavailable"
-        description="Choose a playlist from search results or paste a playlist link."
+<rx-virtual-scroll-viewport
+    [itemSize]="itemSize"
+    scrollWindow
+>
+    <app-search-result-item
+        *rxVirtualFor="let track of state.tracks(); trackBy: 'id'"
+        [track]="track"
+        (playTrack)="onPlayTrack($event)"
     />
+</rx-virtual-scroll-viewport>
 }

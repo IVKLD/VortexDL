@@ -10,6 +10,7 @@ import { LibraryStats } from '@app/pages/dashboard-view/models/library-stats.typ
 import { DashboardViewService } from './dashboard-view.service';
 import { FORMATS_CONFIG } from '@app/pages/dashboard-view/constants/formats-config.constant';
 import { bucketTimestampsByDays } from '@app/pages/dashboard-view/utils/bucket-timestamps-by-days.util';
+import { logError } from '@shared/utils/log-error.util';
 
 @Injectable({ providedIn: 'root' })
 export class DashboardViewState {
@@ -100,14 +101,14 @@ export class DashboardViewState {
     public loadStats() {
         this._api.getStats().subscribe({
             next: this.serverStats.set,
-            error: () => undefined,
+            error: logError('Failed to load dashboard stats'),
         });
     }
 
     public clearDeletedHistory() {
         this._api.clearDeletedHistory().subscribe({
             next: () => this.loadStats(),
-            error: () => undefined,
+            error: logError('Failed to clear deleted tracks history'),
         });
     }
 }

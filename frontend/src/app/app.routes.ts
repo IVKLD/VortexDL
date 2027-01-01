@@ -9,6 +9,7 @@ import { TrackSearchService } from '@app/services/library/track-search.service';
 import { SearchView } from './pages/search-view/search-view';
 import { SearchViewState } from './pages/search-view/search-view.state';
 import { PlaylistView } from './pages/playlist-view/playlist-view';
+import { playlistParamsGuard } from './pages/playlist-view/guards/playlist-params.guard';
 import { SettingsView } from './pages/settings-view/settings-view.component';
 import { inject } from '@angular/core';
 import { form } from '@angular/forms/signals';
@@ -78,6 +79,8 @@ export const routes: CustomRoute[] = [
     {
         path: 'playlist',
         title: 'Playlist',
+        canActivate: [playlistParamsGuard],
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
         data: {
             header: {
                 features: [HeaderFeature.Stats],

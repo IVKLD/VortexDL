@@ -11,10 +11,8 @@ export class LastPlaylistService {
 
     public readonly lastPlaylist = this._lastPlaylist.asReadonly();
 
-    public remember(url: string, summary?: PlaylistSummary | null) {
-        const current = this._lastPlaylist();
-        const nextSummary = summary ?? (current?.url === url ? current.summary : null);
-        const next: LastPlaylist = { url, summary: nextSummary };
+    public save(summary: PlaylistSummary) {
+        const next: LastPlaylist = { url: summary.permalinkUrl, summary };
         this._lastPlaylist.set(next);
         saveLastPlaylist(next);
     }

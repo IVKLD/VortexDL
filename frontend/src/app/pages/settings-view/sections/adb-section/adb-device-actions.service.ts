@@ -13,6 +13,7 @@ import { OperationId } from '@shared/models/operation-id.enum';
 import { MusicLibraryState } from '@app/services/library/music-library.state';
 import { ConfirmDialogService } from '@shared/components/dialogs/confirm/confirm-dialog.service';
 import { updateSet } from '@shared/utils/update-set.util';
+import { logError } from '@shared/utils/log-error.util';
 
 @Injectable()
 export class AdbDeviceActionsService {
@@ -35,7 +36,9 @@ export class AdbDeviceActionsService {
         this._tracksState
             .refresh()
             .pipe(takeUntilDestroyed(this._destroyRef))
-            .subscribe({ error: () => undefined });
+            .subscribe({
+                error: logError('Failed to refresh tracks'),
+            });
     }
 
     private confirmMirror(deviceId: string): Promise<boolean> {
@@ -119,7 +122,7 @@ export class AdbDeviceActionsService {
 
                     this.refreshTracks();
                 },
-                error: (err) => console.error(`Failed to pull from device ${deviceId}:`, err),
+                error: logError(`Failed to pull from device ${deviceId}`),
             });
     }
 }

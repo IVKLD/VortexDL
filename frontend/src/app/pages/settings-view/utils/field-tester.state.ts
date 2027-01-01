@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { FieldTree } from '@angular/forms/signals';
 import { Observable, finalize } from 'rxjs';
+import { logError } from '@shared/utils/log-error.util';
 
 export abstract class FieldTesterState {
     public readonly isTesting = signal(false);
@@ -12,8 +13,7 @@ export abstract class FieldTesterState {
         testFn(field().value().trim())
             .pipe(finalize(() => this.isTesting.set(false)))
             .subscribe({
-                // Error notification is emitted by the testing service.
-                error: () => {},
+                error: logError('Failed to test setting'),
             });
     }
 

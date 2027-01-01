@@ -6,6 +6,7 @@ import { AdbService } from './adb.service';
 import { WebSocketService } from '@shared/services/websocket.service';
 import { AdbDeviceSettings } from '@app/pages/settings-view/models/adb-device-settings.type';
 import { SettingsFormModel } from '@app/pages/settings-view/models/settings-form-model.type';
+import { logError } from '@shared/utils/log-error.util';
 
 @Injectable()
 export class AdbState {
@@ -24,7 +25,7 @@ export class AdbState {
             .pipe(takeUntilDestroyed())
             .subscribe({
                 next: this.connectedDevices.set,
-                error: (err) => console.error('ADB devices WebSocket error:', err),
+                error: logError('ADB devices WebSocket error'),
             });
     }
 
@@ -36,7 +37,7 @@ export class AdbState {
             .pipe(finalize(() => this.isRefreshing.set(false)))
             .subscribe({
                 next: this.connectedDevices.set,
-                error: (err) => console.error('Failed to get connected ADB devices:', err),
+                error: logError('Failed to get connected ADB devices'),
             });
     }
 

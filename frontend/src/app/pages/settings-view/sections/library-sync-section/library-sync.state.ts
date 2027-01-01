@@ -12,6 +12,7 @@ import { LibrarySyncRunnerService } from '@app/services/library-sync/library-syn
 import { MusicLibraryState } from '@app/services/library/music-library.state';
 import { SyncOutcomeStatus } from '@app/services/library-sync/models/sync-outcome-status.enum';
 import { parseErrorMessage } from '@shared/utils/parse-error-message.util';
+import { logError } from '@shared/utils/log-error.util';
 import { SettingsState } from '../../settings.state';
 import { LibrarySyncDialogsService } from './library-sync-dialogs.service';
 
@@ -76,7 +77,9 @@ export class LibrarySyncState {
         this._tracksState
             .refresh()
             .pipe(takeUntilDestroyed(this._destroyRef))
-            .subscribe({ error: () => undefined });
+            .subscribe({
+                error: logError('Failed to refresh tracks'),
+            });
     }
 
     public async testConnection(): Promise<void> {

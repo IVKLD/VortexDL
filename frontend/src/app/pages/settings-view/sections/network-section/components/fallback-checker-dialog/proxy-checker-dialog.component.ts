@@ -22,6 +22,7 @@ import { ProxyStatusBadgeComponent } from '@app/pages/settings-view/sections/net
 import { FixedSizeVirtualScrollStrategy, RxVirtualFor, RxVirtualScrollViewportComponent } from '@rx-angular/template/virtual-scrolling';
 import { catchError, defer, EMPTY, finalize, Subject, switchMap } from 'rxjs';
 import { CopyToClipboardDirective } from '@shared/directives/copy-to-clipboard.directive';
+import { logError } from '@shared/utils/log-error.util';
 
 @Component({
     selector: 'app-proxy-checker-dialog',
@@ -78,11 +79,14 @@ export class ProxyCheckerDialogComponent {
                 ),
                 takeUntilDestroyed(),
             )
-            .subscribe((result) => {
-                this.importStatuses.update(statuses =>
-                    statuses.map(s => s.url === result.url ? proxyStatusFromResult(result) : s)
-                );
-                if (result.valid) this.workingProxies.update(prev => [...prev, result.url]);
+            .subscribe({
+                next: (result) => {
+                    this.importStatuses.update(statuses =>
+                        statuses.map(s => s.url === result.url ? proxyStatusFromResult(result) : s)
+                    );
+                    if (result.valid) this.workingProxies.update(prev => [...prev, result.url]);
+                },
+                error: logError('Proxy checker test error'),
             });
     }
 

@@ -4,6 +4,7 @@ import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { EMPTY, switchMap, tap, timer } from 'rxjs';
+import { logError } from '@shared/utils/log-error.util';
 
 @Component({
     selector: 'app-active-download-errors',
@@ -28,6 +29,8 @@ export class ActiveDownloadErrorsComponent {
                 ),
                 takeUntilDestroyed(),
             )
-            .subscribe();
+            .subscribe({
+                error: logError('Download errors auto-clear error'),
+            });
     }
 }
