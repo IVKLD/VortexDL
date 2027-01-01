@@ -1,7 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { NotificationService } from '@app/services/notifications/notification.service';
-import { LibrarySyncService } from '@app/services/library-sync/library-sync.service';
 import { LibrarySyncDialogsService } from '@app/pages/settings-view/sections/library-sync-section/library-sync-dialogs.service';
 import { type LibrarySyncRunRequest } from '@app/services/library-sync/models/library-sync-run-request.type';
 import { Resolution } from '@shared/models/resolution.enum';
@@ -10,7 +9,6 @@ import { SyncOutcomeStatus } from '@app/services/library-sync/models/sync-outcom
 
 @Injectable({ providedIn: 'root' })
 export class LibrarySyncRunnerService {
-    private readonly _api = inject(LibrarySyncService);
     private readonly _dialogs = inject(LibrarySyncDialogsService);
     private readonly _notification = inject(NotificationService);
 

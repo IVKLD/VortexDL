@@ -13,6 +13,7 @@ import { type ServerEvent } from '@shared/models/server-event.type';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { WebSocketService } from '@shared/services/websocket.service';
 import { DownloadSnapshotSync } from '@app/services/downloads/download-snapshot-sync';
+import { logError } from '@shared/utils/log-error.util';
 
 @Injectable({ providedIn: 'root' })
 export class DownloadTrackingService {
@@ -44,7 +45,7 @@ export class DownloadTrackingService {
             .pipe(takeUntilDestroyed())
             .subscribe({
                 next: (serverEvent) => this.handleServerEvent(serverEvent),
-                error: (err) => console.error('Download tracking WebSocket error:', err),
+                error: logError('Download tracking WebSocket error'),
             });
     }
 

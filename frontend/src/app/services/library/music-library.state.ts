@@ -10,6 +10,7 @@ import { MUSIC_SORT_COMPARATORS } from '@app/services/library/constants/music-so
 import { SortModule } from '@shared/utils/sort-module.util';
 import { TrackSearchService } from './track-search.service';
 import { TrackSelectionService } from './track-selection.service';
+import { logError } from '@shared/utils/log-error.util';
 
 @Injectable({ providedIn: 'root' })
 export class MusicLibraryState {
@@ -41,7 +42,10 @@ export class MusicLibraryState {
         this.loadTracks();
         this._tracking.trackDownloaded$
             .pipe(takeUntilDestroyed())
-            .subscribe((track) => this.addTrack(track));
+            .subscribe({
+                next: (track) => this.addTrack(track),
+                error: logError('Track downloaded event error'),
+            });
     }
 
     private createTrackOverlay(): Map<number, MusicTrack | null> {
@@ -64,7 +68,9 @@ export class MusicLibraryState {
     private loadTracks() {
         this.refresh()
             .pipe(takeUntilDestroyed())
-            .subscribe({ error: () => undefined });
+            .subscribe({
+                error: logError('Failed to refresh tracks'),
+            });
     }
 
     public isTrackLocal(id: number): boolean {

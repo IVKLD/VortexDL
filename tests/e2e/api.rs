@@ -33,6 +33,7 @@ pub async fn check_openapi_and_swagger(client: &Client, primary: &ServerProcess)
         "/api/search/tracks",
         "/api/search/playlists",
         "/api/playlists/resolve",
+        "/api/playlists/by-id",
         "/api/stream/{id}",
         "/api/stream/{id}/probe",
         "/api/stream/{id}/waveform",
@@ -102,13 +103,36 @@ pub async fn check_download_search_stream(client: &Client, primary: &ServerProce
     let playlist_search_empty =
         get_status(client, &primary.url("/api/search/playlists?query=")).await;
     assert_eq!(playlist_search_empty, StatusCode::BAD_REQUEST);
-    let playlist_resolve_invalid = post_json_status(
+    let playlist_resolve_invalid = get_status(
         client,
-        &primary.url("/api/playlists/resolve"),
-        &json!({ "url": "https://example.com/not-music" }),
+        &primary.url("/api/playlists/resolve?url=https%3A%2F%2Fexample.com%2Fnot-music"),
     )
     .await;
     assert_eq!(playlist_resolve_invalid, StatusCode::BAD_REQUEST);
+    let playlist_unknown_platform = get_status(
+        client,
+        &primary.url("/api/playlists/by-id?platform=unknown&id=abc"),
+    )
+    .await;
+    assert_eq!(playlist_unknown_platform, StatusCode::BAD_REQUEST);
+    let playlist_local_platform = get_status(
+        client,
+        &primary.url("/api/playlists/by-id?platform=local&id=abc"),
+    )
+    .await;
+    assert_eq!(playlist_local_platform, StatusCode::BAD_REQUEST);
+    let playlist_invalid_youtube_id = get_status(
+        client,
+        &primary.url("/api/playlists/by-id?platform=youtube&id=not-a-playlist"),
+    )
+    .await;
+    assert_eq!(playlist_invalid_youtube_id, StatusCode::BAD_REQUEST);
+    let playlist_empty_id = get_status(
+        client,
+        &primary.url("/api/playlists/by-id?platform=youtube&id="),
+    )
+    .await;
+    assert_eq!(playlist_empty_id, StatusCode::BAD_REQUEST);
 
     let stream_missing = get_response(client, &primary.url("/api/stream/999999")).await;
     assert_eq!(stream_missing.status(), StatusCode::BAD_REQUEST);

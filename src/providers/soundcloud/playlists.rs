@@ -1,3 +1,5 @@
+use std::future::Future;
+
 use soundcloud_rs::{
     Client, Playlist, Playlists, PlaylistsQuery, ResolvedResource, SystemPlaylist, Track,
     resize_artwork_url,
@@ -26,63 +28,89 @@ impl SoundCloudProvider {
             ..Default::default()
         };
 
-        let client = self.client();
-        match client.search_playlists(Some(&sc_query)).await {
-            Ok(playlists) => Ok(playlists),
-            Err(direct_err) => {
-                let settings = self.settings.read().await.clone();
-                net::race_fallback_clients(
-                    &settings,
-                    ProviderError::from(direct_err),
-                    |settings, proxy| async move {
-                        ClientBuilder::new(&settings)
-                            .with_proxy(Some(&proxy))
-                            .build()
-                            .await
-                    },
-                    move |client, _proxy| {
-                        let sc_query = sc_query.clone();
-                        async move {
-                            client
-                                .search_playlists(Some(&sc_query))
-                                .await
-                                .map_err(ProviderError::from)
-                        }
-                    },
-                )
-                .await
+        let direct = self
+            .client()
+            .search_playlists(Some(&sc_query))
+            .await
+            .map_err(ProviderError::from);
+        self.with_fallback(direct, move |client| {
+            let sc_query = sc_query.clone();
+            async move {
+                client
+                    .search_playlists(Some(&sc_query))
+                    .await
+                    .map_err(ProviderError::from)
             }
-        }
+        })
+        .await
     }
 
     pub async fn resolve_playlist(
         &self,
         url: &str,
     ) -> Result<ResolvedPlaylist<Track>, ProviderError> {
-        let client = self.client();
-        match resolve_playlist_with_client(&client, url).await {
-            Ok(playlist) => Ok(playlist),
-            Err(direct_err) => {
-                let settings = self.settings.read().await.clone();
-                let target_url = url.to_string();
-                net::race_fallback_clients(
-                    &settings,
-                    direct_err,
-                    |settings, proxy| async move {
-                        ClientBuilder::new(&settings)
-                            .with_proxy(Some(&proxy))
-                            .build()
-                            .await
-                    },
-                    move |client, _proxy| {
-                        let url = target_url.clone();
-                        async move { resolve_playlist_with_client(&client, &url).await }
-                    },
-                )
-                .await
-            }
-        }
+        let direct = resolve_playlist_with_client(&self.client(), url).await;
+        let target_url = url.to_string();
+        self.with_fallback(direct, move |client| {
+            let url = target_url.clone();
+            async move { resolve_playlist_with_client(&client, &url).await }
+        })
+        .await
     }
+
+    pub async fn resolve_playlist_by_id(
+        &self,
+        id: &str,
+    ) -> Result<ResolvedPlaylist<Track>, ProviderError> {
+        let direct = resolve_playlist_by_id_with_client(&self.client(), id).await;
+        let target_id = id.to_string();
+        self.with_fallback(direct, move |client| {
+            let id = target_id.clone();
+            async move { resolve_playlist_by_id_with_client(&client, &id).await }
+        })
+        .await
+    }
+
+    async fn with_fallback<T, F, Fut>(
+        &self,
+        direct: Result<T, ProviderError>,
+        call: F,
+    ) -> Result<T, ProviderError>
+    where
+        T: Send + 'static,
+        F: Fn(Client) -> Fut + Clone + Send + Sync + 'static,
+        Fut: Future<Output = Result<T, ProviderError>> + Send + 'static,
+    {
+        let direct_err = match direct {
+            Ok(value) => return Ok(value),
+            Err(err) => err,
+        };
+        let settings = self.settings.read().await.clone();
+        net::race_fallback_clients(
+            &settings,
+            direct_err,
+            |settings, proxy| async move {
+                ClientBuilder::new(&settings)
+                    .with_proxy(Some(&proxy))
+                    .build()
+                    .await
+            },
+            move |client, _proxy| {
+                let call = call.clone();
+                async move { call(client).await }
+            },
+        )
+        .await
+    }
+}
+
+async fn resolve_playlist_by_id_with_client(
+    client: &Client,
+    id: &str,
+) -> Result<ResolvedPlaylist<Track>, ProviderError> {
+    let playlist = client.get_playlist(id).await?;
+    let tracks = client.resolve_playlist_tracks(&playlist).await?;
+    Ok(resolved_from_playlist(playlist, tracks))
 }
 
 async fn resolve_playlist_with_client(

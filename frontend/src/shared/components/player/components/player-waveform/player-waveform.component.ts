@@ -6,6 +6,7 @@ import { PlayableTrack } from '@shared/models/playable-track.type';
 import { WaveformRect } from './models/waveform-rect.type';
 import { buildWaveformBars } from './utils/build-waveform-bars.util';
 import { isSoundCloudTrack } from './utils/is-soundcloud-track.util';
+import { logError } from '@shared/utils/log-error.util';
 
 @Component({
     selector: 'app-player-waveform',
@@ -83,7 +84,8 @@ export class PlayerWaveformComponent implements OnDestroy {
                 this.bars.set(buildWaveformBars(samples));
                 this.settledTrackId.set(trackId);
             },
-            error: () => {
+            error: (err) => {
+                logError('Failed to load waveform')(err);
                 this.bars.set([]);
                 this.settledTrackId.set(trackId);
             },

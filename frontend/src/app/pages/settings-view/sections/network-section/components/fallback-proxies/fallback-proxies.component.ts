@@ -20,6 +20,7 @@ import { proxyStatusLoading } from '@app/pages/settings-view/sections/network-se
 import { proxyStatusFromResult } from '@app/pages/settings-view/sections/network-section/utils/proxy-status-result.util';
 import { proxyStatusError } from '@app/pages/settings-view/sections/network-section/utils/proxy-status-error.util';
 import { ProxyStatusBadgeComponent } from '@app/pages/settings-view/sections/network-section/components/proxy-status-badge/proxy-status-badge.component';
+import { logError } from '@shared/utils/log-error.util';
 
 @Component({
     selector: 'app-fallback-proxies',
@@ -67,24 +68,27 @@ export class FallbackProxiesComponent {
         dialogRef
             .afterClosed()
             .pipe(filter((u): u is string[] => u !== undefined))
-            .subscribe((workingProxies: string[]) => {
-                if (workingProxies.length > 0) {
-                    const current = this.form().fallbackProxies().value() || [];
-                    const next = Array.from(new Set([...current, ...workingProxies]));
-                    this.form().fallbackProxies().value.set(next);
-                    this.form().fallbackProxies().markAsDirty();
+            .subscribe({
+                next: (workingProxies: string[]) => {
+                    if (workingProxies.length > 0) {
+                        const current = this.form().fallbackProxies().value() || [];
+                        const next = Array.from(new Set([...current, ...workingProxies]));
+                        this.form().fallbackProxies().value.set(next);
+                        this.form().fallbackProxies().markAsDirty();
 
-                    this.proxyStatuses.update(prev => {
-                        const updated = {...prev};
+                        this.proxyStatuses.update(prev => {
+                            const updated = {...prev};
 
-                        for (const p of workingProxies) {
-                            updated[p] = proxyStatusFromResult({url: p, valid: true});
-                        }
+                            for (const p of workingProxies) {
+                                updated[p] = proxyStatusFromResult({url: p, valid: true});
+                            }
 
-                        return updated;
-                    });
-                    this._settingsState.saveSettings();
-                }
+                            return updated;
+                        });
+                        this._settingsState.saveSettings();
+                    }
+                },
+                error: logError('Proxy checker dialog error'),
             });
     }
 

@@ -6,6 +6,7 @@ import { DragAction } from '@shared/directives/drag-select/models/drag-action.en
 import { DragSelectService } from './drag-select.service';
 import { SelectableItem } from '@shared/directives/drag-select/models/selectable-item.type';
 import { SelectionHandler } from '@shared/directives/drag-select/models/selection-handler.type';
+import { logError } from '@shared/utils/log-error.util';
 
 @Directive({
     selector: '[appDragSelect]',
@@ -53,7 +54,9 @@ export class DragSelectDirective<T extends SelectableItem> {
                 }),
                 takeUntilDestroyed(),
             )
-            .subscribe();
+            .subscribe({
+                error: logError('Drag select gesture error'),
+            });
     }
 
     private applyAction(action: DragAction) {

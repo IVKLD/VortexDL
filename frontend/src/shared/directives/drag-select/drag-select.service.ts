@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { fromEvent } from 'rxjs';
 import { DragAction } from '@shared/directives/drag-select/models/drag-action.enum';
+import { logError } from '@shared/utils/log-error.util';
 
 @Injectable({ providedIn: 'root' })
 export class DragSelectService {
@@ -11,8 +12,9 @@ export class DragSelectService {
     public justFinishedDrag = false;
 
     constructor() {
-        fromEvent(window, 'mouseup').subscribe(() => {
-            if (this.isDragActive()) this.endDrag();
+        fromEvent(window, 'mouseup').subscribe({
+            next: () => this.isDragActive() && this.endDrag(),
+            error: logError('Drag select mouseup error'),
         });
     }
 

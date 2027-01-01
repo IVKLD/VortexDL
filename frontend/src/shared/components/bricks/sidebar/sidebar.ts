@@ -22,6 +22,7 @@ import { SIDEBAR_NAV_ITEMS } from '@shared/components/bricks/sidebar/constants/s
 import { LastPlaylistService } from '@app/services/playlist/last-playlist.service';
 import { SidebarPlaylistCardComponent } from '@shared/components/bricks/sidebar/components/playlist-card/playlist-card.component';
 import { ErrorsDialogResult } from '@shared/components/active-downloads/components/active-download-errors/errors-dialog/models/errors-dialog-result.enum';
+import { logError } from '@shared/utils/log-error.util';
 
 @Component({
     selector: 'app-sidebar',
@@ -70,8 +71,11 @@ export class Sidebar {
                 maxWidth: '90vw',
             })
             .afterClosed()
-            .subscribe((result) => {
-                if (result === ErrorsDialogResult.ClearAll) this.tracking.clearError();
+            .subscribe({
+                next: (result) => {
+                    if (result === ErrorsDialogResult.ClearAll) this.tracking.clearError();
+                },
+                error: logError('Failed to open errors dialog'),
             });
     }
 }

@@ -103,6 +103,7 @@ impl From<SearchError> for ApiError {
         match err {
             SearchError::EmptyQuery => Self::bad_request("Search query cannot be empty"),
             SearchError::Provider(e) => e.into(),
+            other => Self::bad_request(other.to_string()),
         }
     }
 }

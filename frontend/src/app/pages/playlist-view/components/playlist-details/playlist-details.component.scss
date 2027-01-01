@@ -1,69 +1,59 @@
+@property --playlist-header-progress {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
 :host {
+  --playlist-header-progress: 1;
+  animation: playlist-header-collapse cubic-bezier(.4, 0, .2, 1) both;
+  animation-timeline: scroll(root block);
+  animation-range: 0 320px;
+  position: sticky;
+  top: calc(var(--vortex-header-height) + .4em);
+  z-index: var(--vortex-z-sticky-content);
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 0 0 24px;
+  background: var(--mat-sys-surface);
+  margin: auto;
+  width: fit-content;
+  min-width: calc(100% * var(--playlist-header-progress));
+  max-width: 100%;
+  box-sizing: border-box;
+  border-radius: calc(4em * (1 - var(--playlist-header-progress)) + 1.5em * var(--playlist-header-progress));
+  margin-bottom: 1em;
 }
 
 header {
-  position: sticky;
-  top: var(--vortex-header-height);
-  z-index: var(--vortex-z-sticky-content);
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 14px 16px;
-  background: var(--mat-sys-surface);
+  gap: calc(1em * (1 - var(--playlist-header-progress)) + 1.5em * var(--playlist-header-progress));
+  padding:
+    calc(.6em * (1 - var(--playlist-header-progress)) + 1.2em * var(--playlist-header-progress))
+    calc(1.4em * (1 - var(--playlist-header-progress)) + 2em * var(--playlist-header-progress))
+    calc(.6em * (1 - var(--playlist-header-progress)) + 1.2em * var(--playlist-header-progress))
+    calc(1em * (1 - var(--playlist-header-progress)) + 2em * var(--playlist-header-progress));
   isolation: isolate;
 
-  > button {
+  .cover {
+    width: calc(40px * (1 - var(--playlist-header-progress)) + 96px * var(--playlist-header-progress));
+    height: calc(40px * (1 - var(--playlist-header-progress)) + 96px * var(--playlist-header-progress));
     flex-shrink: 0;
-  }
-}
-
-.cover {
-  width: 96px;
-  height: 96px;
-  border-radius: 12px;
-  overflow: hidden;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--mat-sys-surface-container-high);
-  color: var(--mat-sys-on-surface-variant);
-
-  img {
-    width: 100%;
-    height: 100%;
     object-fit: cover;
-  }
-
-  mat-icon {
-    font-size: 40px;
-    width: 40px;
-    height: 40px;
+    border-radius: calc(.6em * (1 - var(--playlist-header-progress)) + .9em * var(--playlist-header-progress));
   }
 }
 
 .info {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: calc(1em * (1 - var(--playlist-header-progress)) + 1.25em * var(--playlist-header-progress));
   min-width: 0;
   flex: 1;
 
-  .eyebrow {
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--mat-sys-primary);
-  }
-
   h2 {
     margin: 0;
-    font-size: 1.25rem;
+    font-size: calc(1.25rem * (1 - var(--playlist-header-progress)) + 2rem * var(--playlist-header-progress));
     font-weight: 700;
     color: var(--mat-sys-on-surface);
   }
@@ -73,18 +63,52 @@ header {
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
-    font-size: 0.8rem;
+    font-size: calc(.8rem * (1 - var(--playlist-header-progress)) + .95rem * var(--playlist-header-progress));
     color: var(--mat-sys-on-surface-variant);
 
     .author {
       max-width: 240px;
     }
+
+    .tracks,
+    .duration {
+      padding: .4em 1em;
+      border-radius: 10em;
+      background-color: var(--vortex-card-bg);
+      border: 1px solid var(--mat-sys-outline-variant)
+    }
+  }
+
+  .skeleton {
+    display: block;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--mat-sys-on-surface-variant) 16%, transparent);
+
+    &.eyebrow {
+      width: 64px;
+      height: 10px;
+    }
+
+    &.title {
+      width: 180px;
+      height: 22px;
+    }
+
+    &.duration {
+      width: 100px;
+      height: 14px;
+    }
   }
 }
 
-rx-virtual-scroll-viewport {
-  height: auto;
-  width: 100%;
+@keyframes playlist-header-collapse {
+  from {
+    --playlist-header-progress: 1;
+  }
+
+  to {
+    --playlist-header-progress: 0;
+  }
 }
 
 @media (max-width: 720px) {

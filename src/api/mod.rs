@@ -35,7 +35,7 @@ use handlers::{
         apply_git_library_sync, generate_ssh_key, get_library_sync_status, get_ssh_key,
         plan_git_library_sync, test_git_connection, trust_ssh_host,
     },
-    playlists::resolve_playlist,
+    playlists::{resolve_playlist, resolve_playlist_by_id},
     search::{playlists::search_playlists, tracks::search_tracks},
     settings::{
         config::{get_settings, update_settings},
@@ -148,7 +148,9 @@ fn search_routes() -> Router<AppState> {
 }
 
 fn playlist_routes() -> Router<AppState> {
-    Router::new().route("/resolve", post(resolve_playlist))
+    Router::new()
+        .route("/resolve", get(resolve_playlist))
+        .route("/by-id", get(resolve_playlist_by_id))
 }
 
 fn devices_routes() -> Router<AppState> {

@@ -14,6 +14,7 @@ import { type DownloadOptions } from '@app/services/downloads/models/download-op
 import { buildDirectDownloadUrl } from '@app/services/downloads/utils/build-direct-download-url.util';
 import { finalize } from 'rxjs';
 import { withNotification } from '@app/services/notifications/utils/with-notification.util';
+import { logError } from '@shared/utils/log-error.util';
 
 @Injectable({
   providedIn: "root",
@@ -75,7 +76,7 @@ export class TrackActionsService {
         "Failed to send to player",
       ),
     ).subscribe({
-      error: () => undefined,
+      error: logError('Failed to send to player'),
     });
   }
 
@@ -101,7 +102,7 @@ export class TrackActionsService {
       )
       .subscribe({
         next: () => options.onSuccess?.(),
-        error: () => undefined,
+        error: logError('Failed to download track'),
       });
   }
 
@@ -150,7 +151,7 @@ export class TrackActionsService {
         this._player.removeFromQueue(ids);
         this._tracksState.removeTracks(ids);
       },
-      error: () => undefined,
+      error: logError('Failed to delete track'),
     });
   }
 

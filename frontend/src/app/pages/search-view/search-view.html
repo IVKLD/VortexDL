@@ -6,7 +6,6 @@
     [empty]="isEmpty()"
     [initial]="isInitial()"
 >
-
     <app-search-skeleton skeleton />
 
     <ng-container results>
@@ -20,7 +19,7 @@
                     *rxVirtualFor="let playlist of state.playlists(); trackBy: 'id'"
                     [playlist]="playlist"
                     [isActive]="isCurrentPlaylist(playlist)"
-                    (openPlaylist)="state.openPlaylist($event)"
+                    (openPlaylist)="navigateToPlaylist($event)"
                 />
             </rx-virtual-scroll-viewport>
         } @else {

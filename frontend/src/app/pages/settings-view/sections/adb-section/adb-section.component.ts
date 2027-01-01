@@ -12,6 +12,7 @@ import { AdbState } from './adb.state';
 import { AdbService } from './adb.service';
 import { AdbDeviceActionsService } from './adb-device-actions.service';
 import { SettingsState } from '../../settings.state';
+import { logError } from '@shared/utils/log-error.util';
 
 @Component({
     selector: 'app-adb-section',
@@ -42,6 +43,9 @@ export class AdbSectionComponent {
             toObservable(this.state.connectedDevices, { injector }),
         ])
             .pipe(takeUntilDestroyed(destroyRef))
-            .subscribe(([, form]) => this.state.syncDevicesWithConfig(form));
+            .subscribe({
+                next: ([, form]) => this.state.syncDevicesWithConfig(form),
+                error: logError('Failed to sync devices'),
+            });
     }
 }

@@ -170,6 +170,7 @@ fn is_retryable_stream_error(err: &StreamError) -> bool {
         err,
         StreamError::Provider(ProviderError::SoundCloud(
             soundcloud_rs::Error::HlsStreamExpired
+                | soundcloud_rs::Error::UpstreamStatus(401 | 403)
         ))
     )
 }

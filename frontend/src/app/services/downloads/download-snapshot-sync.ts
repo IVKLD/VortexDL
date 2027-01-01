@@ -2,11 +2,13 @@ import { HttpClient } from '@angular/common/http';
 import { type WritableSignal } from '@angular/core';
 import { type DownloadItem } from '@shared/models/download-item.type';
 import { mergeSyncingSnapshot } from './utils/merge-syncing-snapshot.util';
+import { logError } from '@shared/utils/log-error.util';
+import { Subscription } from 'rxjs';
 
 export class DownloadSnapshotSync {
-    private _queueEventsVersion = 0;
-    private _syncingRequestId = 0;
     private readonly _syncingOverlay = new Map<string, boolean>();
+    private _queueSub?: Subscription;
+    private _syncingSub?: Subscription;
 
     constructor(
         private readonly _http: HttpClient,
@@ -16,32 +18,26 @@ export class DownloadSnapshotSync {
     }
 
     public loadQueue(): void {
-        const version = this._queueEventsVersion;
-
-        this._http.get<DownloadItem[]>('/download/queue').subscribe({
-            next: (items) => {
-                if (version !== this._queueEventsVersion) return;
-                this._activeDownloads.set(items);
-            },
-            error: (err) => console.error('Failed to sync active downloads:', err),
+        this._queueSub?.unsubscribe();
+        this._queueSub = this._http.get<DownloadItem[]>('/download/queue').subscribe({
+            next: (items) => this._activeDownloads.set(items),
+            error: logError('Failed to sync active downloads'),
         });
     }
 
     public loadSyncing(): void {
-        const requestId = ++this._syncingRequestId;
+        this._syncingSub?.unsubscribe();
         this._syncingOverlay.clear();
 
-        this._http.get<string[]>('/download/syncing').subscribe({
-            next: (urls) => {
-                if (requestId !== this._syncingRequestId) return;
-                this._syncingUrls.set(mergeSyncingSnapshot(urls, this._syncingOverlay));
-            },
-            error: (err) => console.error('Failed to sync active sync processes:', err),
+        this._syncingSub = this._http.get<string[]>('/download/syncing').subscribe({
+            next: (urls) => this._syncingUrls.set(mergeSyncingSnapshot(urls, this._syncingOverlay)),
+            error: logError('Failed to sync active sync processes'),
         });
     }
 
     public markQueueEvent(): void {
-        this._queueEventsVersion++;
+        this._queueSub?.unsubscribe();
+        this._queueSub = undefined;
     }
 
     public syncStarted(url: string): void {

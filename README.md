@@ -24,7 +24,7 @@ Read the full thoughts on this — [at the bottom of the page](#manifesto).
 
 *   **High-Performance Rust Backend:** Uses native asynchronous clients (`soundcloud-rs` and `yt-audio-downloader`) for unthrottled concurrent multi-threaded track downloading, stream resolution, and automatic ID3 metadata tagging.
 *   **Dual Platform Discovery:** Search, stream previews, and download directly from both **SoundCloud** and **YouTube** (including playlists and direct URLs).
-*   **Real-time Progress:** Live progress tracking across CLI terminal bars and reactive WebSocket / HTTP server-sent events in the web UI.
+*   **Real-time Progress:** Live progress tracking across CLI terminal bars and reactive WebSocket events in the web UI.
 *   **Angular Web Panel:** Sleek, modern web panel with virtual scrolling, fuzzy search, statistics dashboard, and embedded web audio player.
 *   **Automatic ADB Device Synchronization:** Automatically detects USB-connected Android devices, computes library differences, synchronizes audio files into organized artist directories, and cleans orphaned folders.
 *   **Single Self-Contained Binary:** Complete web application and backend bundled into a single standalone executable.
@@ -45,6 +45,7 @@ Read the full thoughts on this — [at the bottom of the page](#manifesto).
 *   **Feature-rich Angular Web Panel:**
     *   **Dashboard:** Displays detailed statistics (total tracks, library size, active download queue), 7-day activity graphs, and format breakdown charts.
     *   **Multi-Provider Search:** Unified search toolbar with inverted curved tabs for fast toggling between YouTube and SoundCloud.
+    *   **Playlists:** Search playlists, view them by URL or platform+id with cached details, and reopen the last playlist from the sidebar card; the `/playlist` route is guarded.
     *   **Library Management:**
         *   High-performance virtual scrolling (`@angular/cdk/scrolling`) for silky-smooth browsing of thousands of tracks.
         *   Local fuzzy search (`Fuse.js`) matching titles and artists.
@@ -176,7 +177,7 @@ vortex-dl [URL] --output /path/to/music
 ### Requirements
 
 *   **Rust** (2024 edition; `rust-toolchain.toml` pins nightly — required for unstable `rustfmt` options in `rustfmt.toml`)
-*   **Node.js** (18+) and **Yarn**
+*   **Node.js** (24+) and **Yarn**
 *   **[Just](https://github.com/casey/just)** (task runner)
 *   **FFmpeg** (for audio transcoding)
 

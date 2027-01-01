@@ -55,6 +55,7 @@ use crate::{
         handlers::search::tracks::search_tracks,
         handlers::search::playlists::search_playlists,
         handlers::playlists::resolve_playlist,
+        handlers::playlists::resolve_playlist_by_id,
         handlers::tracks::list::get_tracks,
         handlers::tracks::library::reindex_library,
         handlers::tracks::stats::get_library_stats,

@@ -19,6 +19,7 @@ import { SearchToolbarComponent } from './components/search-toolbar/search-toolb
 import { SearchViewState } from './search-view.state';
 import { SEARCH_HISTORY } from './search-history.token';
 import { SEARCH_ROW_HEIGHT } from '@app/pages/search-view/constants/search-row-height.constant';
+import { Router } from '@angular/router';
 
 @Component({
     selector: 'app-search-view',
@@ -40,6 +41,8 @@ import { SEARCH_ROW_HEIGHT } from '@app/pages/search-view/constants/search-row-h
     styleUrl: './search-view.scss',
 })
 export class SearchView {
+    private readonly _router = inject(Router);
+
     protected readonly player = inject(PlayerService);
     protected readonly history = inject(SEARCH_HISTORY);
     protected readonly state = inject(SearchViewState);
@@ -71,6 +74,12 @@ export class SearchView {
     protected togglePlay(track: SearchTrackItemRdo) {
         this.player.setQueue(this.state.results());
         this.player.play(track);
+    }
+
+    protected navigateToPlaylist(playlist: PlaylistSummary) {
+        this._router.navigate(['/playlist'], {
+            queryParams: { url: playlist.permalinkUrl },
+        });
     }
 
     protected isCurrentPlaylist(playlist: PlaylistSummary): boolean {
