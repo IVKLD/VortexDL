@@ -110,8 +110,11 @@ Every production/test source file (Rust, TypeScript, HTML, SCSS/CSS) is limited 
 VortexDL relies on a `Justfile` to coordinate commands:
 
 ```bash
-# Install dependencies for both Rust and Angular
+# Install dependencies for both Rust and Angular and enable git hooks
 just install
+
+# Enable git hooks only (runs \`just lint\` before every push)
+just install-hooks
 
 # Start backend in watch-reload mode (REST API on http://localhost:3200)
 just backend
@@ -135,4 +138,6 @@ just lint
 just dist
 ```
 
-`scripts/release.sh` only runs from `main`; releases are performed automatically when `dev` is merged into `main`.
+The `.githooks/pre-push` hook runs `just lint` before every push; enable it locally with `just install-hooks`.
+
+Releases are performed automatically when `dev` is merged into `main`.

@@ -39,6 +39,9 @@ yarn.lock.new
 *.local
 cookies.txt
 
+# Tooling
+.playwright-mcp/
+
 # IDEs, Editors & OS
 .idea/
 .vscode/

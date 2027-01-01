@@ -37,8 +37,12 @@ lint-frontend:
 frontend:
     cd frontend && yarn start
 
+# Install git hooks
+install-hooks:
+    git config core.hooksPath .githooks
+
 # Install all dependencies
-install:
+install: install-hooks
     cargo fetch
     cd frontend && yarn install
 
@@ -48,7 +52,3 @@ dist:
 
 # Alias for `dist`
 build: dist
-
-# Create a new release (version bump, tag, push)
-release:
-    ./scripts/release.sh
